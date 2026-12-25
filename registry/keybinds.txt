@@ -1,0 +1,9 @@
+    keybinds: [
+        Keybind { id: "jade:config", category: "jade:main", default_key: 320, context: .InGame },
+        Keybind { id: "jade:show_overlay", category: "jade:main", default_key: 321, context: .InGame },
+        Keybind { id: "jade:show_details", category: "jade:main", default_key: 340, context: .InGame },
+        Keybind { id: "jade:profile.0", category: "jade:main", context: .InGame },
+        Keybind { id: "jade:profile.1", category: "jade:main", context: .InGame },
+        Keybind { id: "jade:profile.2", category: "jade:main", context: .InGame },
+        Keybind { id: "jade:profile.3", category: "jade:main", context: .InGame },
+    ]

@@ -1,3 +1,5 @@
+**Resolved upstream in [#1010](https://github.com/MarrowMC/marrow/pull/1010).** [Issue #1001](https://github.com/MarrowMC/marrow/issues/1001) is closed. Registry runtime rollout is still pending. See [release checks](RELEASE-GUIDE.md).
+
 ### Community registry: safe declarative native keybind definitions with `--no-export-content`
 
 Jade for Marrow is an unofficial CC-BY-NC-SA-4.0 native port, now eligible for community-hosted entries after registry#91. It registers its original native Controls bindings through `pub fn register_content(mut pack: content.ContentPackBuilder)` and `TBL_KEYBIND` (config Numpad0, overlay Numpad1, details Left Shift, four unbound profiles). Runtime uses `Input.keybind_down` / `keybind_just_pressed`.

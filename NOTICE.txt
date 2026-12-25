@@ -21,3 +21,5 @@ Version 0.0.12 copies all 16 original Jade locale JSON files unchanged and adapt
 Version 0.0.18 adapts BeehiveProvider (honey level / occupancy), target and request lifecycle, and server validation using Marrow 0.3.8. All upstream visual and language assets remain unmodified.
 
 The port and its adaptation are distributed non-commercially under SPDX CC-BY-NC-SA-4.0. It is unofficial and not affiliated with or endorsed by Snownee, Jade contributors, or MarrowMC. Upstream bundled third-party license notices are preserved under upstream-notices/ and in THIRD_PARTY_NOTICES.txt; inclusion is for attribution and does not imply that all third-party libraries are incorporated in this Blood port.
+
+Version 0.0.20 adapts HopperLockProvider, BrewingStandProvider, MobSpawnerProvider (ordinary block spawner only), and EntityHealthAndArmorProvider using typed Marrow server inspection. Original assets, license, and prior attribution retained.

@@ -1,43 +1,25 @@
-# Marrow-native transport — v0.0.18
+# Private Marrow transport v4 (v0.0.20)
 
-Original reference: Jade commit `c89c81074bc55a41ee8d31644d1f901c320d2f91`, upstream protocol 9, `ClientHandshakePacket`, `ServerHandshakePacket`, `RequestBlockPacket`, `BlockAccessorImpl`, `ObjectDataCenter`, `BeehiveProvider`, `Jade.tryAcquireRequest`. This is a distinct private Marrow wire protocol; it does **not** interoperate with Java/Fabric/NeoForge Jade.
+Reference: upstream Jade commit c89c81074bc55a41ee8d31644d1f901c320d2f91, original Java protocol 9. This is not Java/Fabric/NeoForge wire compatible. Private v2 and v3 peers fall back to local-only HUD. Both endpoints must run v0.0.20 for server data. Marrow 0.3.9 recommended for dedicated servers.
 
-## Handshake (32 bytes, little-endian)
+## Handshake
 
-| Offset | Value |
-|---|---|
-| 0 | u32 `0x31484A4D` (MJH1) |
-| 4 | u32 private revision 2 |
-| 8 | u32 upstream reference protocol 9 |
-| 12 | u32 kind 1 hello or 2 acknowledgement |
-| 16 | u64 nonzero echoed nonce |
-| 24 | u32 block provider count 1 (beehive) |
-| 28 | u32 entity provider count 0 |
+32 bytes little endian; magic 0x31484A4D, private revision 4, upstream reference 9, kind 1/2, echoed nonzero u64 nonce, block catalog 7, entity catalog 1. Previous gate and channel names retained. 2s heartbeat; 10s acknowledgement expiry. The channel gate indicates peer capability, not authorization. World identity/dimension changes reset both provider caches, focus and damage state.
 
-Channels are hashes of `jade_marrow:handshake_c2s` and `jade_marrow:handshake_s2c`. Peer gate `0x4A414445`, retry/heartbeat 2 s, acknowledgement expiry 10 s. The gate is peer discovery, not authorization. Clients without a matching revision continue local-only. World/dimension epoch changes clear connection, focus, health history and provider cache.
+## Block request/reply
 
-## Beehive request/response (40 bytes, little-endian)
+44 bytes little endian; magic 0x3342484A, revision 4, nonce u64 at 8, dimension/x/y/z i32 at 16/20/24/28, kind u32 at 32, value u64 at 36. Request value all ones. Kind 1/2 = hive/nest (0–3 occupants); 3 = hopper (0/1 locked); 4 = brewing (fuel low 16, ticks next 16; vanilla limits 0–20 / 0–400); 5 = ordinary spawner (nonzero canonical entity type hash). Valid zero is distinguished from missing. No text, NBT or item metadata is transmitted.
 
-| Offset | Type | Value |
-|---|---|---|
-| 0 | u32 | `0x3242484A` (JHB2) |
-| 4 | u32 | 2 |
-| 8 | u64 | nonzero request nonce, echoed |
-| 16 | i32 | dimension |
-| 20,24,28 | i32 | block x,y,z |
-| 32 | u32 | kind 1 beehive, 2 bee nest |
-| 36 | u32 | request `0xFFFFFFFF`; response 0–3 occupants |
+Kinds 6 through 13 use 44-byte requests and 368-byte responses. Kinds 6, 7 and 8 select furnace, smoker and blast furnace. Low 32 bits hold cooking ticks spent and high 32 bits hold total cooking ticks. Kinds 9 through 13 select barrel, dispenser, dropper, single chest and single trapped chest. Status 0 allows plain slots, 1 means unopened loot and 2 means locked. Each of 27 records at offset 44 + 12*i stores a u64 item hash and u32 count. Unused slots and all slots for nonzero storage status must be zero. Reject counts over 99, missing IDs, invalid timers and out-of-range slots. Never send a metadata handle. Skip the group on any nonzero component patch ID.
 
-Channels are hashes of `jade_marrow:hive_c2s` and `jade_marrow:hive_s2c`. The client requests only a current hive/nest while the provider and block HUD are enabled and a v2 handshake is acknowledged. 250 ms normal refresh (upstream), one outstanding request, 1 s response/cache TTL; target changes discard pending and cached data. Only replies matching current dimension/position/kind, nonce and time window are used. A zero bee count is valid, absent data is not zero. Honey is client-visible block state and requires no request.
+Before reading slots, verify loaded chunks, reach, line of sight, block kind, player permission, spectator state, slot count, loot state and lock flags. Deny double containers and any locked contents even when the player has a key. This is stricter than upstream creative/spectator exemptions. Server responses include all allowed slots for local grouping and sorting. Normal and detailed amounts limit rendering.
 
-Server checks sender != 0, peer gate, known player, exact packet/version/length/kind, fixed 1024-slot 50 ms per-slot limiter (collisions deny; no per-packet dynamic allocation), same authoritative player dimension, living player snapshot, finite current eye/reach, range 0–64, center within current range, target chunk loaded, `player_may_interact`, outline ray to target center and exact actual vanilla block type. `beehive_info` never forces a chunk load. Invalid, absent, custom (>3) or stale data is omitted. Response only to requesting peer. Up to 16 handshake messages and 16 provider messages are drained per server tick; client up to 8 of each. No owner UUID, inventory, arbitrary NBT, sedation, or other entity/world data is transmitted. Rate state stores transient network ID/time only. No world writes or raw networking.
+Kinds 14 through 17 select calibrated sculk sensors facing north, south, west and east. A 44-byte reply carries the 0 to 15 input signal. Check the source neighborhood is loaded before reading the neighbor opposite the sensor facing.
 
-This is **stricter** than original Jade's block-position reach + default 21-block deviation and its singleplayer-owner bypass. Center ray and `mayInteract` can reject an otherwise valid vanilla Jade request. Not a generic authoritative entity-target validator, not wire parity, and no server config sync. A peer can send a syntactically valid provider request without first acknowledging a client handshake; access still requires all server checks. Native host snapshot accuracy, integrated-server transport, peer discovery and permission handling remain unverified. No inventory/entity provider is enabled.
+## Mob request/reply
 
-## Live checks required
+64 bytes little endian; magic 0x334D4A4D, revision 4, nonce u64 at 8, dimension i32 at 16, request/reply flag u32 at 20, UUID halves u64 at 24/32, canonical entity type hash u64 at 40, health/max health/absorption f32 at 48/52/56, armor u32 at 60. Requests have zero value fields; responses require finite bounded actual vitals. Target identity is UUID + dimension + type, never a client-provided server handle. The client does not request player, invisible, dead or nonliving targets. Players continue to use the prior mirrored player-vitals path. No owner UUIDs, effects, inventory or arbitrary NBT are transmitted.
 
-1. Test vanilla server (honey only), matching dedicated and integrated server (honey + count), v1 mismatched server (honey only).
-2. Hives/nests with 0 through 3 bees, honey 0–5; compare original Jade with same theme/GUI scale. Test Lite/Shift, disabled plugin, profiles.
-3. Look away, change hives, swap block type, disconnect, change dimension, reconnect and test high-latency replies. Never show count from another target.
-4. Server test malformed lengths/nonce/version, >3 count, out-of-reach, unloaded, mismatched dimension, blocked ray, permission denial, burst rate. No private data or forced loads.
-5. Compare original provider priority and rich text colors, and verify separate state domains in singleplayer.
+## Validation and lifetime
+
+250ms refresh, one outstanding request per current target, 1s reply/cache expiry. Reject unsolicited, stale, malformed, mismatched or invalid results. Server accepts known sender and matching peer gate only. Both paths share the previous fixed 1024-slot 50ms rate limiter, with collisions denying and bounded drains (16 requests per path per tick). Block validation retains exact type, loaded chunk, current server eye height and block reach, mayInteract and outline ray to block center. Mob lookup queries at most 128 nearby mirrored entities using current entity interaction range (finite, 0–64), denies a full query buffer, requires exact UUID/type/dimension, living/non-invisible/non-dead/non-spectator/non-player flags, center in range, all eye-to-center rectangle chunks loaded, and clear outline ray before typed inspection. No forced chunk loads or world writes. These checks are conservative and differ from upstream Jade's exact target eligibility, reach deviation and singleplayer bypass. Actual host snapshot and ray behavior, integrated/dedicated transport, and cache semantics require live tests. Rate-limit state stores only transient sender/time. This is not a server configuration-sync or provider extension API.

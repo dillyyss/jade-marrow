@@ -58,3 +58,16 @@ plugin.jade_access.held_item = true
 
 # v0.0.18: BeehiveProvider
 plugin.minecraft.beehive = true
+
+# v0.0.19 (requires matching server for data)
+plugin.minecraft.brewing_stand = true
+plugin.minecraft.mob_spawner = true
+
+# v0.0.20 protocol v4
+plugin.minecraft.furnace = true
+plugin.minecraft.item_storage = true
+plugin.minecraft.item_storage.normal_amount = 9
+plugin.minecraft.item_storage.detailed_amount = 54
+plugin.minecraft.item_storage.show_name_amount = 5
+plugin.minecraft.item_storage.items_per_line = 9
+plugin.minecraft.item_storage.sort = false

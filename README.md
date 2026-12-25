@@ -1,37 +1,51 @@
+<img src="docs/jade.png" width="88" align="right" alt="Jade">
+
 # Jade for Marrow
 
-**Unofficial, non-commercial native port of [Jade](https://github.com/Snownee/Jade) by Snownee and contributors.** Not affiliated with or endorsed by Jade or MarrowMC. This is an early development preview, not a completed or fully verified 1:1 port.
+Look at a block or mob to see its name, where it comes from and what it is doing. Check crop growth, inspect a brewing stand or watch items move through a furnace without opening its screen.
 
-| Target | Version |
+**Unofficial native Blood port of [Jade 26.4.3](https://github.com/Snownee/Jade/tree/c89c81074bc55a41ee8d31644d1f901c320d2f91) by Snownee and contributors.** Maintained by [dillyyss](https://github.com/dillyyss). Neither Snownee nor MarrowMC endorses this port.
+
+| Minecraft | Marrow used for testing | Development build | License |
+|---|---|---|---|
+| 26.4.1 | 0.3.11 | 0.0.20 | [CC-BY-NC-SA-4.0](LICENSE) |
+
+## What you can see
+
+- **Blocks** · Crop maturity, honey, redstone states, note blocks and breaking progress.
+- **Entities** · Player health and armor, item tooltips, armor stand equipment and accessibility labels.
+- **With a matching server** · Mob health, hive occupants, hopper locks, brewing timers, ordinary spawners, calibrated sculk input, furnace progress and basic storage previews.
+- **Customization** · Seven bundled themes, four profiles, scale, position, Lite mode and localized settings.
+
+This is a development preview. Storage previews support plain stacks in single chests, single trapped chests, barrels, dispensers and droppers. Furnace previews also support smokers and blast furnaces. Double chests and inventories with component patches are omitted. [Provider checklist](SOURCE-AUDIT.md) · [Known differences](PARITY.md)
+
+## Controls
+
+| Default | Action |
 |---|---|
-| Port | 0.0.18 |
-| Minecraft | 26.4.1 |
-| Marrow SDK | 0.3.8 |
-| Side | Client and server; local HUD works independently |
-| License | [CC-BY-NC-SA-4.0](LICENSE) |
+| Numpad 0 | Open settings |
+| Numpad 1 | Toggle the overlay in Toggle mode |
+| Left Shift | Show details |
+| Unbound | Select one of four profiles |
 
-The goal is faithful, feature-for-feature upstream Jade behavior, not a new tooltip design. The implementation is written in Blood using Marrow's SDK. Upstream reference: [26.4-fabric commit c89c810](https://github.com/Snownee/Jade/tree/c89c81074bc55a41ee8d31644d1f901c320d2f91). All copied theme, sprite and locale assets are unchanged. Changes are documented in [PARITY.md](PARITY.md) and [README.txt](README.txt).
+Rebind these in Minecraft Controls. See [configuration](CONFIGURATION.md) for profile settings and storage limits.
 
-## Current implementation
+## Install
 
-Original tooltip layouts/themes and scaling; block/entity identification, several vanilla client providers, position and configuration screens, profiles, localized labels, native key registrations, Lite/inline display, accessibility subset, and a first Marrow server provider for beehives. Server requests use a private protocol, not Java Jade's protocol. The server side does not expose inventories or entity inspection yet. See [NETWORKING.md](NETWORKING.md) for the validation policy and gaps.
+Check [GitHub Releases](https://github.com/dillyyss/jade-marrow/releases) for published builds. The registry listing is pending. If a Windows x86-64 release includes a standalone `.clot`, close Minecraft, verify the supplied SHA-256 checksum and mount that file once in your Marrow instance. The `.marrow` and assets ZIP are distribution layers.
 
-## Install the preview (Windows x86-64)
+Install matching protocol v4 builds on both endpoints to enable server providers. Other servers get the local HUD only. Java Jade uses a different protocol. [Networking and privacy](NETWORKING.md)
 
-Use Minecraft 26.4.1 with Marrow 0.3.8. If the [GitHub release](https://github.com/dillyyss/jade-marrow/releases) includes `Jade-Marrow-0.0.18-MC26.4.1-windows-x86_64.clot`, download it (and its SHA-256 checksum if desired), place it in the instance's `mods` directory and mount that standalone clot using the Marrow instance configuration. Remove any previous Jade clot from the mount list first. The `.marrow` and hash-named asset ZIP are source layers, not directly loadable `.clot` files. For other platforms, build from source with the matching Marrow toolchain. No cross-platform binaries have been validated.
+## Build from source
 
-## Build on Windows
-
-Install Marrow 0.3.8 and its matching Blood compiler/SDK. From the repository root:
+With Marrow 0.3.11, its SDK and Blood 0.0.23 installed on Windows, run the following from this repository.
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\Build-Jade.ps1
 ```
 
-After the tests, release-mode fuse and inspect succeed, output is `build/Jade-Marrow-0.0.18-MC26.4.1.clot`. Install it as a standalone clot in your Marrow instance. Never mount the old `jade_marrow` mod and the new `jade-marrow` ID together; back up old settings. Numpad 0 opens config, Numpad 1 toggles the overlay, and Left Shift reveals Lite details (default native mappings).
+The script tests, compiles and inspects `build/Jade-Marrow-0.0.20-MC26.4.1.clot`. The current build passed 66 automated tests, including Marrow simulations. In-world and multiplayer comparisons are pending. [Validation](VALIDATION.md) · [Registry and release process](RELEASE-GUIDE.md)
 
-For GitHub release preparation, see [RELEASE-GUIDE.md](RELEASE-GUIDE.md). Native Controls registration relies on build-time content export; the registry's unofficial CI currently disables that step. Do not submit registry metadata until this is resolved. The maintainer reported 49 passing tests and a successful build before the control hotfix, then confirmed the rebound controls appear to work after the fix. A fresh release build and broader live/network checks remain necessary; see [VALIDATION.md](VALIDATION.md).
+## Credits and licensing
 
-## License and credits
-
-The adaptation is distributed under **CC-BY-NC-SA-4.0**, non-commercial and ShareAlike. Original Jade by Snownee and contributors; upstream assets and translations are credited in [NOTICE](NOTICE). The original license is preserved verbatim in [LICENSE](LICENSE); upstream third-party notices are retained in [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt). This port is unofficial; no commercial or monetized distribution.
+Original Jade, logo, themes, sprites and translations by Snownee and contributors. This unofficial adaptation is non-commercial and ShareAlike under [CC-BY-NC-SA-4.0](LICENSE). See [attribution](NOTICE), [changes](RELEASE-NOTES.md) and [third-party notices](THIRD_PARTY_NOTICES.txt).

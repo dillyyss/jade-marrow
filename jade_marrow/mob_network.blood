@@ -1,0 +1,214 @@
+namespace jade_marrow
+
+// Actual living-mob health, max health, absorption and armor, using typed
+// server inspection. Private v4 transport; no arbitrary NBT or entity data.
+priv const JM_MAGIC: u32 = 0x334D4A4Du32
+priv const JM_SIZE: u32 = 64u32
+@derive(Copy, Eq)
+priv struct JadeMobKey {
+    pub dim: i32
+    pub hi: u64
+    pub lo: u64
+    pub type_hash: u64
+}
+@derive(Copy, Eq)
+priv struct JadeMobValues {
+    pub health: f32
+    pub maximum: f32
+    pub absorption: f32
+    pub armor: u32
+}
+priv fn jm_key_empty() -> JadeMobKey { JadeMobKey { dim: 0i32, hi: 0u64, lo: 0u64, type_hash: 0u64 } }
+priv fn jm_values_empty() -> JadeMobValues { JadeMobValues { health: 0.0f32, maximum: 0.0f32, absorption: 0.0f32, armor: 0u32 } }
+priv fn jm_key_valid(key: JadeMobKey) -> bool { (key.hi != 0u64 || key.lo != 0u64) && key.type_hash != 0u64 }
+priv fn jm_valid(v: JadeMobValues) -> bool {
+    std.f32.is_finite(v.health) && std.f32.is_finite(v.maximum) && std.f32.is_finite(v.absorption) && v.maximum > 0.0f32 && v.maximum <= 1000000000.0f32 && v.health >= 0.0f32 && v.health <= v.maximum && v.absorption >= 0.0f32 && v.health + v.absorption <= 1000000000.0f32 && v.armor <= 1000000u32
+}
+priv fn jm_encode(key: JadeMobKey, nonce: u64, value: JadeMobValues, response: bool) -> [u8; 64] {
+    let out: [u8; 64] = [0u8; 64]
+    wire.put_u32_le(mut out, 0u64, JM_MAGIC)
+    wire.put_u32_le(mut out, 4u64, 4u32)
+    wire.put_u64_le(mut out, 8u64, nonce)
+    wire.put_i32_le(mut out, 16u64, key.dim)
+    wire.put_u32_le(mut out, 20u64, if response { 1u32 } else { 0u32 })
+    wire.put_u64_le(mut out, 24u64, key.hi)
+    wire.put_u64_le(mut out, 32u64, key.lo)
+    wire.put_u64_le(mut out, 40u64, key.type_hash)
+    wire.put_f32_le(mut out, 48u64, value.health)
+    wire.put_f32_le(mut out, 52u64, value.maximum)
+    wire.put_f32_le(mut out, 56u64, value.absorption)
+    wire.put_u32_le(mut out, 60u64, value.armor)
+    out
+}
+priv fn jm_decode(src: [u8], response: bool) -> Option<(JadeMobKey, u64, JadeMobValues)> {
+    if src.len() != 64u64 || wire.get_u32_le(src, 0u64) != JM_MAGIC || wire.get_u32_le(src, 4u64) != 4u32 || wire.get_u32_le(src, 20u64) != (if response { 1u32 } else { 0u32 }) { return .None }
+    let nonce: u64 = wire.get_u64_le(src, 8u64)
+    let key: JadeMobKey = JadeMobKey { dim: wire.get_i32_le(src, 16u64), hi: wire.get_u64_le(src, 24u64), lo: wire.get_u64_le(src, 32u64), type_hash: wire.get_u64_le(src, 40u64) }
+    if nonce == 0u64 || !jm_key_valid(key) { return .None }
+    let value: JadeMobValues = JadeMobValues { health: wire.get_f32_le(src, 48u64), maximum: wire.get_f32_le(src, 52u64), absorption: wire.get_f32_le(src, 56u64), armor: wire.get_u32_le(src, 60u64) }
+    if response && !jm_valid(value) { return .None }
+    if !response && value != jm_values_empty() { return .None }
+    .Some((key, nonce, value))
+}
+@derive(Copy, Eq)
+priv struct JadeMobClient {
+    pub target: JadeMobKey
+    pub pending: u64
+    pub sent_at: u64
+    pub received_at: u64
+    pub value: JadeMobValues
+    pub valid: bool
+}
+priv fn jm_client_empty() -> JadeMobClient { JadeMobClient { target: jm_key_empty(), pending: 0u64, sent_at: 0u64, received_at: 0u64, value: jm_values_empty(), valid: false } }
+priv fn jm_target(v: marrow.PlayerVitals) -> JadeMobKey needs { marrow.WorldRead } {
+    if v.target_kind != marrow.TARGET_ENTITY { return jm_key_empty() }
+    let .Some(info) = marrow.WorldRead.entity_get(v.target_entity) else { return jm_key_empty() }
+    if info.health <= 0.0f32 || info.type_hash == prim.id_hash_full("minecraft:player") || (info.flags & (marrow.ENTITY_FLAG_DEAD | marrow.ENTITY_FLAG_INVISIBLE)) != 0u32 { return jm_key_empty() }
+    let .Some((hi, lo)) = marrow.WorldRead.entity_uuid(v.target_entity) else { return jm_key_empty() }
+    JadeMobKey { dim: info.dim, hi: hi, lo: lo, type_hash: info.type_hash }
+}
+priv fn jm_accept(initial: JadeMobClient, key: JadeMobKey, nonce: u64, value: JadeMobValues, now: u64) -> JadeMobClient {
+    let state: JadeMobClient = initial
+    if key != state.target || state.pending == 0u64 || nonce != state.pending || jn_elapsed(now, state.sent_at, JH_TTL_NS) || !jm_valid(value) { return state }
+    state.pending = 0u64
+    state.received_at = now
+    state.value = value
+    state.valid = true
+    state
+}
+priv fn jm_cached(state: JadeMobClient, key: JadeMobKey, now: u64) -> Option<JadeMobValues> {
+    if !jm_key_valid(key) || !state.valid || key != state.target || jn_elapsed(now, state.received_at, JH_TTL_NS) { return .None }
+    .Some(state.value)
+}
+priv fn jm_client_tick(initial: JadeMobClient, now: u64) -> JadeMobClient needs { marrow.WorldRead, marrow.Net, marrow.Save } {
+    let state: JadeMobClient = initial
+    let target: JadeMobKey = jm_key_empty()
+    if jade_mob_requests_enabled() {
+        if marrow.WorldRead.player_vitals(marrow.LOCAL_PLAYER_ID) is .Some(v) { target = jm_target(v) }
+    }
+    if state.target != target { state = jm_client_empty(); state.target = target }
+    let buf: [u8; 64] = [0u8; 64]
+    for _i in 0u32..8u32 {
+        let .Some((_sender, size)) = marrow.Net.recv(prim.id_hash_full("jade_marrow:mob_s2c"), mut buf) else { break }
+        if size != JM_SIZE || !jm_key_valid(target) { continue }
+        if jm_decode(buf, true) is .Some((key, nonce, value)) { state = jm_accept(state, key, nonce, value, now) }
+    }
+    if !jm_key_valid(target) { return state }
+    if (state.pending == 0u64 && (state.sent_at == 0u64 || jn_elapsed(now, state.sent_at, JH_INTERVAL_NS))) || (state.pending != 0u64 && jn_elapsed(now, state.sent_at, JH_TTL_NS)) {
+        let nonce: u64 = if now == 0u64 { 1u64 } else { now }
+        state.sent_at = now
+        state.pending = 0u64
+        if marrow.Net.send_server(prim.id_hash_full("jade_marrow:mob_c2s"), jm_encode(target, nonce, jm_values_empty(), false)) { state.pending = nonce }
+    }
+    state
+}
+// Server-only target lookup: bounded local mirror query, UUID AND type match,
+// never a client-supplied numeric handle. Conservative center visibility and
+// interaction reach; reject invisible/dead/spectator entities and players.
+priv fn jm_server_value(sender: u32, key: JadeMobKey) -> Option<JadeMobValues> needs { marrow.WorldRead } {
+    if marrow.WorldRead.player_dim(sender) != key.dim || key.type_hash == prim.id_hash_full("minecraft:player") { return .None }
+    let player: ai.EntityId = marrow.player_entity(sender)
+    let .Some(p) = marrow.WorldRead.entity_get(player) else { return .None }
+    if p.dim != key.dim || p.health <= 0.0f32 || (p.flags & marrow.ENTITY_FLAG_DEAD) != 0u32 { return .None }
+    let .Some(height) = marrow.WorldRead.player_eye_height(sender) else { return .None }
+    let .Some(reach) = marrow.WorldRead.entity_attr_value(player, prim.id_hash_full("minecraft:entity_interaction_range")) else { return .None }
+    if !std.f32.is_finite(height) || height < 0.0f32 || !std.f64.is_finite(reach) || reach <= 0.0f64 || reach > 64.0f64 { return .None }
+    let eye: marrow.Vec3d = marrow.Vec3d { x: p.pos.x, y: p.pos.y + height.to_f64(), z: p.pos.z }
+    if !std.f64.is_finite(eye.x) || !std.f64.is_finite(eye.y) || !std.f64.is_finite(eye.z) { return .None }
+    let lo: marrow.Vec3d = marrow.Vec3d { x: eye.x - reach, y: eye.y - reach, z: eye.z - reach }
+    let hi: marrow.Vec3d = marrow.Vec3d { x: eye.x + reach, y: eye.y + reach, z: eye.z + reach }
+    let ids: [ai.EntityId; 128] = [ai.ENTITY_NULL; 128]
+    let n: u32 = marrow.WorldRead.entity_query_box(key.dim, lo, hi, mut ids)
+    if n >= 128u32 { return .None }
+    for i in 0u64..n.to_u64() {
+        let entity: ai.EntityId = ids[i]
+        let .Some((uhi, ulo)) = marrow.WorldRead.entity_uuid(entity) else { continue }
+        if uhi != key.hi || ulo != key.lo { continue }
+        let .Some(info) = marrow.WorldRead.entity_get(entity) else { return .None }
+        if info.type_hash != key.type_hash || info.dim != key.dim || info.health <= 0.0f32 || (info.flags & (marrow.ENTITY_FLAG_DEAD | marrow.ENTITY_FLAG_INVISIBLE)) != 0u32 { return .None }
+        let center: marrow.Vec3d = marrow.Vec3d { x: (info.bb_min.x + info.bb_max.x) * 0.5f64, y: (info.bb_min.y + info.bb_max.y) * 0.5f64, z: (info.bb_min.z + info.bb_max.z) * 0.5f64 }
+        let dir: marrow.Vec3d = marrow.Vec3d { x: center.x - eye.x, y: center.y - eye.y, z: center.z - eye.z }
+        let dist2: f64 = dir.x * dir.x + dir.y * dir.y + dir.z * dir.z
+        if !std.f64.is_finite(dist2) || dist2 <= 0.0f64 || dist2 > reach * reach { return .None }
+        // Ensure all chunks in the small eye-to-center bounding rectangle are loaded.
+        let min_x: i32 = std.f64.floor(std.num.min(eye.x, center.x)).to_i32() >> 4i32
+        let max_x: i32 = std.f64.floor(std.num.max(eye.x, center.x)).to_i32() >> 4i32
+        let min_z: i32 = std.f64.floor(std.num.min(eye.z, center.z)).to_i32() >> 4i32
+        let max_z: i32 = std.f64.floor(std.num.max(eye.z, center.z)).to_i32() >> 4i32
+        let cx: i32 = min_x
+        while cx <= max_x {
+            let cz: i32 = min_z
+            while cz <= max_z {
+                if !marrow.WorldRead.is_loaded(key.dim, cx, cz) { return .None }
+                cz += 1i32
+            }
+            cx += 1i32
+        }
+        if marrow.WorldRead.raycast_shapes(key.dim, eye, dir, std.f64.sqrt(dist2).to_f32(), marrow.RAYCAST_OUTLINE) is .Some(_hit) { return .None }
+        let .Some(d) = marrow.WorldRead.entity_details(entity) else { return .None }
+        if (d.flags & marrow.ED_FLAG_LIVING) == 0u32 || (d.flags & (marrow.ED_FLAG_SPECTATOR | marrow.ED_FLAG_IS_PLAYER)) != 0u32 { return .None }
+        let value: JadeMobValues = JadeMobValues { health: d.health, maximum: d.max_health, absorption: d.absorption, armor: d.armor }
+        if jm_valid(value) { return .Some(value) }
+        return .None
+    }
+    .None
+}
+priv fn jm_server_tick() needs { marrow.Core, marrow.WorldRead, marrow.Net } {
+    let .Some(lease) = marrow.state_claim_server<JadeHiveServer>(|| hive_server_empty()) else { return }
+    let now: u64 = marrow.Core.monotonic_ns()
+    let buf: [u8; 64] = [0u8; 64]
+    for _i in 0u32..16u32 {
+        let .Some((sender, size)) = marrow.Net.recv(prim.id_hash_full("jade_marrow:mob_c2s"), mut buf) else { break }
+        if sender == 0u32 || size != JM_SIZE || !marrow.Net.peer_has_channel(sender, JN_GATE) { continue }
+        if marrow.WorldRead.player_uuid(sender) is .None { continue }
+        let index: u64 = (sender % 1024u32).to_u64()
+        if !hive_rate_allowed(lease.value.rates[index], now) { continue }
+        lease.value.rates[index] = JadeHiveRate { sender: sender, at: now }
+        let .Some((key, nonce, _)) = jm_decode(buf, false) else { continue }
+        let .Some(value) = jm_server_value(sender, key) else { continue }
+        let _: bool = marrow.Net.send_player(sender, prim.id_hash_full("jade_marrow:mob_s2c"), jm_encode(key, nonce, value, true))
+    }
+    marrow.state_release<JadeHiveServer>(move lease)
+}
+pub fn jade_mob_vitals(v: marrow.PlayerVitals) -> Option<marrow.PlayerVitals> needs { marrow.Core, marrow.WorldRead } {
+    let key: JadeMobKey = jm_target(v)
+    if !jm_key_valid(key) { return .None }
+    let .Some(lease) = marrow.state_claim_client<JadeNetState>(|| jn_empty()) else { return .None }
+    let world: marrow.WorldIdentity = marrow.WorldRead.world_identity()
+    let result: Option<JadeMobValues> = if lease.value.connected && jn_same_world(lease.value.world, world) { jm_cached(lease.value.mob, key, marrow.Core.monotonic_ns()) } else { .None }
+    marrow.state_release<JadeNetState>(move lease)
+    let .Some(value) = result else { return .None }
+    // Reuse the existing HUD vitals shape; do not synthesize a player identity.
+    let pv: marrow.PlayerVitals = marrow.player_vitals_empty()
+    pv.health = value.health
+    pv.max_health = value.maximum
+    pv.absorption = value.absorption
+    pv.armor = value.armor
+    .Some(pv)
+}
+test "mob codec round trip and rejection" {
+    let key: JadeMobKey = JadeMobKey { dim: -1i32, hi: 17u64, lo: 23u64, type_hash: 42u64 }
+    let v: JadeMobValues = JadeMobValues { health: 15.0f32, maximum: 20.0f32, absorption: 2.0f32, armor: 3u32 }
+    assert jm_decode(jm_encode(key, 5u64, v, true), true) == .Some((key, 5u64, v))
+    assert jm_decode(jm_encode(key, 5u64, v, true), false) is .None
+    assert jm_decode(jm_encode(key, 5u64, jm_values_empty(), false), false) == .Some((key, 5u64, jm_values_empty()))
+    assert jm_decode(jm_encode(key, 0u64, v, true), true) is .None
+    assert jm_decode(jm_encode(key, 5u64, jm_values_empty(), true), true) is .None
+}
+test "mob cache rejects stale and wrong entity" {
+    let key: JadeMobKey = JadeMobKey { dim: 0i32, hi: 17u64, lo: 23u64, type_hash: 42u64 }
+    let other: JadeMobKey = key
+    other.lo = 24u64
+    let v: JadeMobValues = JadeMobValues { health: 15.0f32, maximum: 20.0f32, absorption: 2.0f32, armor: 3u32 }
+    let s: JadeMobClient = jm_client_empty()
+    s.target = key
+    s.pending = 9u64
+    s.sent_at = 10u64
+    assert !jm_accept(s, other, 9u64, v, 11u64).valid
+    assert !jm_accept(s, key, 8u64, v, 11u64).valid
+    assert !jm_accept(s, key, 9u64, v, 10u64 + JH_TTL_NS).valid
+    let accepted: JadeMobClient = jm_accept(s, key, 9u64, v, 11u64)
+    assert jm_cached(accepted, key, 12u64) == .Some(v)
+    assert jm_cached(accepted, other, 12u64) is .None
+    assert jm_cached(accepted, key, 11u64 + JH_TTL_NS) is .None
+}

@@ -1,3 +1,13 @@
+# v0.0.20 additions
+
+Furnace Contents and Item Storage default on. Normal Amount defaults to 9 and Detailed Amount to 54 (both 0–54). Holding Show Details selects Detailed Amount. Zero skips storage requests. The default Show Name Threshold of 5 switches to a grid at five distinct groups. Zero always shows names. Items per Line defaults to 9 (3–27). Sort by Count defaults off and uses stable descending counts when enabled. Each option is profile-scoped. Calibrated input uses Redstone Info. Baby and charged titles use Accessibility and Entity Details.
+
+# v0.0.19 additions
+
+Plugin Settings → Minecraft - Block: Brewing Stand (`plugin.minecraft.brewing_stand`, default true), Mob Spawner (`plugin.minecraft.mob_spawner`, default true). Locked hopper follows upstream Redstone Info or enabled Accessibility / Block Details setting; no invented separate switch. Mob vitals use existing Entity Health and Entity Armor settings and numeric thresholds. All new settings use the existing profile/draft/save paths. New server data requires private protocol v3 on both endpoints.
+
+---
+
 # Configuration — v0.0.11
 
 Press **Numpad 0** in-game to open the configuration home screen. No setup is required: all defaults are embedded in the source. Numpad 1 toggles the overlay and saves the setting using the SDK's scoped `.Save` capability. As of v0.0.13 these controls use native registered Minecraft key mappings. Hold mode uses the same mapping. No commands or world writes are performed.
