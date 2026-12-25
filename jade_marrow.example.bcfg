@@ -1,0 +1,60 @@
+# Jade Marrow v0.0.17 — optional settings, original defaults.
+# Copy to .minecraft/config/jade_marrow.bcfg only if no file exists.
+# Edit with Minecraft closed. These are mod-scoped Save keys.
+general.displayTooltip = true
+general.displayBlocks = true
+general.displayEntities = true
+# toggle, hold_key, lite (hold Left Shift for details)
+general.displayMode = toggle
+general.displayDelay = 0.0
+general.builtinCamouflage = true
+general.bossBarOverlapMode = push_down
+plugin.jade.mod_name = on
+plugin.jade.registry_name = off
+plugin.jade.registry_name.special = false
+plugin.jade.block_face = false
+plugin.jade.coordinates = false
+plugin.jade.coordinates.rel = false
+plugin.jade.distance = false
+plugin.minecraft.redstone = true
+plugin.minecraft.note_block = true
+plugin.minecraft.tnt_stability = true
+plugin.minecraft.crop_progress = true
+plugin.minecraft.enchantment_power = true
+plugin.minecraft.total_enchantment_power = true
+plugin.minecraft.breaking_progress = true
+plugin.minecraft.entity_health = true
+plugin.minecraft.entity_health.max_for_render = 40
+plugin.minecraft.entity_health.icons_per_line = 10
+plugin.minecraft.entity_health.show_fractions = false
+plugin.minecraft.entity_armor = true
+plugin.minecraft.entity_armor.max_for_render = 20
+plugin.minecraft.armor_stand = true
+plugin.minecraft.item_tooltip = true
+# Original Jade theme/anchor defaults. Use decimal values, 0 through 1.
+overlay.activeTheme = "jade:dark"
+overlay.overlayPosX = 0.5
+overlay.overlayPosY = 1.0
+overlay.overlayAnchorX = 0.5
+overlay.overlayAnchorY = 0.0
+overlay.alpha = 0.7
+# top, centered, inline, hide
+overlay.iconMode = top
+plugin.jade.block_states = false
+
+# Upstream display scaling.
+overlay.overlayScale = 1.0
+overlay.autoScaleThreshold = 0.4
+
+# Profiles: disabled by default, root profile #0.
+enableProfiles = false
+profileIndex = 0
+
+# Original accessibility toggle (off by default; on in Accessibility profile).
+accessibility.enableAccessibilityPlugin = false
+plugin.jade_access.block = true
+plugin.jade_access.entity = true
+plugin.jade_access.held_item = true
+
+# v0.0.18: BeehiveProvider
+plugin.minecraft.beehive = true

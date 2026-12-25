@@ -1,0 +1,2 @@
+# Preserve source and upstream asset bytes for reproducible Marrow layer hashes.
+* -text

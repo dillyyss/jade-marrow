@@ -1,0 +1,11 @@
+Mod {
+    id: "jade-marrow"
+    name: "Jade (Unofficial Marrow Edition)"
+    version: "0.0.18"
+    sdk: "^0.3.8"
+    side: .Both
+    mc: ["26.4.1"]
+    caps: [.Hud, .WorldRead, .Input, .Save, .Assets, .Net]
+    hooks: [.ClientTick, .ServerTick, .Hud2d, .Shutdown]
+    deps: []
+}

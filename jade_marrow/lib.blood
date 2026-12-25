@@ -1,0 +1,2559 @@
+namespace jade_marrow
+
+// Unofficial partial Blood adaptation of Jade by Snownee and contributors.
+// Upstream commit c89c81074bc55a41ee8d31644d1f901c320d2f91; CC BY-NC-SA 4.0.
+// Layout: BoxStyle, BoxElementImpl, TextElementImpl, ItemStackElement, WailaConfig.
+// Minecraft 26.4.1 / Marrow 0.3.8. No server commands or world mutation.
+// v0.0.8: staged position adjustment from PreviewOptionsScreen.
+// Still a partial port; rendering of config widgets and full GUI parity are unverified.
+priv fn decode(raw: [u8]) -> str {
+    std.text.from_utf8_slice(raw) catch { _ => "" }
+}
+
+// Read the actual selected Minecraft locale through the SDK. Never use a guessed
+// language or rewrite the upstream translation tables. An unavailable lookup falls back.
+priv fn tr(key: str, fallback: str) -> str needs { marrow.Assets } {
+    let raw: [u8; 2048] = [0u8; 2048]
+    let n: u32 = marrow.Assets.localize(prim.id_hash_full(key), mut raw)
+    if n == 0u32 || n > 2048u32 { return fallback.clone() }
+    let localized: str = decode(raw[0u64..n.to_u64()])
+    if localized.len() == 0u64 { fallback.clone() } else { localized }
+}
+
+// The one-argument Component.translatable patterns used by these providers.
+// All supplied translations use exactly one %s. Also support %1$s for resource packs.
+// Keep prefix/value/suffix separate so the original themed value color is retained.
+priv fn one_arg_parts(pattern: str) -> Option<(str, str)> {
+    let b: [u8] = pattern
+    for i in 0u64..b.len() {
+        if b[i] != '%' { continue }
+        if i + 1u64 < b.len() && b[i + 1u64] == 's' {
+            return .Some((decode(b[0u64..i]), decode(b[i + 2u64..b.len()])))
+        }
+        if i + 3u64 < b.len() && b[i + 1u64] == '1' && b[i + 2u64] == '$' && b[i + 3u64] == 's' {
+            return .Some((decode(b[0u64..i]), decode(b[i + 4u64..b.len()])))
+        }
+    }
+    .None
+}
+priv fn format_one(pattern: str, value: str) -> str {
+    if one_arg_parts(pattern) is .Some((before, after)) { return "${before}${value}${after}" }
+    pattern.clone()
+}
+
+// Registry description IDs are <kind>.<namespace>.<path> with slashes replaced by dots.
+priv fn description_key(kind: str, id: str) -> str {
+    let b: [u8] = id
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    for i in 0u64..b.len() {
+        let c: u8 = b[i]
+        out.push_byte(if c == ':' || c == '/' { '.' } else { c })
+    }
+    let part: str = decode(out.view_of())
+    "${kind}.${part}"
+}
+
+priv fn localized_detail(prefix: str, value: str) -> (str, str, str) needs { marrow.Assets } {
+    let key: str = ""
+    let val: str = value.clone()
+    if prefix == "State: " {
+        key = "tooltip.jade.state"
+        val = if value == "On" { tr("tooltip.jade.state_on", value) } else if value == "Off" { tr("tooltip.jade.state_off", value) } else { value.clone() }
+    } else if prefix == "Mode: " {
+        key = "tooltip.jade.mode"
+        val = if value == "Comparator" { tr("tooltip.jade.mode_comparator", value) } else if value == "Subtractor" { tr("tooltip.jade.mode_subtractor", value) } else { value.clone() }
+    } else if prefix == "Delay: " { key = "tooltip.jade.delay" }
+    else if prefix == "Power: " { key = "tooltip.jade.power" }
+    else if prefix == "Honey: " { key = "jade.beehive.honey" }
+    else if prefix == "Bees: " { key = "jade.beehive.bees" }
+    else if prefix == "Growth: " {
+        key = "tooltip.jade.crop_growth"
+        if value == "Mature" { val = tr("tooltip.jade.crop_mature", value) }
+    } else if prefix == "Ench Power: " { key = "jade.ench_power" }
+    else if prefix.len() == 0u64 && value == "Unstable" { val = tr("jade.tnt.unstable", value) }
+    if key.len() == 0u64 { return (prefix.clone(), val, "") }
+    let pattern: str = tr(key, "${prefix}%s")
+    if one_arg_parts(pattern) is .Some((before, after)) { return (before, val, after) }
+    (pattern, "", "")
+}
+
+priv fn base_id(state: str) -> str {
+    let b: [u8] = state
+    let end: u64 = b.len()
+    for i in 0u64..b.len() {
+        if b[i] == '[' {
+            end = i
+            break
+        }
+    }
+    decode(b[0u64..end])
+}
+
+priv fn name_parts(id: str) -> (str, str) {
+    let b: [u8] = id
+    let start: u64 = 0u64
+    let owner: str = "Unknown"
+    for i in 0u64..b.len() {
+        if b[i] == ':' {
+            owner = decode(b[0u64..i])
+            start = i + 1u64
+            break
+        }
+    }
+    let title: std.bytes.Bytes = std.bytes.Bytes.new()
+    let upper: bool = true
+    for i in start..b.len() {
+        let c: u8 = b[i]
+        if c == '_' || c == '/' || c == '-' {
+            title.push_byte(' ')
+            upper = true
+        } else {
+            title.push_byte(if upper && c >= 'a' && c <= 'z' { c - 32u8 } else { c })
+            upper = false
+        }
+    }
+    let name: str = decode(title.view_of())
+    if owner == "minecraft" { owner = "Minecraft" }
+    (name, owner)
+}
+
+// WorldRead.block_state_name documents ns:path[k=v,...], with sorted keys.
+// Parse exact keys only; never mistake e.g. unpowered for powered.
+priv fn state_property(state: str, key: str) -> str {
+    let raw: [u8] = state
+    let start: u64 = 0u64
+    let equal: u64 = 0u64
+    let inside: bool = false
+    for i in 0u64..raw.len() {
+        let c: u8 = raw[i]
+        if c == '[' {
+            inside = true
+            start = i + 1u64
+            equal = 0u64
+        } else if inside && c == '=' {
+            equal = i
+        } else if inside && (c == ',' || c == ']') {
+            if equal > start && equal < i && decode(raw[start..equal]) == key {
+                return decode(raw[equal + 1u64..i])
+            }
+            start = i + 1u64
+            equal = 0u64
+            if c == ']' { break }
+        }
+    }
+    ""
+}
+
+// Only small nonnegative state properties are needed (power, delay, note).
+priv fn small_uint(value: str) -> Option<u32> {
+    let b: [u8] = value
+    if b.len() == 0u64 || b.len() > 2u64 { return .None }
+    let n: u32 = 0u32
+    for i in 0u64..b.len() {
+        if b[i] < '0' || b[i] > '9' { return .None }
+        n = n * 10u32 + (b[i] - '0').to_u32()
+    }
+    .Some(n)
+}
+
+// VanillaPlugin registers these four health/armor options with fixed ranges.
+// Strict decimal input keeps externally edited configuration bounded.
+priv fn bounded_uint(raw: str, fallback: u32, minimum: u32, maximum: u32) -> u32 {
+    let b: [u8] = raw.trim()
+    if b.len() == 0u64 || b.len() > 3u64 { return fallback }
+    let result: u32 = 0u32
+    for i in 0u64..b.len() {
+        if b[i] < '0' || b[i] > '9' { return fallback }
+        result = result * 10u32 + (b[i] - '0').to_u32()
+    }
+    std.num.clamp(result, minimum, maximum)
+}
+
+// Minecraft's translatable component supports both sequential and positional
+// string substitutions. Implement the two-argument subset used by entity titles.
+priv fn format_two(pattern: str, first: str, second: str) -> Option<str> {
+    let raw: [u8] = pattern
+    let start: u64 = 0u64
+    let i: u64 = 0u64
+    let sequential: u32 = 0u32
+    let seen: u32 = 0u32
+    let result: str = ""
+    while i < raw.len() {
+        if raw[i] != '%' { i += 1u64; continue }
+        if i + 1u64 >= raw.len() { return .None }
+        let before: str = decode(raw[start..i])
+        result = "${result}${before}"
+        if raw[i + 1u64] == '%' { result = "${result}%"; i += 2u64 }
+        else {
+            let index: u32 = 0u32
+            if raw[i + 1u64] == 's' { index = sequential; sequential += 1u32; i += 2u64 }
+            else if i + 3u64 < raw.len() && (raw[i + 1u64] == '1' || raw[i + 1u64] == '2') && raw[i + 2u64] == '$' && raw[i + 3u64] == 's' {
+                index = (raw[i + 1u64] - '1').to_u32(); i += 4u64
+            } else { return .None }
+            if index > 1u32 { return .None }
+            seen = seen | (1u32 << index)
+            let arg: str = if index == 0u32 { first.clone() } else { second.clone() }
+            result = "${result}${arg}"
+        }
+        start = i
+    }
+    if seen != 3u32 { return .None }
+    let tail: str = decode(raw[start..raw.len()])
+    .Some("${result}${tail}")
+}
+
+// The default theme palette from ColorPalette.java (RGBA for Marrow).
+// NoteBlockProvider: original en_us instrument labels and exact pitch/octave colors.
+priv fn note_detail(raw: str) -> (str, str, u32) {
+    let instrument: str = state_property(raw, "instrument")
+    let label: str = ""
+    let tunable: bool = true
+    if instrument == "bass" { label = "Bass" } else if instrument == "snare" { label = "Snare Drum" } else if instrument == "hat" { label = "Clicks and Sticks" } else if instrument == "basedrum" { label = "Bass Drum" } else if instrument == "bell" { label = "Bells" } else if instrument == "flute" { label = "Flute" } else if instrument == "chime" { label = "Chimes" } else if instrument == "guitar" { label = "Guitar" } else if instrument == "xylophone" { label = "Xylophone" } else if instrument == "iron_xylophone" { label = "Vibraphone" } else if instrument == "cow_bell" { label = "Cow Bell" } else if instrument == "didgeridoo" { label = "Didgeridoo" } else if instrument == "bit" { label = "Square Wave" } else if instrument == "banjo" { label = "Banjo" } else if instrument == "pling" { label = "Electric Piano" } else if instrument == "harp" { label = "Harp" } else if instrument == "zombie" { label = "Zombie"
+        tunable = false } else if instrument == "skeleton" { label = "Skeleton"
+        tunable = false } else if instrument == "creeper" { label = "Creeper"
+        tunable = false } else if instrument == "dragon" { label = "Dragon"
+        tunable = false } else if instrument == "wither_skeleton" { label = "Wither Skeleton"
+        tunable = false } else if instrument == "piglin" { label = "Piglin"
+        tunable = false } else if instrument == "custom_head" { label = "Custom Head"
+        tunable = false } else { return ("", "", 0xFFFFFFFFu32) }
+    if !tunable { return (label, "", 0xA0A0A0FFu32) }
+    let .Some(note) = small_uint(state_property(raw, "note")) else { return ("", "", 0xFFFFFFFFu32) }
+    if note > 24u32 { return ("", "", 0xFFFFFFFFu32) }
+    let pitches: [str; 12] = ["F♯/G♭", "G", "G♯/A♭", "A", "A♯/B♭", "B", "C", "C♯/D♭", "D", "D♯/E♭", "E", "F"]
+    let color: u32 = if note < 12u32 { 0xFFFFFFFFu32 } else if note < 24u32 { 0xFFFF55FFu32 } else { 0xFFAA00FFu32 }
+    ("${label} ", pitches[(note % 12u32).to_u64()].clone(), color)
+}
+
+// RedstoneProvider.Client and TNTStabilityProvider. Comparator output and calibrated
+// sensor input are server data in Jade; do not substitute generic neighbor power.
+priv fn state_detail(id: str, raw: str) -> (str, str, u32) {
+    if id == "minecraft:note_block" { return note_detail(raw) }
+    if id == "minecraft:tnt" && state_property(raw, "unstable") == "true" {
+        return ("", "Unstable", 0xFF5555FFu32)
+    }
+    if id == "minecraft:lever" {
+        let powered: str = state_property(raw, "powered")
+        if powered == "true" { return ("State: ", "On", 0x55FF55FFu32) }
+        if powered == "false" { return ("State: ", "Off", 0xFF5555FFu32) }
+        return ("", "", 0xFFFFFFFFu32)
+    }
+    if id == "minecraft:repeater" {
+        if small_uint(state_property(raw, "delay")) is .Some(delay) {
+            if delay >= 1u32 && delay <= 4u32 { return ("Delay: ", "${delay}", 0xFFFFFFFFu32) }
+        }
+        return ("", "", 0xFFFFFFFFu32)
+    }
+    if id == "minecraft:comparator" {
+        let mode: str = state_property(raw, "mode")
+        if mode == "compare" { return ("Mode: ", "Comparator", 0xFFFFFFFFu32) }
+        if mode == "subtract" { return ("Mode: ", "Subtractor", 0xFFFFFFFFu32) }
+        return ("", "", 0xFFFFFFFFu32)
+    }
+    if small_uint(state_property(raw, "power")) is .Some(power) {
+        if power <= 15u32 { return ("Power: ", "${power}", 0xFFFFFFFFu32) }
+    }
+    ("", "", 0xFFFFFFFFu32)
+}
+
+priv fn block_name(state: u32) -> str needs { marrow.WorldRead } {
+    let buf: [u8; 1024] = [0u8; 1024]
+    let n: i64 = marrow.WorldRead.block_state_name(state, mut buf)
+    if n <= 0i64 || n > 1024i64 { return "" }
+    decode(buf[0u64..n.to_u64()])
+}
+
+// Registry lookup is bounded. The first prototype does not retain a cache.
+priv fn registry_id(hash: u64, registry: str) -> str needs { marrow.Data } {
+    if hash == 0u64 { return "" }
+    let buf: [u8; 65536] = [0u8; 65536]
+    let n: i64 = marrow.Data.registry_ids(prim.id_hash_full(registry), mut buf)
+    if n <= 0i64 || n > 65536i64 { return "" }
+    let end: u64 = n.to_u64()
+    let start: u64 = 0u64
+    for i in 0u64..end {
+        if buf[i] == '\n' {
+            let id: str = decode(buf[start..i])
+            if prim.id_hash_full(id) == hash { return id }
+            start = i + 1u64
+        }
+    }
+    if start < end {
+        let id: str = decode(buf[start..end])
+        if prim.id_hash_full(id) == hash { return id }
+    }
+    ""
+}
+
+priv fn plate(r: marrow.Rect, color: u32) needs { marrow.Ui } {
+    marrow.Ui.surface(r, marrow.SurfaceStyle {
+        mode: marrow.SURF_SOLID_RECT
+        rgba0: color
+        rgba1: color
+        radius_px: 0u8
+        border_half_px: 0u8
+        uv: (0u16, 0u16, 0u16, 0u16)
+        aux: (0u8, 0u8, 0u8, 0u8)
+        flags: 0u8
+    })
+}
+
+priv fn text(id: str, label: str, x: f32, y: f32, color: u32, flags: u8) needs { marrow.Ui } {
+    marrow.Ui.glyph_run(id, label, x, y, 0u8, 1.0f32, color, flags)
+}
+
+// Upstream BoxElementImpl.updateExpectedRect: configured scale, 40% height
+// threshold by default, and no more than a factor of two automatic shrinking.
+priv fn effective_scale(configured: f32, threshold: f32, height: f32, viewport_h: f32) -> f32 {
+    let scale: f32 = std.num.clamp(configured, 0.2f32, 2.0f32)
+    let limit: f32 = std.num.clamp(threshold, 0.0f32, 1.0f32) * viewport_h
+    if height > 0.0f32 && viewport_h > 0.0f32 && height * scale > limit {
+        return std.num.max(scale * 0.5f32, limit / height)
+    }
+    scale
+}
+
+priv fn scaled_rect(x: f32, y: f32, w: f32, h: f32, scale: f32) -> marrow.Rect {
+    marrow.rect(x * scale, y * scale, w * scale, h * scale)
+}
+
+priv fn hud_text(id: str, label: str, x: f32, y: f32, color: u32, flags: u8, scale: f32) needs { marrow.Ui } {
+    marrow.Ui.glyph_run(id, label, x * scale, y * scale, 0u8, scale, color, flags)
+}
+
+// Preserve the source sprite sampling; only transform destination geometry.
+// Original theme JSON and sprite .mcmeta: regular tooltip sprites expand by 9px;
+// slim sprites are 82x82, border=1; TOP sprite is 82x82, border=2.
+// Shared nine-slice preserves corner sizes and stretches the original center/edges.
+priv fn nine_patch(key: u64, size: f32, border: f32, x: f32, y: f32, w: f32, h: f32, tint: u32, scale: f32) -> bool needs { marrow.Ui } {
+    if w < 2.0f32 * border || h < 2.0f32 * border { return false }
+    let inner: f32 = size - 2.0f32 * border
+    let far: f32 = size - border
+    let midw: f32 = w - 2.0f32 * border
+    let midh: f32 = h - 2.0f32 * border
+    let mx: f32 = x + border
+    let my: f32 = y + border
+    let rx: f32 = x + w - border
+    let by: f32 = y + h - border
+    if !marrow.Ui.sprite(key, marrow.rect(border, border, inner, inner), scaled_rect(mx, my, midw, midh, scale), tint) { return false }
+    let _: bool = marrow.Ui.sprite(key, marrow.rect(0.0f32, 0.0f32, border, border), scaled_rect(x, y, border, border, scale), tint)
+    let _: bool = marrow.Ui.sprite(key, marrow.rect(border, 0.0f32, inner, border), scaled_rect(mx, y, midw, border, scale), tint)
+    let _: bool = marrow.Ui.sprite(key, marrow.rect(far, 0.0f32, border, border), scaled_rect(rx, y, border, border, scale), tint)
+    let _: bool = marrow.Ui.sprite(key, marrow.rect(0.0f32, border, border, inner), scaled_rect(x, my, border, midh, scale), tint)
+    let _: bool = marrow.Ui.sprite(key, marrow.rect(far, border, border, inner), scaled_rect(rx, my, border, midh, scale), tint)
+    let _: bool = marrow.Ui.sprite(key, marrow.rect(0.0f32, far, border, border), scaled_rect(x, by, border, border, scale), tint)
+    let _: bool = marrow.Ui.sprite(key, marrow.rect(border, far, inner, border), scaled_rect(mx, by, midw, border, scale), tint)
+    let _: bool = marrow.Ui.sprite(key, marrow.rect(far, far, border, border), scaled_rect(rx, by, border, border, scale), tint)
+    true
+}
+
+// Return actual upstream sprite path, sprite size, nine-slice border, and tooltip expansion.
+priv fn theme_sprite(theme: str) -> (str, f32, f32, f32) {
+    if theme == "jade:dark/slim" { return ("dark_slim.png", 82.0f32, 1.0f32, 0.0f32) }
+    if theme == "jade:waila/slim" { return ("waila_slim.png", 82.0f32, 1.0f32, 0.0f32) }
+    if theme == "jade:create/slim" { return ("create_slim.png", 82.0f32, 1.0f32, 0.0f32) }
+    if theme == "jade:top" { return ("top.png", 82.0f32, 2.0f32, 0.0f32) }
+    if theme == "jade:waila" { return ("tooltip/waila_background.png", 100.0f32, 10.0f32, 9.0f32) }
+    if theme == "jade:create" { return ("tooltip/create_background.png", 100.0f32, 10.0f32, 9.0f32) }
+    ("tooltip/dark_background.png", 100.0f32, 10.0f32, 9.0f32)
+}
+
+// Jade.Root and Jade.useProfile: #0 is the existing root config; disabling profiles
+// restores #0 without overwriting the other three. The index is validated before use.
+priv fn profile_index(raw: str) -> u32 {
+    if raw == "1" { 1u32 } else if raw == "2" { 2u32 } else if raw == "3" { 3u32 } else { 0u32 }
+}
+priv fn profile_key(index: u32, key: str) -> str {
+    if index == 0u32 || index > 3u32 { key.clone() } else { "profiles.${index}.${key}" }
+}
+priv fn profile_active() -> u32 needs { marrow.Save } {
+    if marrow.Save.cfg_get("enableProfiles", "false") != "true" { return 0u32 }
+    profile_index(marrow.Save.cfg_get("profileIndex", "0"))
+}
+// Presets from Jade.getProfilePreset; retain original values even when their
+// Accessibility-specific consumers are still pending; Lite and inline now have source implementations.
+priv fn profile_default(index: u32, key: str, fallback: str) -> str {
+    if index == 1u32 {
+        if key == "name" { return "@jade.profile_preset.accessibility" }
+        if key == "overlay.alpha" { return "1.0" }
+        if key == "overlay.animation" { return "false" }
+        if key == "accessibility.enableAccessibilityPlugin" || key == "accessibility.alwaysListMode" { return "true" }
+        if key == "plugin.jade.block_face" { return "true" }
+        if key == "plugin.jade.mod_name" { return "off" }
+    }
+    if index == 2u32 {
+        if key == "name" { return "@jade.profile_preset.minimalism" }
+        if key == "general.displayMode" { return "lite" }
+        if key == "general.bossBarOverlapMode" { return "hide_tooltip" }
+        if key == "overlay.alpha" { return "0.0" }
+        if key == "overlay.activeTheme" { return "jade:dark/slim" }
+        if key == "overlay.iconMode" { return "inline" }
+        if key == "plugin.minecraft.breaking_progress" || key == "plugin.minecraft.harvest_tool" || key == "plugin.minecraft.item_tooltip" { return "false" }
+    }
+    fallback.clone()
+}
+priv fn profile_read(index: u32, key: str, fallback: str) -> str needs { marrow.Save } {
+    marrow.Save.cfg_get(profile_key(index, key), profile_default(index, key, fallback))
+}
+priv fn profile_get(key: str, fallback: str) -> str needs { marrow.Save } {
+    profile_read(profile_active(), key, fallback)
+}
+priv fn profile_set(key: str, value: str) needs { marrow.Save } {
+    marrow.Save.cfg_set(profile_key(profile_active(), key), value)
+}
+priv fn profile_f32(key: str, fallback: f32) -> f32 needs { marrow.Save } {
+    let index: u32 = profile_active()
+    if index == 0u32 { return marrow.cfg_f32(key, fallback) }
+    let raw: str = profile_read(index, key, "")
+    if raw.trim().len() == 0u64 { return fallback }
+    let parsed: f32 = try { std.num.parse_f32(raw.trim())? } catch { std.Malformed { .. } => return fallback, }
+    if std.f32.is_finite(parsed) { parsed } else { fallback }
+}
+priv fn profile_name_display(raw: str) -> str {
+    if raw == "@jade.profile_preset.accessibility" { "Accessibility Mode" }
+    else if raw == "@jade.profile_preset.minimalism" { "Minimalism" }
+    else { raw.clone() }
+}
+priv fn profile_name_storage(original: str, edited: str) -> str {
+    if profile_name_display(original) == edited { original.clone() } else { edited.clone() }
+}
+priv fn profile_copy_setting(src: u32, dst: u32, key: str, fallback: str) needs { marrow.Save } {
+    marrow.Save.cfg_set(profile_key(dst, key), profile_read(src, key, fallback))
+}
+priv fn profile_copy_settings(src: u32, dst: u32) needs { marrow.Save } {
+    if src == dst || src > 3u32 || dst > 3u32 { return }
+    profile_copy_setting(src, dst, "general.displayTooltip", "true")
+    profile_copy_setting(src, dst, "general.displayEntities", "true")
+    profile_copy_setting(src, dst, "general.displayBlocks", "true")
+    profile_copy_setting(src, dst, "general.displayMode", "toggle")
+    profile_copy_setting(src, dst, "general.displayDelay", "0.0")
+    profile_copy_setting(src, dst, "general.bossBarOverlapMode", "push_down")
+    profile_copy_setting(src, dst, "overlay.activeTheme", "jade:dark")
+    profile_copy_setting(src, dst, "overlay.alpha", "0.7")
+    profile_copy_setting(src, dst, "overlay.overlayScale", "1.0")
+    profile_copy_setting(src, dst, "overlay.iconMode", "top")
+    profile_copy_setting(src, dst, "overlay.overlayPosX", "0.5")
+    profile_copy_setting(src, dst, "overlay.overlayPosY", "1.0")
+    profile_copy_setting(src, dst, "overlay.overlayAnchorX", "0.5")
+    profile_copy_setting(src, dst, "overlay.overlayAnchorY", "0.0")
+    profile_copy_setting(src, dst, "plugin.jade.mod_name", "on")
+    profile_copy_setting(src, dst, "plugin.jade.registry_name", "off")
+    profile_copy_setting(src, dst, "plugin.jade.block_face", "false")
+    profile_copy_setting(src, dst, "plugin.jade.coordinates", "false")
+    profile_copy_setting(src, dst, "plugin.jade.coordinates.rel", "false")
+    profile_copy_setting(src, dst, "plugin.jade.distance", "false")
+    profile_copy_setting(src, dst, "plugin.jade.block_states", "false")
+    profile_copy_setting(src, dst, "plugin.minecraft.breaking_progress", "true")
+    profile_copy_setting(src, dst, "plugin.minecraft.crop_progress", "true")
+    profile_copy_setting(src, dst, "plugin.minecraft.enchantment_power", "true")
+    profile_copy_setting(src, dst, "plugin.minecraft.total_enchantment_power", "true")
+    profile_copy_setting(src, dst, "plugin.minecraft.redstone", "true")
+    profile_copy_setting(src, dst, "plugin.minecraft.beehive", "true")
+    profile_copy_setting(src, dst, "plugin.minecraft.note_block", "true")
+    profile_copy_setting(src, dst, "plugin.minecraft.tnt_stability", "true")
+    profile_copy_setting(src, dst, "plugin.minecraft.entity_health", "true")
+    profile_copy_setting(src, dst, "plugin.minecraft.entity_armor", "true")
+    profile_copy_setting(src, dst, "plugin.minecraft.armor_stand", "true")
+    profile_copy_setting(src, dst, "plugin.minecraft.item_tooltip", "true")
+    profile_copy_setting(src, dst, "general.builtinCamouflage", "true")
+    profile_copy_setting(src, dst, "overlay.autoScaleThreshold", "0.4")
+    profile_copy_setting(src, dst, "overlay.animation", "true")
+    profile_copy_setting(src, dst, "accessibility.enableAccessibilityPlugin", "false")
+    profile_copy_setting(src, dst, "plugin.jade_access.block", "true")
+    profile_copy_setting(src, dst, "plugin.jade_access.entity", "true")
+    profile_copy_setting(src, dst, "plugin.jade_access.held_item", "true")
+    profile_copy_setting(src, dst, "accessibility.alwaysListMode", "false")
+    profile_copy_setting(src, dst, "plugin.minecraft.harvest_tool", "true")
+    profile_copy_setting(src, dst, "plugin.jade.registry_name.special", "false")
+    profile_copy_setting(src, dst, "plugin.minecraft.entity_health.max_for_render", "40")
+    profile_copy_setting(src, dst, "plugin.minecraft.entity_armor.max_for_render", "20")
+    profile_copy_setting(src, dst, "plugin.minecraft.entity_health.icons_per_line", "10")
+    profile_copy_setting(src, dst, "plugin.minecraft.entity_health.show_fractions", "false")
+}
+priv fn profile_draft_enabled() -> bool needs { marrow.Save } {
+    marrow.Save.cfg_get("__jade_profile.enabled", "false") == "true"
+}
+priv fn profile_draft_index() -> u32 needs { marrow.Save } {
+    if !profile_draft_enabled() { return 0u32 }
+    profile_index(marrow.Save.cfg_get("__jade_profile.index", "0"))
+}
+priv fn profile_begin() needs { marrow.Save } {
+    marrow.Save.cfg_set("__jade_profile.enabled", marrow.Save.cfg_get("enableProfiles", "false"))
+    let index: u32 = profile_active()
+    marrow.Save.cfg_set("__jade_profile.index", "${index}")
+    marrow.Save.cfg_set("__jade_profile.confirm", "false")
+    for i in 0u32..4u32 {
+        let raw: str = profile_read(i, "name", "")
+        marrow.Save.cfg_set("__jade_profile.original.${i}", raw.clone())
+        marrow.Save.cfg_set("__jade_profile.name.${i}", profile_name_display(raw))
+    }
+}
+priv fn profile_commit() needs { marrow.Save } {
+    let index: u32 = profile_draft_index()
+    marrow.Save.cfg_set("enableProfiles", if profile_draft_enabled() { "true" } else { "false" })
+    marrow.Save.cfg_set("profileIndex", "${index}")
+    for i in 0u32..4u32 {
+        let original: str = marrow.Save.cfg_get("__jade_profile.original.${i}", "")
+        let edited: str = marrow.Save.cfg_get("__jade_profile.name.${i}", "")
+        marrow.Save.cfg_set(profile_key(i, "name"), profile_name_storage(original, edited))
+    }
+}
+
+priv fn active_theme() -> str needs { marrow.Save } {
+    profile_get("overlay.activeTheme", "jade:dark")
+}
+
+// Upstream ScreenDirection order is UP, DOWN, LEFT, RIGHT.
+priv fn theme_padding(theme: str) -> (f32, f32, f32, f32) {
+    if theme == "jade:top" { (5.0f32, 4.0f32, 5.0f32, 4.0f32) }
+    else { (3.0f32, 3.0f32, 3.0f32, 3.0f32) }
+}
+
+priv fn unit_config(key: str, fallback: f32) -> f32 needs { marrow.Save } {
+    std.num.clamp(profile_f32(key, fallback), 0.0f32, 1.0f32)
+}
+
+priv fn alpha_byte(alpha: f32) -> u32 {
+    std.f32.floor(std.num.clamp(alpha, 0.0f32, 1.0f32) * 255.0f32).to_u32()
+}
+
+priv fn background_theme(theme: str, opacity: f32, x: f32, y: f32, w: f32, h: f32, scale: f32) needs { marrow.Ui } {
+    let (sprite, size, border, expand) = theme_sprite(theme)
+    let key: u64 = prim.id_hash_full("assets/jade/textures/gui/sprites/${sprite}")
+    let alpha: u32 = alpha_byte(opacity)
+    let tint: u32 = 0xFFFFFF00u32 | alpha
+    if !nine_patch(key, size, border, x - expand, y - expand, w + 2.0f32 * expand, h + 2.0f32 * expand, tint, scale) {
+        // Explicit degraded rendering only when original texture cannot be resolved.
+        plate(scaled_rect(x, y, w, h, scale), 0x13131300u32 | alpha)
+    }
+    // All three original regular-theme frame sprites are transparent 1x1 pixels.
+}
+
+priv fn background(x: f32, y: f32, w: f32, h: f32, scale: f32) needs { marrow.Ui, marrow.Save } {
+    background_theme(active_theme(), unit_config("overlay.alpha", 0.7f32), x, y, w, h, scale)
+}
+
+// BoxElementImpl.updateExpectedRect uses truncation toward zero, not rounding.
+priv fn anchored_pos(view: f32, size: f32, pos: f32, anchor: f32) -> f32 {
+    let result: f32 = view * pos - size * anchor
+    if result < 0.0f32 { std.f32.ceil(result) } else { std.f32.floor(result) }
+}
+
+priv fn icon_origin(x: f32, y: f32, h: f32) -> (f32, f32) needs { marrow.Save } {
+    let (top, bottom, left, _) = theme_padding(active_theme())
+    let centered: bool = profile_get("overlay.iconMode", "top") == "centered"
+    let iy: f32 = if centered { y + top + std.f32.floor(std.num.max(0.0f32, h - top - bottom - 18.0f32) * 0.5f32) + 1.0f32 } else { y + top + 1.0f32 }
+    (x + left + 1.0f32, iy)
+}
+
+priv fn show_icons() -> bool needs { marrow.Save } {
+    profile_get("overlay.iconMode", "top") != "hide"
+}
+
+priv fn inline_mode(mode: str) -> bool { mode == "inline" }
+
+priv fn inline_width(line: f32, icon: bool) -> f32 {
+    if icon { line + 2.0f32 } else { 0.0f32 }
+}
+
+// WailaTickHandler gathers ordinary-priority components into a dummy tooltip
+// in Lite mode, while keeping abs(priority) > 5000 in the visible tooltip.
+priv fn lite_keeps(priority: i32) -> bool { priority < -5000i32 || priority > 5000i32 }
+priv fn lite_collapsed() -> bool needs { marrow.Save, marrow.Input } {
+    profile_get("general.displayMode", "toggle") == "lite" && !marrow.Input.keybind_down(prim.id_hash_full("jade:show_details"))
+}
+
+// SneakyDetails.Simple: default 7x5 sprite, breath period 12, 1px distance.
+// Convert wall time to a nominal 20 TPS phase; the upstream GUI delta clock
+// (including pause semantics and exact phase origin) is not exposed here.
+priv fn details_breath(phase: f32) -> (f32, f32) {
+    let breath: f32 = phase - 2.0f32
+    let alpha: f32 = 1.0f32 - std.f32.abs(breath) / 2.0f32
+    (breath, std.num.max(0.0f32, alpha))
+}
+priv fn details_arrow(x: f32, y: f32, w: f32, h: f32, scale: f32) needs { marrow.Ui, marrow.Core } {
+    let phase: f32 = (marrow.Core.wall_time_ns() % 3000000000u64).to_f32() / 250000000.0f32
+    let (breath, alpha) = details_breath(phase)
+    if breath > 4.0f32 || alpha < 0.016f32 { return }
+    let key: u64 = prim.id_hash_full("assets/jade/textures/gui/sprites/details_arrow.png")
+    let _: bool = marrow.Ui.sprite(key, marrow.rect(0.0f32, 0.0f32, 7.0f32, 5.0f32), scaled_rect(x + w / 2.0f32 - 3.5f32, y + h - 2.5f32 + breath, 7.0f32, 5.0f32, scale), 0xFFFFFF00u32 | alpha_byte(alpha))
+}
+
+priv fn target_icon(id: str, stack: marrow.ItemView, x: f32, y: f32, h: f32, scale: f32) needs { marrow.Ui, marrow.Save } {
+    if inline_mode(profile_get("overlay.iconMode", "top")) {
+        let (top, _, left, _) = theme_padding(active_theme())
+        let item: marrow.ItemView = stack
+        item.count = 1u32
+        marrow.Ui.item(id, item, scaled_rect(x + left + 1.0f32, y + top, 8.0f32, 8.0f32, scale))
+    } else {
+        let (ix, iy) = icon_origin(x, y, h)
+        marrow.Ui.item(id, stack, scaled_rect(ix, iy, 16.0f32, 16.0f32, scale))
+    }
+}
+
+// Parse a single property row from the canonical, sorted SDK block-state name.
+// Bound the number of rows (vanilla states have far fewer than 32 properties).
+priv fn property_at(raw_state: str, index: u32) -> Option<(str, str)> {
+    let raw: [u8] = raw_state
+    let start: u64 = 0u64
+    let equal: u64 = 0u64
+    let inside: bool = false
+    let count: u32 = 0u32
+    for i in 0u64..raw.len() {
+        let c: u8 = raw[i]
+        if c == '[' { inside = true
+            start = i + 1u64
+            equal = 0u64 }
+        else if inside && c == '=' { equal = i }
+        else if inside && (c == ',' || c == ']') {
+            if equal > start && equal < i {
+                if count == index { return .Some((decode(raw[start..equal]), decode(raw[equal + 1u64..i]))) }
+                count += 1u32
+            }
+            start = i + 1u64
+            equal = 0u64
+            if c == ']' { break }
+        }
+    }
+    .None
+}
+
+// BlockStatesProvider: nested original sprite, normal text, boolean success/danger.
+priv fn debug_metrics(raw: str, line: f32) -> (f32, f32) needs { marrow.Ui } {
+    let width: f32 = 0.0f32
+    let count: u32 = 0u32
+    for i in 0u32..32u32 {
+        let .Some((name, value)) = property_at(raw, i) else { break }
+        width = std.num.max(width, marrow.Ui.measure_text("${name}: ${value}", 0u8, 1.0f32, marrow.GLYPH_FLAG_SHADOW))
+        count += 1u32
+    }
+    if count == 0u32 { return (0.0f32, 0.0f32) }
+    (width + 6.0f32, count.to_f32() * line + (count - 1u32).to_f32() * 2.0f32 + 6.0f32)
+}
+
+priv fn debug_draw(raw: str, x: f32, y: f32, w: f32, h: f32, line: f32, scale: f32) needs { marrow.Ui } {
+    let key: u64 = prim.id_hash_full("assets/jade/textures/gui/sprites/nested_box.png")
+    // Only the root box uses overlay.alpha; nested boxes use show/hide alpha (currently 1).
+    let _: bool = nine_patch(key, 82.0f32, 1.0f32, x, y, w, h, 0xFFFFFFFFu32, scale)
+    let yy: f32 = y + 3.0f32
+    for i in 0u32..32u32 {
+        let .Some((name, value)) = property_at(raw, i) else { break }
+        let prefix: str = "${name}:"
+        let value_text: str = " ${value}"
+        let color: u32 = if value == "true" { 0x55FF55FFu32 } else if value == "false" { 0xFF5555FFu32 } else { 0xA0A0A0FFu32 }
+        hud_text("jade.state.${i}.key", prefix, x + 3.0f32, yy, 0xA0A0A0FFu32, marrow.GLYPH_FLAG_SHADOW, scale)
+        let dx: f32 = marrow.Ui.measure_text(prefix, 0u8, 1.0f32, marrow.GLYPH_FLAG_SHADOW)
+        hud_text("jade.state.${i}.value", value_text, x + 3.0f32 + dx, yy, color, marrow.GLYPH_FLAG_SHADOW, scale)
+        yy += line + 2.0f32
+    }
+}
+
+// Jade's line height is font.lineHeight - 1; adjacent lines have a 2px margin.
+// ItemStackElement reserves 18x18 and draws its 16px icon at +1,+1.
+// The default icon/text gap is 3px, outer padding is 3px, and no minimum width is imposed.
+// Original CorePlugin defaults: distance/coordinates/relative/face off, mod name on.
+// Save is scoped to jade_marrow; no WorldWrite capability is required.
+priv fn enabled(key: str, fallback: str) -> bool needs { marrow.Save } {
+    let value: str = profile_get(key, fallback)
+    value == "true" || value == "1"
+}
+
+priv fn face_name(face: u8) -> str {
+    if face == prim.FACE_DOWN { "Down" }
+    else if face == prim.FACE_UP { "Up" }
+    else if face == prim.FACE_NORTH { "North" }
+    else if face == prim.FACE_SOUTH { "South" }
+    else if face == prim.FACE_WEST { "West" }
+    else if face == prim.FACE_EAST { "East" }
+    else { "" }
+}
+
+// DistanceProvider uses the hit point, not the block center. The current
+// SDK exposes snapshots, not partial-tick interpolation. Require an actual
+// mirrored feet position and eye height rather than guessing a pose.
+priv fn eye_position() -> Option<marrow.Vec3d> needs { marrow.Ui, marrow.WorldRead } {
+    let .Some(hud) = marrow.Ui.hud_bars() else { return .None }
+    if (hud.flags & marrow.HUD_BAR_FLAG_CAMERA_IS_PLAYER) == 0u32 || hud.camera_entity_id == 0u64 || hud.camera_entity_id > 0xFFFFFFFFu64 { return .None }
+    let .Some(info) = marrow.WorldRead.entity_get(marrow.player_entity(hud.camera_entity_id.to_u32())) else { return .None }
+    let .Some(height) = marrow.WorldRead.player_eye_height(marrow.LOCAL_PLAYER_ID) else { return .None }
+    .Some(marrow.Vec3d { x: info.pos.x, y: info.pos.y + height.to_f64(), z: info.pos.z })
+}
+
+// DecimalFormat("#.#") for nonnegative distances; ties use half-even.
+priv fn distance_format(value: f64) -> str {
+    if !std.f64.is_finite(value) || value < 0.0f64 || value > 100000000.0f64 { return "" }
+    let scaled: f64 = value * 10.0f64
+    let whole: u64 = std.f64.floor(scaled).to_u64()
+    let rem: f64 = scaled - whole.to_f64()
+    let rounded: u64 = whole + (if rem > 0.5f64 || (rem == 0.5f64 && whole % 2u64 == 1u64) { 1u64 } else { 0u64 })
+    let major: u64 = rounded / 10u64
+    let minor: u64 = rounded % 10u64
+    if minor == 0u64 { "${major}" } else { "${major}.${minor}" }
+}
+
+priv fn distance_text(v: marrow.PlayerVitals) -> str needs { marrow.WorldRead, marrow.Ui } {
+    let .Some(eye) = eye_position() else { return "" }
+    let dx: f64 = v.target_x - eye.x
+    let dy: f64 = v.target_y - eye.y
+    let dz: f64 = v.target_z - eye.z
+    distance_format(std.f64.sqrt(dx * dx + dy * dy + dz * dz))
+}
+
+priv fn coordinates(v: marrow.PlayerVitals) -> Option<(i32, i32, i32)> needs { marrow.WorldRead, marrow.Ui, marrow.Save, marrow.Input } {
+    let bx: i32 = v.target_bx
+    let by: i32 = v.target_by
+    let bz: i32 = v.target_bz
+    if v.target_kind == marrow.TARGET_ENTITY {
+        let .Some(info) = marrow.WorldRead.entity_get(v.target_entity) else { return .None }
+        bx = std.f64.floor(info.pos.x).to_i32()
+        by = std.f64.floor(info.pos.y).to_i32()
+        bz = std.f64.floor(info.pos.z).to_i32()
+    }
+    if enabled("plugin.jade.coordinates.rel", "false") && (marrow.Input.mods_mask() & marrow.MOD_CTRL) != 0u8 {
+        let .Some(eye) = eye_position() else { return .None }
+        bx -= std.f64.floor(eye.x).to_i32()
+        by -= std.f64.floor(eye.y).to_i32()
+        bz -= std.f64.floor(eye.z).to_i32()
+    }
+    .Some((bx, by, bz))
+}
+
+// Source: Jade BlockDetailsProvider, BlockAmountProvider, BlockDetailsBodyProvider.
+// Java MessageFormat has grammatical/choice rules. Only substitute the simple
+// one-argument patterns we can represent faithfully; leave complex ones untouched.
+priv fn access_format(pattern: str, arg: str) -> Option<str> {
+    let b: [u8] = pattern
+    let at: u64 = b.len()
+    for i in 0u64..b.len() {
+        if b[i] == 39u8 { return .None }
+        if b[i] == '{' {
+            if at != b.len() || i + 2u64 >= b.len() || b[i + 1u64] != '0' || b[i + 2u64] != '}' { return .None }
+            at = i
+        } else if b[i] == '}' {
+            if at == b.len() || i != at + 2u64 { return .None }
+        }
+    }
+    if at == b.len() { return .None }
+    let before: str = decode(b[0u64..at])
+    let after: str = decode(b[at + 3u64..b.len()])
+    .Some("${before}${arg}${after}")
+}
+
+priv fn access_title_part(title: str, key: str, fallback: str) -> str needs { marrow.Assets } {
+    if access_format(tr(key, fallback), title) is .Some(result) { result } else { title.clone() }
+}
+
+priv fn access_block_title(id: str, raw: str, initial: str) -> str needs { marrow.Assets, marrow.Save } {
+    if !enabled("accessibility.enableAccessibilityPlugin", "false") || !enabled("plugin.jade_access.block", "true") { return initial.clone() }
+    let title: str = initial.clone()
+    // BlockDetailsProvider applies these transformations in this order.
+    if id != "minecraft:barrel" {
+        if state_property(raw, "open") == "false" { title = access_title_part(title, "jade.access.block.door_closed", "Closed {0}") }
+        else if state_property(raw, "open") == "true" { title = access_title_part(title, "jade.access.block.door_open", "{0}") }
+    }
+    if state_property(raw, "waterlogged") == "true" { title = access_title_part(title, "jade.access.block.waterlogged", "Waterlogged {0}") }
+    if state_property(raw, "lit") == "true" { title = access_title_part(title, "jade.access.block.lit", "Lit {0}") }
+    if state_property(raw, "inverted") == "true" { title = access_title_part(title, "jade.access.block.inverted", "Inverted {0}") }
+    if state_property(raw, "eye") == "true" { title = access_title_part(title, "jade.access.block.eye", "{0} with Eye") }
+    if state_property(raw, "ominous") == "true" { title = access_title_part(title, "jade.access.block.ominous", "Ominous {0}") }
+    if state_property(raw, "moisture") == "7" { title = access_title_part(title, "jade.access.block.hydrated", "Hydrated {0}") }
+    if state_property(raw, "locked") == "true" { title = access_title_part(title, "jade.access.block.locked", "Locked {0}") }
+    if state_property(raw, "extended") == "true" { title = access_title_part(title, "jade.access.block.extended", "Extended {0}") }
+    if state_property(raw, "can_summon") == "true" { title = access_title_part(title, "jade.access.block.summonable", "Summonable {0}") }
+    if state_property(raw, "hatch") == "1" { title = access_title_part(title, "jade.access.block.hatch.1", "Slightly Cracked {0}") }
+    else if state_property(raw, "hatch") == "2" { title = access_title_part(title, "jade.access.block.hatch.2", "Cracked {0}") }
+    if (id == "minecraft:vault" && state_property(raw, "vault_state") == "active") || (id == "minecraft:trial_spawner" && state_property(raw, "trial_spawner_state") == "active") {
+        title = access_title_part(title, "jade.access.block.active", "Active {0}")
+    }
+    title
+}
+
+// Property precedence matches BlockAmountProvider (pickles, candles, eggs).
+priv fn access_amount(raw: str) -> str {
+    let pickles: str = state_property(raw, "pickles")
+    if pickles.len() > 0u64 { return pickles }
+    let candles: str = state_property(raw, "candles")
+    if candles.len() > 0u64 { return candles }
+    state_property(raw, "eggs")
+}
+priv fn access_cauldron_level(id: str, raw: str) -> str {
+    if id == "minecraft:water_cauldron" || id == "minecraft:powder_snow_cauldron" { return state_property(raw, "level") }
+    ""
+}
+priv fn access_number(raw: str, key: str, fallback: str) -> str needs { marrow.Assets } {
+    if small_uint(raw) is .Some(n) {
+        if access_format(tr(key, fallback), "${n}") is .Some(label) { return label }
+    }
+    ""
+}
+// BlockDetailsBodyProvider is required whenever the accessibility plugin is enabled.
+// The separate Block Details switch gates title/quantity information, not these rows.
+priv fn access_direction(direction: str) -> str needs { marrow.Assets } {
+    if direction == "north" { tr("jade.north", "North") }
+    else if direction == "south" { tr("jade.south", "South") }
+    else if direction == "west" { tr("jade.west", "West") }
+    else if direction == "east" { tr("jade.east", "East") }
+    else if direction == "up" { tr("jade.up", "Up") }
+    else if direction == "down" { tr("jade.down", "Down") }
+    else { "" }
+}
+priv fn access_excluded_class(name: str) -> bool {
+    name == "FlowerBedBlock" || name == "CampfireBlock" || name == "DecoratedPotBlock" || name == "SmallDripleafBlock" || name == "BigDripleafBlock" || name == "BigDripleafStemBlock"
+}
+priv fn access_rail_shape(raw: str) -> str {
+    let shape: str = state_property(raw, "shape")
+    if shape == "north_south" || shape == "east_west" || shape == "ascending_east" || shape == "ascending_west" || shape == "ascending_north" || shape == "ascending_south" || shape == "south_east" || shape == "south_west" || shape == "north_west" || shape == "north_east" { shape } else { "" }
+}
+priv fn access_wire_mask(raw: str) -> Option<u8> {
+    // Direction enum order for an EnumMap, subject to 26.4.1 live comparison.
+    let dirs: [str; 4] = ["north", "south", "west", "east"]
+    let mask: u8 = 0u8
+    for i in 0u64..4u64 {
+        let side: str = state_property(raw, dirs[i])
+        if side == "side" || side == "up" { mask = mask | (1u8 << i.to_u8()) }
+        else if side != "none" { return .None }
+    }
+    .Some(mask)
+}
+priv fn access_wire_row(raw: str) -> str needs { marrow.Assets } {
+    let .Some(mask) = access_wire_mask(raw) else { return "" }
+    if mask == 0u8 { return tr("jade.access.block.redstone_wire.dot", "Shape: Dot") }
+    let dirs: [str; 4] = ["north", "south", "west", "east"]
+    let label: str = ""
+    for i in 0u64..4u64 {
+        if (mask & (1u8 << i.to_u8())) == 0u8 { continue }
+        let name: str = access_direction(dirs[i])
+        label = if label.len() == 0u64 { name } else { "${label}, ${name}" }
+    }
+    format_one(tr("jade.access.block.redstone_wire", "Shape: %s"), label)
+}
+priv fn access_block_body(state: u32, id: str, raw: str) -> (str, str) needs { marrow.Assets, marrow.WorldRead } {
+    if id == "minecraft:redstone_wire" { return (access_wire_row(raw), "") }
+    let buf: [u8; 128] = [0u8; 128]
+    let n: i64 = marrow.WorldRead.block_class_name(state, mut buf)
+    // Unknown class: cannot establish the Java exclusions, so omit this row.
+    if n <= 0i64 || n > 128i64 { return ("", "") }
+    let cls: str = decode(buf[0u64..n.to_u64()])
+    if access_excluded_class(cls) { return ("", "") }
+    let rail: str = ""
+    if id == "minecraft:rail" || id == "minecraft:powered_rail" || id == "minecraft:detector_rail" || id == "minecraft:activator_rail" {
+        let shape: str = access_rail_shape(raw)
+        if shape.len() > 0u64 { rail = tr("jade.access.block.rail.${shape}", "") }
+    }
+    let facing: str = access_direction(state_property(raw, "facing"))
+    (rail, if facing.len() > 0u64 { format_one(tr("jade.access.block.facing", "Facing: %s"), facing) } else { "" })
+}
+priv fn access_block_rows(state: u32, id: str, raw: str) -> [str; 6] needs { marrow.Assets, marrow.Save, marrow.WorldRead } {
+    if !enabled("accessibility.enableAccessibilityPlugin", "false") { return ["", "", "", "", "", ""] }
+    let (body1, body2) = access_block_body(state, id, raw)
+    if !enabled("plugin.jade_access.block", "true") { return [body1, body2, "", "", "", ""] }
+    [body1, body2,
+     access_number(access_amount(raw), "jade.access.block.amount", "Amount: {0}"),
+     access_number(state_property(raw, "bites"), "jade.access.block.bites", "Bites: {0}"),
+     access_number(state_property(raw, "layers"), "jade.access.block.layers", "Layers: {0}"),
+     access_number(access_cauldron_level(id, raw), "jade.access.block.level", "Level: {0}")]
+}
+
+// The v0.0.4 panel's existing default dimensions are retained. Optional
+// head registry line and late coordinates/distance row follow Jade priorities.
+priv fn panel(v: marrow.PlayerVitals, registry: str, special_registry: str, original_title: str, owner: str, prefix: str, value: str, detail_color: u32, second_prefix: str, second_value: str, second_color: u32, icon: bool, heart_width: f32, heart_height: f32, debug_state: str, hidden_extra: bool, extra_rows: [str; 6]) -> (f32, f32, f32, f32, f32, f32, f32) needs { marrow.Assets, marrow.Ui, marrow.WorldRead, marrow.Save, marrow.Input, marrow.Core } {
+    let collapsed: bool = lite_collapsed()
+    let inline_icon: bool = icon && inline_mode(profile_get("overlay.iconMode", "top"))
+    let root_icon: bool = icon && !inline_icon
+    let title: str = original_title.clone()
+    let (detail_prefix, detail_value, detail_suffix) = localized_detail(prefix, value)
+    let (second_label, second_text, second_suffix) = localized_detail(second_prefix, second_value)
+    if v.target_kind == marrow.TARGET_BLOCK && enabled("plugin.jade.block_face", "false") {
+        let face: str = face_name(v.target_face)
+        if face.len() > 0u64 {
+            let key: str = if v.target_face == prim.FACE_DOWN { "jade.down" } else if v.target_face == prim.FACE_UP { "jade.up" } else if v.target_face == prim.FACE_NORTH { "jade.north" } else if v.target_face == prim.FACE_SOUTH { "jade.south" } else if v.target_face == prim.FACE_WEST { "jade.west" } else { "jade.east" }
+            let suffix: str = format_one(tr("jade.blockFace", " (%s)"), tr(key, face))
+            title = "${original_title}${suffix}"
+        }
+    }
+    let owner_mode: str = profile_get("plugin.jade.mod_name", "on")
+    let show_owner: bool = owner_mode != "off" && owner.len() > 0u64
+    let owner_scale: f32 = if owner_mode == "smaller" { 0.75f32 } else { 1.0f32 }
+    let show_registry: bool = profile_get("plugin.jade.registry_name", "off") == "on" && registry.len() > 0u64
+    let show_special: bool = show_registry && special_registry.len() > 0u64
+    let distance: str = if enabled("plugin.jade.distance", "false") { distance_text(v) } else { "" }
+    let cx: str = ""
+    let cy: str = ""
+    let cz: str = ""
+    if enabled("plugin.jade.coordinates", "false") {
+        if coordinates(v) is .Some((bx, by, bz)) {
+            cx = "${bx} "
+            cy = "${by} "
+            cz = "${bz}"
+        }
+    }
+    let dlabel: str = if distance.len() == 0u64 { "" } else if cx.len() > 0u64 { format_one(tr("jade.distance1", " [%s]"), distance) } else { format_one(tr("jade.distance2", "Distance: %s"), distance) }
+    let has_coords: bool = (cx.len() > 0u64 || dlabel.len() > 0u64) && !collapsed
+    let (vw, vh) = marrow.Ui.viewport()
+    let shadow: u8 = marrow.GLYPH_FLAG_SHADOW
+    let italic: u8 = shadow | marrow.GLYPH_FLAG_ITALIC
+    let line: f32 = std.num.max(1.0f32, marrow.Ui.line_height(0u8, 1.0f32) - 1.0f32)
+    let title_offset: f32 = inline_width(line, inline_icon)
+    let tw: f32 = marrow.Ui.measure_text(title, 0u8, 1.0f32, shadow) + title_offset
+    let ow: f32 = if show_owner { if owner_scale == 1.0f32 { marrow.Ui.measure_text(owner, 0u8, 1.0f32, italic) } else { std.f32.round(marrow.Ui.measure_text(owner, 0u8, owner_scale, italic)) } } else { 0.0f32 }
+    let owner_line: f32 = if owner_scale == 1.0f32 { line } else { std.num.max(1.0f32, std.f32.round(marrow.Ui.line_height(0u8, 1.0f32) * owner_scale) - 1.0f32) }
+    let (pad_top, pad_bottom, pad_left, pad_right) = theme_padding(active_theme())
+    let (full_debug_w, full_debug_h) = debug_metrics(debug_state, line)
+    let debug_w: f32 = if collapsed { 0.0f32 } else { full_debug_w }
+    let debug_h: f32 = if collapsed { 0.0f32 } else { full_debug_h }
+    let rw: f32 = if show_registry { std.num.max(marrow.Ui.measure_text(registry, 0u8, 1.0f32, shadow), if show_special { marrow.Ui.measure_text(special_registry, 0u8, 1.0f32, shadow) } else { 0.0f32 }) } else { 0.0f32 }
+    let cw: f32 = if has_coords { marrow.Ui.measure_text("${cx}${cy}${cz}${dlabel}", 0u8, 1.0f32, shadow) } else { 0.0f32 }
+    let pw: f32 = marrow.Ui.measure_text(detail_prefix, 0u8, 1.0f32, shadow)
+    let value_w: f32 = marrow.Ui.measure_text(detail_value, 0u8, 1.0f32, shadow)
+    let dw: f32 = if collapsed { 0.0f32 } else { pw + value_w + marrow.Ui.measure_text(detail_suffix, 0u8, 1.0f32, shadow) }
+    let has_detail: bool = (prefix.len() > 0u64 || value.len() > 0u64) && !collapsed
+    let has_second: bool = (second_prefix.len() > 0u64 || second_value.len() > 0u64) && !collapsed
+    let sw: f32 = marrow.Ui.measure_text(second_label, 0u8, 1.0f32, shadow)
+    let svw: f32 = marrow.Ui.measure_text(second_text, 0u8, 1.0f32, shadow)
+    let second_w: f32 = if has_second { sw + svw + marrow.Ui.measure_text(second_suffix, 0u8, 1.0f32, shadow) } else { 0.0f32 }
+    let extra_w: f32 = 0.0f32
+    let extra_h: f32 = 0.0f32
+    let extra_present: bool = false
+    for i in 0u64..6u64 {
+        let row: str = extra_rows[i].clone()
+        if row.len() == 0u64 { continue }
+        extra_present = true
+        if !collapsed {
+            extra_w = std.num.max(extra_w, marrow.Ui.measure_text(row, 0u8, 1.0f32, shadow))
+            extra_h += line + 2.0f32
+        }
+    }
+    let sneaky: bool = collapsed && (extra_present || hidden_extra || full_debug_h > 0.0f32 || prefix.len() > 0u64 || value.len() > 0u64 || second_prefix.len() > 0u64 || second_value.len() > 0u64 || cx.len() > 0u64 || dlabel.len() > 0u64)
+    let width: f32 = std.f32.ceil(std.num.max(extra_w, std.num.max(debug_w, std.num.max(std.num.max(rw, cw), std.num.max(heart_width, std.num.max(tw, std.num.max(ow, std.num.max(dw, second_w)))))))) + pad_left + pad_right + (if root_icon { 21.0f32 } else { 0.0f32 })
+    let text_h: f32 = line + extra_h + (if debug_h > 0.0f32 { debug_h + 2.0f32 } else { 0.0f32 }) + (if show_owner { owner_line + 2.0f32 } else { 0.0f32 }) + (if show_registry { line + 2.0f32 } else { 0.0f32 }) + (if show_special { line + 2.0f32 } else { 0.0f32 }) + (if has_coords { line + 2.0f32 } else { 0.0f32 }) + (if has_detail { line + 2.0f32 } else { 0.0f32 }) + (if has_second { line + 2.0f32 } else { 0.0f32 }) + (if heart_height > 0.0f32 { heart_height + 2.0f32 } else { 0.0f32 })
+    let h: f32 = std.num.max(text_h, if root_icon { 18.0f32 } else { 0.0f32 }) + pad_top + pad_bottom
+    let scale: f32 = effective_scale(profile_f32("overlay.overlayScale", 1.0f32), unit_config("overlay.autoScaleThreshold", 0.4f32), h, vh)
+    let x: f32 = anchored_pos(vw, std.f32.floor(width * scale), unit_config("overlay.overlayPosX", 0.5f32), unit_config("overlay.overlayAnchorX", 0.5f32)) / scale
+    let y: f32 = anchored_pos(vh, std.f32.floor(h * scale), 1.0f32 - unit_config("overlay.overlayPosY", 1.0f32), unit_config("overlay.overlayAnchorY", 0.0f32)) / scale
+    let tx: f32 = x + pad_left + (if root_icon { 21.0f32 } else { 0.0f32 })
+    let ty: f32 = y + pad_top + (if root_icon && text_h < 18.0f32 { std.f32.floor((18.0f32 - text_h) * 0.5f32) } else { 0.0f32 })
+    let next: f32 = ty + line + 2.0f32
+    if show_registry { next += line + 2.0f32 }
+    if show_special { next += line + 2.0f32 }
+    if vw <= 0.0f32 || vh <= 0.0f32 { return (x, y, width, h, tx, next, scale) }
+    background(x, y, width, h, scale)
+    // Clear suppression at HUD entry; set only when an actual panel is drawn.
+    if profile_get("general.bossBarOverlapMode", "push_down") == "hide_boss_bar" {
+        let _: bool = marrow.Ui.set_hud_suppress(marrow.HUD_SUPPRESS_BOSSBAR)
+    }
+    hud_text("jade.title", title, tx + title_offset, ty, 0xFFFFFFFFu32, shadow, scale)
+    if show_registry { hud_text("jade.registry", registry, tx, ty + line + 2.0f32, 0xAAAAAAFFu32, shadow, scale) }
+    if show_special { hud_text("jade.registry.special", special_registry, tx, ty + 2.0f32 * (line + 2.0f32), 0xAAAAAAFFu32, shadow, scale) }
+    let owner_y: f32 = next
+    if debug_h > 0.0f32 {
+        debug_draw(debug_state, tx, owner_y, width - (tx - x) - pad_right, debug_h, line, scale)
+        owner_y += debug_h + 2.0f32
+    }
+    if has_detail {
+        if detail_prefix.len() > 0u64 { hud_text("jade.detail.label", detail_prefix, tx, owner_y, 0xA0A0A0FFu32, shadow, scale) }
+        if detail_value.len() > 0u64 { hud_text("jade.detail.value", detail_value, tx + pw, owner_y, detail_color, shadow, scale) }
+        if detail_suffix.len() > 0u64 { hud_text("jade.detail.suffix", detail_suffix, tx + pw + value_w, owner_y, 0xA0A0A0FFu32, shadow, scale) }
+        owner_y = owner_y + line + 2.0f32
+    }
+    if has_second {
+        if second_label.len() > 0u64 { hud_text("jade.detail2.label", second_label, tx, owner_y, 0xA0A0A0FFu32, shadow, scale) }
+        if second_text.len() > 0u64 { hud_text("jade.detail2.value", second_text, tx + sw, owner_y, second_color, shadow, scale) }
+        if second_suffix.len() > 0u64 { hud_text("jade.detail2.suffix", second_suffix, tx + sw + svw, owner_y, 0xA0A0A0FFu32, shadow, scale) }
+        owner_y += line + 2.0f32
+    }
+    if heart_height > 0.0f32 { owner_y = owner_y + heart_height + 2.0f32 }
+    if !collapsed {
+        let row_index: u32 = 0u32
+        for i in 0u64..6u64 {
+            let row: str = extra_rows[i].clone()
+            if row.len() == 0u64 { continue }
+            hud_text("jade.access.row.${row_index}", row, tx, owner_y, 0xFFFFFFFFu32, shadow, scale)
+            owner_y += line + 2.0f32
+            row_index += 1u32
+        }
+    }
+    if has_coords {
+        let px: f32 = tx
+        if cx.len() > 0u64 {
+            hud_text("jade.coord.x", cx, px, owner_y, 0xEF9A9AFFu32, shadow, scale)
+            px += marrow.Ui.measure_text(cx, 0u8, 1.0f32, shadow)
+            hud_text("jade.coord.y", cy, px, owner_y, 0xA5D6A7FFu32, shadow, scale)
+            px += marrow.Ui.measure_text(cy, 0u8, 1.0f32, shadow)
+            hud_text("jade.coord.z", cz, px, owner_y, 0x90CAF9FFu32, shadow, scale)
+            px += marrow.Ui.measure_text(cz, 0u8, 1.0f32, shadow)
+        }
+        if dlabel.len() > 0u64 { hud_text("jade.distance", dlabel, px, owner_y, 0xFFFFFFFFu32, shadow, scale) }
+        owner_y += line + 2.0f32
+    }
+    if show_owner { marrow.Ui.glyph_run("jade.owner", owner, tx * scale, (owner_y + (if owner_scale == 1.0f32 { 0.0f32 } else { owner_scale })) * scale, 0u8, owner_scale * scale, 0x5555FFFFu32, italic) }
+    if sneaky { details_arrow(x, y, width, h, scale) }
+    (x, y, width, h, tx, next, scale)
+}
+
+// The default root BoxProgress is drawn in the bottom pixel of the panel.
+// Use the exact SDK harvestability check; omit if host cannot supply it.
+priv fn breaking_bar(state: u32, v: marrow.PlayerVitals, x: f32, y: f32, w: f32, h: f32, scale: f32) needs { marrow.WorldRead, marrow.Ui } {
+    if marrow.WorldRead.break_progress() is .Some((bx, by, bz, p)) {
+        if bx == v.target_bx && by == v.target_by && bz == v.target_bz && std.f32.is_finite(p) {
+            let check: u32 = marrow.WorldRead.block_tool_check(marrow.LOCAL_PLAYER_ID, 0xFFFEu32, state)
+            if (check & marrow.TOOL_CHECK_KNOWN) == 0u32 { return }
+            let progress: f32 = std.num.clamp(p, 0.0f32, 1.0f32)
+            let color: u32 = if (check & marrow.TOOL_CHECK_CAN_HARVEST) != 0u32 { 0xFFFFFF6Bu32 } else { 0xAA00006Bu32 }
+            if progress > 0.0f32 { plate(scaled_rect(x, y + h - 1.0f32, w * progress, 1.0f32, scale), color) }
+        }
+    }
+}
+
+// Read-only helpers for vanilla's target transformations and pick result.
+priv fn item_name(hash: u64, meta: u32) -> str needs { marrow.WorldRead } {
+    if hash == 0u64 { return "" }
+    let b: [u8; 512] = [0u8; 512]
+    let n: u32 = marrow.WorldRead.item_text_for(hash, meta, marrow.ITEM_TEXT_DISPLAY_NAME, 0u32, mut b)
+    if n == 0u32 || n > 512u32 { return "" }
+    decode(b[0u64..n.to_u64()])
+}
+
+priv fn camouflage_state(state: u32, mode: u8) -> u32 needs { marrow.WorldRead } {
+    // JadeClient.builtInOverrides: no camouflage in Creative or Spectator.
+    if mode != marrow.GAME_MODE_SURVIVAL && mode != marrow.GAME_MODE_ADVENTURE { return state }
+    if marrow.WorldRead.block_meta(state) is .Some(meta) {
+        if (meta.flags & marrow.BLOCK_META_INFESTED) != 0u8 && meta.host_state_id != 0u32 { return meta.host_state_id }
+    }
+    let raw: str = block_name(state)
+    if base_id(raw) == "minecraft:trapped_chest" {
+        // Preserve ChestBlock properties (facing, type, waterlogged).
+        let b: [u8] = raw
+        let pos: u64 = 0u64
+        for i in 0u64..b.len() { if b[i] == '[' { pos = i
+            break } }
+        let suffix: str = if pos > 0u64 { decode(b[pos..b.len()]) } else { "" }
+        if marrow.WorldRead.block_state_id("minecraft:chest${suffix}") is .Some(normal) { return normal }
+    }
+    state
+}
+
+priv fn tag_has_block(id: str, tag: str) -> bool needs { marrow.Data } {
+    marrow.Data.tag_has(prim.id_hash_full(tag), resource.key_from_bits(prim.id_hash_full(id)))
+}
+
+// Original vanilla EnchantingTableBlock.BOOKSHELF_OFFSETS and isValidBookShelf:
+// x/z outer ring at distance two, y=0 or 1, intermediary block in transmitter tag.
+// Only bookshelf's known vanilla power (1) is supported; never invent power for other providers.
+priv fn enchanting_power(dim: i32, bx: i32, by: i32, bz: i32) -> Option<u32> needs { marrow.WorldRead, marrow.Data } {
+    let sum: u32 = 0u32
+    let cells: [u32; 50] = [marrow.BLOCK_UNLOADED; 50]
+    if marrow.WorldRead.get_blocks(dim, bx - 2i32, by, bz - 2i32, 5u32, 2u32, 5u32, mut cells) != 50u32 { return .None }
+    for ix in 0u32..5u32 {
+        let dx: i32 = ix.to_i32() - 2i32
+        for iz in 0u32..5u32 {
+            let dz: i32 = iz.to_i32() - 2i32
+            if ix != 0u32 && ix != 4u32 && iz != 0u32 && iz != 4u32 { continue }
+            for iy in 0u32..2u32 {
+                let shelf: u32 = cells[(iy * 25u32 + iz * 5u32 + ix).to_u64()]
+                let gx: u32 = (dx / 2i32 + 2i32).to_u32()
+                let gz: u32 = (dz / 2i32 + 2i32).to_u32()
+                let gap: u32 = cells[(iy * 25u32 + gz * 5u32 + gx).to_u64()]
+                if shelf == marrow.BLOCK_UNLOADED || gap == marrow.BLOCK_UNLOADED { return .None }
+                let sid: str = base_id(block_name(shelf))
+                if sid.len() == 0u64 { return .None }
+                if !tag_has_block(sid, "minecraft:enchantment_power_provider") { continue }
+                let gid: str = base_id(block_name(gap))
+                if gid.len() == 0u64 { return .None }
+                if !tag_has_block(gid, "minecraft:enchantment_power_transmitter") { continue }
+                if sid != "minecraft:bookshelf" { return .None }
+                sum += 1u32
+            }
+        }
+    }
+    .Some(sum)
+}
+
+// CropProgressProvider: the ordered AGE_2/3/4/5/7/15 cases and then
+// MAINTAINS_FARMLAND + actual farmland below. No growth inferred for unrelated age properties.
+priv fn crop_age_supported(maximum: u16) -> bool {
+    maximum == 2u16 || maximum == 3u16 || maximum == 4u16 || maximum == 5u16 || maximum == 7u16 || maximum == 15u16
+}
+priv fn crop_age_fraction(kind: u8, bonemealable: bool, age: u16, maximum: u16) -> Option<f32> {
+    if maximum == 0u16 { return .None }
+    if kind != marrow.PLANT_CROP && (!(kind == marrow.PLANT_NETHER_WART || bonemealable) || !crop_age_supported(maximum)) { return .None }
+    .Some(std.num.clamp(age.to_u32().to_f32() / maximum.to_u32().to_f32(), 0.0f32, 1.0f32))
+}
+priv fn crop_fraction(state: u32, id: str, dim: i32, bx: i32, by: i32, bz: i32) -> Option<f32> needs { marrow.WorldRead, marrow.Data } {
+    let eligible: bool = false
+    if marrow.WorldRead.block_plant_info(state) is .Some(plant) {
+        if crop_age_fraction(plant.kind, plant.bonemealable, plant.age, plant.max_age) is .Some(fraction) { return .Some(fraction) }
+        // CropBlock always takes the first branch; never fall back for unknown max age.
+        if plant.kind == marrow.PLANT_CROP { return .None }
+        eligible = plant.kind == marrow.PLANT_NETHER_WART || plant.bonemealable
+    }
+    if !eligible {
+        if marrow.WorldRead.block_meta(state) is .Some(meta) { eligible = (meta.flags & marrow.BLOCK_META_BONEMEALABLE) != 0u8 }
+    }
+    if !eligible || !tag_has_block(id, "minecraft:maintains_farmland") { return .None }
+    let below: u32 = marrow.WorldRead.get_block(dim, bx, by - 1i32, bz)
+    if below == marrow.BLOCK_UNLOADED { return .None }
+    if base_id(block_name(below)) == "minecraft:farmland" { .Some(1.0f32) } else { .None }
+}
+
+priv fn draw_block(v: marrow.PlayerVitals) needs { marrow.Assets, marrow.Core, marrow.WorldRead, marrow.Data, marrow.Ui, marrow.Save, marrow.Input } {
+    let dim: i32 = marrow.WorldRead.player_dim(marrow.LOCAL_PLAYER_ID)
+    let real_state: u32 = marrow.WorldRead.get_block(dim, v.target_bx, v.target_by, v.target_bz)
+    if real_state == 0u32 || real_state == marrow.BLOCK_UNLOADED { return }
+    let state: u32 = if !enabled("general.builtinCamouflage", "true") { real_state } else { camouflage_state(real_state, v.game_mode) }
+    let raw: str = block_name(state)
+    if raw.len() == 0u64 { return }
+    let id: str = base_id(raw)
+    let (pretty, owner) = name_parts(id)
+    let title: str = pretty.clone()
+    let item_hash: u64 = marrow.WorldRead.block_to_item(state)
+    // Prefer a real name only when the item is the block itself. Crops have block names
+    // distinct from the seed/produce; metadata/translation APIs do not expose all block names.
+    if item_hash == prim.id_hash_full(id) && id != "minecraft:wheat" && id != "minecraft:beetroots" {
+        let localized: str = item_name(item_hash, 0u32)
+        if localized.len() > 0u64 { title = localized }
+    }
+    title = tr(description_key("block", id), title)
+    // Vanilla property identities are known; arbitrary mod block properties can differ.
+    let extra_rows: [str; 6] = ["", "", "", "", "", ""]
+    if owner == "Minecraft" {
+        title = access_block_title(id, raw, title)
+        extra_rows = access_block_rows(state, id, raw)
+    }
+    let show_state: bool = if id == "minecraft:note_block" { enabled("plugin.minecraft.note_block", "true") } else if id == "minecraft:tnt" { enabled("plugin.minecraft.tnt_stability", "true") } else { enabled("plugin.minecraft.redstone", "true") }
+    let (initial_prefix, initial_value, initial_color) = if show_state { state_detail(id, raw) } else { ("", "", 0xFFFFFFFFu32) }
+    let prefix: str = initial_prefix.clone()
+    let value: str = initial_value.clone()
+    let detail_color: u32 = initial_color
+    if id == "minecraft:note_block" && prefix.len() > 0u64 {
+        let instrument: str = state_property(raw, "instrument")
+        let name: str = tr("jade.instrument.${instrument}", prefix.trim())
+        prefix = if value.len() > 0u64 { "${name} " } else { name }
+    }
+    if enabled("plugin.minecraft.crop_progress", "true") {
+        if crop_fraction(state, id, dim, v.target_bx, v.target_by, v.target_bz) is .Some(growth) {
+            let pct: u32 = std.f32.round(growth * 100.0f32).to_u32()
+            prefix = "Growth: "
+            value = if growth >= 1.0f32 { "Mature" } else { "${pct}%" }
+            detail_color = if growth >= 1.0f32 { 0x55FF55FFu32 } else { 0xFFFFFFFFu32 }
+        }
+    }
+    // EnchantmentPowerProvider and TotalEnchantmentPowerProvider.
+    if prefix.len() == 0u64 && value.len() == 0u64 {
+        let power: u32 = 0u32
+        if id == "minecraft:bookshelf" && enabled("plugin.minecraft.enchantment_power", "true") && tag_has_block(id, "minecraft:enchantment_power_provider") { power = 1u32 }
+        else if id == "minecraft:enchanting_table" && enabled("plugin.minecraft.total_enchantment_power", "true") {
+            if enchanting_power(dim, v.target_bx, v.target_by, v.target_bz) is .Some(total) { power = total }
+        }
+        if power > 0u32 { prefix = "Ench Power: "
+            value = "${power}"
+            detail_color = 0xFFFFFFFFu32 }
+    }
+    // BlockAccessorClientHandler uses pick stack first, Block.asItem second.
+    let icon_hash: u64 = item_hash
+    if marrow.WorldRead.block_meta(state) is .Some(meta) {
+        if meta.clone_item_hash != 0u64 { icon_hash = meta.clone_item_hash }
+    }
+    if enabled("plugin.minecraft.crop_progress", "true") {
+        if id == "minecraft:wheat" { icon_hash = prim.id_hash_full("minecraft:wheat") }
+        if id == "minecraft:beetroots" { icon_hash = prim.id_hash_full("minecraft:beetroot") }
+    }
+    let icon_id: str = if icon_hash == prim.id_hash_full(id) { id.clone() } else { registry_id(icon_hash, "minecraft:item") }
+    let show_icon: bool = icon_id.len() > 0u64 && show_icons()
+    let fluid_registry: str = ""
+    if profile_get("plugin.jade.registry_name", "off") == "on" && enabled("plugin.jade.registry_name.special", "false") {
+        if marrow.WorldRead.block_meta(state) is .Some(meta) {
+            if (meta.flags & marrow.BLOCK_META_HAS_FLUID) != 0u8 && meta.fluid_hash != 0u64 {
+                let fluid: str = registry_id(meta.fluid_hash, "minecraft:fluid")
+                if fluid.len() > 0u64 { fluid_registry = format_one(tr("config.jade.plugin_jade.registry_name.special.fluid", "Fluid: %s"), fluid) }
+            }
+        }
+    }
+    let second_prefix: str = ""
+    let second_value: str = ""
+    let second_color: u32 = 0xFFFFFFFFu32
+    if (id == "minecraft:beehive" || id == "minecraft:bee_nest") && enabled("plugin.minecraft.beehive", "true") {
+        let property: [u8; 16] = [0u8; 16]
+        let n: i32 = marrow.WorldRead.block_state_prop(real_state, "honey_level", mut property)
+        if n > 0i32 && n <= 16i32 {
+            if small_uint(decode(property[0u64..n.to_u64()])) is .Some(level) {
+                if level <= 5u32 {
+                    prefix = "Honey: "
+                    value = format_two(tr("jade.fraction", "%s / %s"), "${level}", "5") ?? "${level} / 5"
+                    detail_color = if level == 5u32 { 0x55FF55FFu32 } else { 0xFFFFFFFFu32 }
+                }
+            }
+        }
+        if jade_hive_count(v) is .Some(count) {
+            second_prefix = "Bees: "
+            second_value = "${count}"
+            second_color = if count == 3u32 { 0x55FF55FFu32 } else { 0xFFFFFFFFu32 }
+        }
+    }
+    let (x, y, w, h, _, _, scale) = panel(v, id, fluid_registry, title, owner, prefix, value, detail_color, second_prefix, second_value, second_color, show_icon, 0.0f32, 0.0f32, if enabled("plugin.jade.block_states", "false") { raw.clone() } else { "" }, false, extra_rows)
+    if show_icon {
+        let stack: marrow.ItemView = marrow.item_view_empty()
+        stack.id = icon_id.clone()
+        stack.count = 1u32
+        target_icon("jade.block", stack, x, y, h, scale)
+    }
+    if enabled("plugin.minecraft.breaking_progress", "true") { breaking_bar(real_state, v, x, y, w, h, scale) }
+}
+
+// HealthElement / ArmorElement geometry. Health and armor use the same
+// icons-per-line setting. Only actual mirrored player data is passed here.
+@derive(Copy, Eq)
+priv struct VitalSettings {
+    pub health_max: u32
+    pub armor_max: u32
+    pub per_line: u32
+    pub fractions: bool
+}
+priv fn vital_settings() -> VitalSettings needs { marrow.Save } {
+    VitalSettings {
+        health_max: bounded_uint(profile_get("plugin.minecraft.entity_health.max_for_render", "40"), 40u32, 0u32, 200u32),
+        armor_max: bounded_uint(profile_get("plugin.minecraft.entity_armor.max_for_render", "20"), 20u32, 0u32, 200u32),
+        per_line: bounded_uint(profile_get("plugin.minecraft.entity_health.icons_per_line", "10"), 10u32, 5u32, 40u32),
+        fractions: enabled("plugin.minecraft.entity_health.show_fractions", "false"),
+    }
+}
+priv fn vital_icon_geometry(n: u32, per_line: u32) -> (f32, f32) {
+    if n == 0u32 { return (0.0f32, 0.0f32) }
+    let cols: u32 = std.num.min(n, per_line)
+    let rows: u32 = (n + per_line - 1u32) / per_line
+    ((cols * 8u32 + 1u32).to_f32(), (5u32 + 4u32 * rows).to_f32())
+}
+priv fn health_text_mode(v: marrow.PlayerVitals, options: VitalSettings) -> bool {
+    std.f32.ceil(v.max_health) + std.f32.ceil(v.absorption) > options.health_max.to_f32()
+}
+// DisplayHelper.dfCommas uses DecimalFormat("0.##") with RoundingMode.DOWN.
+// Source-accurate decimal truncation for English; locale-specific decimal digits
+// and separators need a native formatting API. Values are bounded by caller.
+priv fn vital_decimal(value: f32, fractions: bool) -> str {
+    if !std.f32.is_finite(value) || value < 0.0f32 || value > 1000000000.0f32 { return "" }
+    if !fractions { return "${std.f32.ceil(value).to_u64()}" }
+    let digits: u64 = std.f64.floor(value.to_f64() * 100.0f64).to_u64()
+    let whole: u64 = digits / 100u64
+    let tenth: u64 = (digits % 100u64) / 10u64
+    let hundredth: u64 = digits % 10u64
+    if hundredth != 0u64 { return "${whole}.${tenth}${hundredth}" }
+    if tenth != 0u64 { return "${whole}.${tenth}" }
+    "${whole}"
+}
+priv fn health_label(v: marrow.PlayerVitals, options: VitalSettings) -> str {
+    let current: str = vital_decimal(v.health + v.absorption, options.fractions)
+    let maximum: str = vital_decimal(v.max_health, options.fractions)
+    "${current}/${maximum}"
+}
+priv fn player_health_size(v: marrow.PlayerVitals, options: VitalSettings) -> (f32, f32) needs { marrow.Ui } {
+    let total: f32 = std.f32.ceil(v.max_health) + std.f32.ceil(v.absorption)
+    if total <= 0.0f32 { return (0.0f32, 0.0f32) }
+    if health_text_mode(v, options) {
+        let label: str = health_label(v, options)
+        return (marrow.Ui.measure_text(label, 0u8, 1.0f32, marrow.GLYPH_FLAG_SHADOW) + 10.0f32, 9.0f32)
+    }
+    vital_icon_geometry(std.f32.ceil(total * 0.5f32).to_u32(), options.per_line)
+}
+priv fn heart_sprite(path: str, x: f32, y: f32, scale: f32) needs { marrow.Ui } {
+    let _: bool = marrow.Ui.sprite(prim.id_hash_full(path), marrow.rect(0.0f32, 0.0f32, 9.0f32, 9.0f32), scaled_rect(x, y, 9.0f32, 9.0f32, scale), 0xFFFFFFFFu32)
+}
+priv fn heart_variant(absorbing: bool, frozen: bool, half: bool, blink: bool) -> str {
+    let prefix: str = if absorbing { "absorbing_" } else if frozen { "frozen_" } else { "" }
+    let fill: str = if half { "half" } else { "full" }
+    let suffix: str = if blink { "_blinking" } else { "" }
+    "minecraft:hud/heart/${prefix}${fill}${suffix}"
+}
+priv fn player_health_draw(entity: ai.EntityId, v: marrow.PlayerVitals, options: VitalSettings, x: f32, y: f32, scale: f32) needs { marrow.Ui, marrow.Core } {
+    let total: f32 = std.f32.ceil(v.max_health) + std.f32.ceil(v.absorption)
+    if total <= 0.0f32 { return }
+    let numeric: bool = health_text_mode(v, options)
+    let n: u32 = if numeric { 1u32 } else { std.f32.ceil(total * 0.5f32).to_u32() }
+    let rounded: f32 = std.f32.round(v.health)
+    let hearts: f32 = rounded * 0.5f32
+    let (previous, previous_absorb, blinking) = jade_health_sample(entity, rounded, v.absorption)
+    for j in 0u32..n {
+        let i: u32 = n - j
+        let hx: f32 = x + ((i - 1u32) % options.per_line).to_f32() * 8.0f32
+        let hy: f32 = y + ((i - 1u32) / options.per_line).to_f32() * 4.0f32
+        heart_sprite(if blinking { "minecraft:hud/heart/container_blinking" } else { "minecraft:hud/heart/container" }, hx, hy, scale)
+        let absorbing: bool = if numeric { v.absorption > 0.0f32 } else { i.to_f32() > std.f32.ceil(v.max_health * 0.5f32) }
+        let available: f32 = if absorbing && !numeric { (std.f32.ceil(v.max_health) + v.absorption) * 0.5f32 } else { hearts }
+        let frozen: bool = (v.flags & marrow.PLAYER_FLAG_FULLY_FROZEN) != 0u32
+        let last: f32 = if absorbing && !numeric { (std.f32.ceil(v.max_health) + previous_absorb) * 0.5f32 } else { previous * 0.5f32 }
+        if i.to_f32() <= std.f32.floor(available) {
+            heart_sprite(heart_variant(absorbing, frozen, false, false), hx, hy, scale)
+        }
+        if i.to_f32() > available {
+            if i.to_f32() <= std.f32.floor(last) { heart_sprite(heart_variant(absorbing, frozen, false, true), hx, hy, scale) }
+            else if i.to_f32() > last && i.to_f32() < last + 1.0f32 { heart_sprite(heart_variant(absorbing, frozen, true, true), hx, hy, scale) }
+            if i.to_f32() < available + 1.0f32 { heart_sprite(heart_variant(absorbing, frozen, true, false), hx, hy, scale) }
+        }
+    }
+    if numeric { hud_text("jade.health.value", health_label(v, options), x + 10.0f32, y + 1.0f32, 0xA0A0A0FFu32, marrow.GLYPH_FLAG_SHADOW, scale) }
+}
+priv fn armor_icon_count_at(armor: u32, threshold: u32) -> u32 {
+    if armor > threshold { 1u32 } else { (armor + 1u32) / 2u32 }
+}
+priv fn armor_icon_count(armor: u32) -> u32 { armor_icon_count_at(armor, 20u32) }
+priv fn armor_size(armor: u32, options: VitalSettings) -> (f32, f32) needs { marrow.Ui } {
+    if armor == 0u32 { return (0.0f32, 0.0f32) }
+    if armor > options.armor_max { return (marrow.Ui.measure_text("${armor}", 0u8, 1.0f32, marrow.GLYPH_FLAG_SHADOW) + 10.0f32, 9.0f32) }
+    vital_icon_geometry(armor_icon_count_at(armor, options.armor_max), options.per_line)
+}
+priv fn armor_draw(armor: u32, options: VitalSettings, x: f32, y: f32, scale: f32) needs { marrow.Ui } {
+    if armor == 0u32 { return }
+    let n: u32 = armor_icon_count_at(armor, options.armor_max)
+    for j in 0u32..n {
+        let i: u32 = n - j
+        let xx: f32 = x + ((i - 1u32) % options.per_line).to_f32() * 8.0f32
+        let yy: f32 = y + ((i - 1u32) / options.per_line).to_f32() * 4.0f32
+        heart_sprite("minecraft:hud/armor_empty", xx, yy, scale)
+        if i * 2u32 <= armor { heart_sprite("minecraft:hud/armor_full", xx, yy, scale) }
+        else if i * 2u32 == armor + 1u32 { heart_sprite("minecraft:hud/armor_half", xx, yy, scale) }
+    }
+    if armor > options.armor_max { hud_text("jade.armor.value", "${armor}", x + 10.0f32, y + 1.0f32, 0xA0A0A0FFu32, marrow.GLYPH_FLAG_SHADOW, scale) }
+}
+
+// Shared item renderer uses actual stack metadata, count, durability and glint.
+priv fn stack_view(s: marrow.StackHandle) -> marrow.ItemView needs { marrow.WorldRead } {
+    let item: marrow.ItemView = marrow.item_view_empty()
+    item.key = marrow.stack_handle_icon_key(s)
+    item.count = std.num.min(s.amount, 2147483647i64).to_u32()
+    let meta: u32 = (s.aux_val & 0xFFFFFFFFu64).to_u32()
+    if marrow.WorldRead.item_details_for(s.key.bits, meta) is .Some(d) {
+        item.max_damage = d.max_damage
+        item.damage = d.damage
+        item.glint = (d.flags & marrow.ITEM_FLAG_GLINT) != 0u32
+    }
+    item
+}
+
+// ItemTooltipProvider uses vanilla tooltip text, strips colors, removes the name
+// and duplicate mod line, truncates at 250px. SDK flattens component spans.
+priv fn tooltip_text(label: str, flags: u8) -> (str, u8) needs { marrow.Ui } {
+    let glyph: u8 = marrow.GLYPH_FLAG_SHADOW | (if (flags & marrow.TOOLTIP_STYLE_ITALIC) != 0u8 { marrow.GLYPH_FLAG_ITALIC } else { 0u8 }) | (if (flags & marrow.TOOLTIP_STYLE_BOLD) != 0u8 { marrow.GLYPH_FLAG_BOLD } else { 0u8 })
+    if marrow.Ui.measure_text(label, 0u8, 1.0f32, glyph) <= 250.0f32 { return (label.clone(), glyph) }
+    let raw: [u8] = label
+    let end: u64 = raw.len()
+    while end > 0u64 {
+        end = prim.utf8_clamp_boundary(raw, end - 1u64)
+        let part: str = decode(raw[0u64..end])
+        if marrow.Ui.measure_text(part, 0u8, 1.0f32, glyph) <= 245.0f32 { return ("${part}..", glyph) }
+    }
+    ("..", glyph)
+}
+
+priv fn dropped_item(v: marrow.PlayerVitals) needs { marrow.Assets, marrow.WorldRead, marrow.Data, marrow.Ui, marrow.Save, marrow.Input, marrow.Core } {
+    let stack: marrow.StackHandle = marrow.WorldRead.entity_item(v.target_entity, marrow.ENTITY_HAND_MAIN)
+    if marrow.stack_handle_is_empty(stack) { return }
+    let id: str = registry_id(stack.key.bits, "minecraft:item")
+    let (fallback, owner) = name_parts(id)
+    let meta: u32 = (stack.aux_val & 0xFFFFFFFFu64).to_u32()
+    let name: str = item_name(stack.key.bits, meta)
+    let title: str = if name.len() > 0u64 { name.clone() } else { fallback.clone() }
+    if title.len() == 0u64 { return }
+    let buf: [u8; 32768] = [0u8; 32768]
+    let n: i64 = if enabled("plugin.minecraft.item_tooltip", "true") { marrow.Ui.item_tooltip_lines(stack.key.bits, meta, mut buf) } else { 0i64 }
+    let limit: u64 = if n > 0i64 { std.num.min(n.to_u64(), 32768u64) } else { 0u64 }
+    let raw: [u8] = buf[0u64..limit]
+    let line: f32 = std.num.max(1.0f32, marrow.Ui.line_height(0u8, 1.0f32) - 1.0f32)
+    let width: f32 = 0.0f32
+    let height: f32 = 0.0f32
+    if marrow.decode_tooltip_lines_header(raw) is .Some((count, _)) {
+        let off: u64 = 4u64
+        for i in 0u64..count.to_u64() {
+            let .Some((span, next)) = marrow.decode_tooltip_line_at(raw, off) else { break }
+            off = next
+            if i == 0u64 { continue }
+            let label: str = decode(raw[span.text_off..(span.text_off + span.text_len)])
+            if label == owner { continue }
+            let (shown, flags) = tooltip_text(label, span.style_flags)
+            width = std.num.max(width, marrow.Ui.measure_text(shown, 0u8, 1.0f32, flags))
+            height += line + 2.0f32
+        }
+    }
+    let collapsed: bool = lite_collapsed() && !lite_keeps(0i32)
+    let (x, y, _, h, tx, ty, scale) = panel(v, "minecraft:item", "", title, owner, "", "", 0xFFFFFFFFu32, "", "", 0xFFFFFFFFu32, show_icons(), if collapsed { 0.0f32 } else { width }, if !collapsed && height > 0.0f32 { height - 2.0f32 } else { 0.0f32 }, "", collapsed && height > 0.0f32, ["", "", "", "", "", ""])
+    if show_icons() { target_icon("jade.dropped_item", stack_view(stack), x, y, h, scale) }
+    if collapsed { return }
+    if marrow.decode_tooltip_lines_header(raw) is .Some((count, _)) {
+        let off: u64 = 4u64
+        let yy: f32 = ty
+        for i in 0u64..count.to_u64() {
+            let .Some((span, next)) = marrow.decode_tooltip_line_at(raw, off) else { break }
+            off = next
+            if i == 0u64 { continue }
+            let label: str = decode(raw[span.text_off..(span.text_off + span.text_len)])
+            if label == owner { continue }
+            let (shown, flags) = tooltip_text(label, span.style_flags)
+            hud_text("jade.item.line.${i}", shown, tx, yy, 0xA0A0A0FFu32, flags, scale)
+            yy += line + 2.0f32
+        }
+    }
+}
+
+// ArmorStandProvider visits equipment in vanilla slot order, omitting empty slots.
+// HeldItemProvider and the passenger part of EntityDetailsBodyProvider.
+// The supplied SDK lacks a LivingEntity flag; positive health is a conservative
+// eligibility check. Missing/unmirrored stacks are omitted, not invented.
+priv fn access_entity_rows(v: marrow.PlayerVitals, living: bool) -> [str; 6] needs { marrow.Assets, marrow.WorldRead, marrow.Save } {
+    if !enabled("accessibility.enableAccessibilityPlugin", "false") { return ["", "", "", "", "", ""] }
+    let main: str = ""
+    let off: str = ""
+    let passengers: str = ""
+    if living && enabled("plugin.jade_access.held_item", "true") {
+        let stack: marrow.StackHandle = marrow.WorldRead.entity_item(v.target_entity, marrow.ENTITY_HAND_MAIN)
+        if !marrow.stack_handle_is_empty(stack) {
+            let name: str = item_name(stack.key.bits, (stack.aux_val & 0xFFFFFFFFu64).to_u32())
+            if name.len() > 0u64 { main = format_one(tr("jade.access.held_item.main", "Main Hand: %s"), name) }
+        }
+        let other: marrow.StackHandle = marrow.WorldRead.entity_item(v.target_entity, marrow.ENTITY_HAND_OFF)
+        if !marrow.stack_handle_is_empty(other) {
+            let name: str = item_name(other.key.bits, (other.aux_val & 0xFFFFFFFFu64).to_u32())
+            if name.len() > 0u64 { off = format_one(tr("jade.access.held_item.off", "Off Hand: %s"), name) }
+        }
+    }
+    if enabled("plugin.jade_access.entity", "true") {
+        let riders: [ai.EntityId; 64] = [ai.ENTITY_NULL; 64]
+        let count: u32 = marrow.WorldRead.entity_passengers(v.target_entity, mut riders)
+        if count > 0u32 && count < 64u32 { passengers = access_number("${count}", "jade.access.entity.passengers", "Passengers: {0}") }
+    }
+    [main, off, passengers, "", "", ""]
+}
+
+priv fn armor_stand(v: marrow.PlayerVitals, title: str, owner: str, extra_rows: [str; 6]) needs { marrow.Assets, marrow.WorldRead, marrow.Ui, marrow.Save, marrow.Input, marrow.Core } {
+    let width: f32 = 0.0f32
+    let rows: u32 = 0u32
+    let line: f32 = std.num.max(1.0f32, marrow.Ui.line_height(0u8, 1.0f32) - 1.0f32)
+    let label_x: f32 = line + 2.0f32
+    for i in 0u8..marrow.ENTITY_ITEM_SLOT_COUNT {
+        let stack: marrow.StackHandle = marrow.WorldRead.entity_item(v.target_entity, i)
+        if marrow.stack_handle_is_empty(stack) { continue }
+        let name: str = item_name(stack.key.bits, (stack.aux_val & 0xFFFFFFFFu64).to_u32())
+        if name.len() == 0u64 { continue }
+        width = std.num.max(width, label_x + marrow.Ui.measure_text(name, 0u8, 1.0f32, marrow.GLYPH_FLAG_SHADOW))
+        rows += 1u32
+    }
+    let collapsed: bool = lite_collapsed() && !lite_keeps(0i32)
+    let (x, y, _, h, tx, ty, scale) = panel(v, "minecraft:armor_stand", "", title, owner, "", "", 0xFFFFFFFFu32, "", "", 0xFFFFFFFFu32, show_icons(), if collapsed { 0.0f32 } else { width }, if !collapsed && rows > 0u32 { rows.to_f32() * line - 1.0f32 } else { 0.0f32 }, "", collapsed && rows > 0u32, extra_rows)
+    let stand: marrow.ItemView = marrow.item_view_empty()
+    stand.id = "minecraft:armor_stand"
+    stand.count = 1u32
+    if show_icons() { target_icon("jade.armor_stand", stand, x, y, h, scale) }
+    if collapsed { return }
+    let yy: f32 = ty
+    for i in 0u8..marrow.ENTITY_ITEM_SLOT_COUNT {
+        let stack: marrow.StackHandle = marrow.WorldRead.entity_item(v.target_entity, i)
+        if marrow.stack_handle_is_empty(stack) { continue }
+        let name: str = item_name(stack.key.bits, (stack.aux_val & 0xFFFFFFFFu64).to_u32())
+        if name.len() == 0u64 { continue }
+        marrow.Ui.item("jade.equipment.${i}", stack_view(stack), scaled_rect(tx + 1.0f32, yy, 8.0f32, 8.0f32, scale))
+        hud_text("jade.equipment.name.${i}", name, tx + label_x, yy, 0xA0A0A0FFu32, marrow.GLYPH_FLAG_SHADOW, scale)
+        yy += line
+    }
+}
+
+priv fn draw_entity(v: marrow.PlayerVitals) needs { marrow.Assets, marrow.WorldRead, marrow.Data, marrow.Ui, marrow.Save, marrow.Input, marrow.Core } {
+    let .Some(info) = marrow.WorldRead.entity_get(v.target_entity) else { return }
+    let id: str = registry_id(info.type_hash, "minecraft:entity_type")
+    if id == "minecraft:item" { dropped_item(v)
+        return }
+    let (pretty, owner) = name_parts(id)
+    let title: str = if pretty.len() == 0u64 { "Entity" } else { tr(description_key("entity", id), pretty) }
+    let buf: [u8; 512] = [0u8; 512]
+    let n: i64 = marrow.WorldRead.entity_custom_name(v.target_entity, mut buf)
+    if n > 0i64 && n <= 512i64 {
+        let custom: str = decode(buf[0u64..n.to_u64()])
+        if custom.len() > 0u64 {
+            if id != "minecraft:player" && enabled("accessibility.enableAccessibilityPlugin", "false") && enabled("plugin.jade_access.entity", "true") && title.len() > 0u64 && title != custom {
+                title = format_two(tr("jade.customNameEntity", "%s (%s)"), custom, title) ?? custom
+            } else { title = custom }
+        }
+    }
+    let extra_rows: [str; 6] = access_entity_rows(v, info.health > 0.0f32)
+    if id == "minecraft:armor_stand" && enabled("plugin.minecraft.armor_stand", "true") { armor_stand(v, title, owner, extra_rows)
+        return }
+    if id == "minecraft:player" {
+        if marrow.entity_player_id(v.target_entity) is .Some(pid) {
+            let profile: str = marrow.WorldRead.player_name(pid)
+            if profile.len() > 0u64 { title = profile }
+            if marrow.WorldRead.player_vitals(pid) is .Some(pv) {
+                if std.f32.is_finite(pv.max_health) && std.f32.is_finite(pv.health) && std.f32.is_finite(pv.absorption) && pv.max_health > 0.0f32 && pv.health >= 0.0f32 && pv.absorption >= 0.0f32 && pv.max_health <= 1000000000.0f32 && pv.health + pv.absorption <= 1000000000.0f32 {
+                    let options: VitalSettings = vital_settings()
+                    let health_on: bool = enabled("plugin.minecraft.entity_health", "true")
+                    let armor_on: bool = enabled("plugin.minecraft.entity_armor", "true")
+                    let (hw, hh) = if health_on { player_health_size(pv, options) } else { (0.0f32, 0.0f32) }
+                    let (aw, ah) = if armor_on { armor_size(pv.armor, options) } else { (0.0f32, 0.0f32) }
+                    let joined: bool = health_on && armor_on && health_text_mode(pv, options) && pv.armor > options.armor_max && pv.armor > 0u32
+                    let width: f32 = if joined { hw + 4.0f32 + aw } else { std.num.max(hw, aw) }
+                    let height: f32 = if joined { std.num.max(hh, ah) } else { hh + (if ah > 0.0f32 { ah + (if hh > 0.0f32 { 2.0f32 } else { 0.0f32 }) } else { 0.0f32 }) }
+                    let (_, _, _, _, tx, ty, scale) = panel(v, id, "", title, owner, "", "", 0xFFFFFFFFu32, "", "", 0xFFFFFFFFu32, false, width, height, "", false, extra_rows)
+                    if health_on { player_health_draw(v.target_entity, pv, options, tx, ty, scale) }
+                    if ah > 0.0f32 {
+                        if joined { armor_draw(pv.armor, options, tx + hw + 4.0f32, ty, scale) }
+                        else { armor_draw(pv.armor, options, tx, ty + hh + (if hh > 0.0f32 { 2.0f32 } else { 0.0f32 }), scale) }
+                    }
+                    return
+                }
+            }
+        }
+    }
+    // Upstream EntityAccessorClientHandler does not show a 3D preview of ordinary living mobs.
+    // The SDK exposes current health for mobs, but not max health / absorption / armor.
+    // Do not invent maximum health or a non-Jade numerical fallback.
+    let _ = panel(v, id, "", title, owner, "", "", 0xFFFFFFFFu32, "", "", 0xFFFFFFFFu32, false, 0.0f32, 0.0f32, "", false, extra_rows)
+}
+
+
+// Configuration subset of HomeConfigScreen, WailaConfigScreen and PluginsConfigScreen.
+// Session-only draft keys are discarded on Escape; Save & Quit commits only the active page.
+// Native local-screen API keeps the mouse ungrabbed without .WorldWrite or a server.
+priv fn cfg_draft_key(key: str) -> str { "__jade_config.${key}" }
+priv fn cfg_draft(key: str, fallback: str) -> str needs { marrow.Save } {
+    marrow.Save.cfg_get(cfg_draft_key(key), profile_get(key, fallback))
+}
+priv fn cfg_draft_set(key: str, value: str) needs { marrow.Save } {
+    marrow.Save.cfg_set(cfg_draft_key(key), value)
+}
+priv fn cfg_copy(key: str, fallback: str, commit: bool) needs { marrow.Save } {
+    if commit {
+        let value: str = cfg_draft(key, fallback)
+        if value != profile_get(key, fallback) { profile_set(key, value) }
+    } else { cfg_draft_set(key, profile_get(key, fallback)) }
+}
+priv fn cfg_copy_page(page: str, commit: bool) needs { marrow.Save } {
+    if page == "mod" {
+        cfg_copy("accessibility.enableAccessibilityPlugin", "false", commit)
+        cfg_copy("general.displayTooltip", "true", commit)
+        cfg_copy("general.displayEntities", "true", commit)
+        cfg_copy("general.displayBlocks", "true", commit)
+        cfg_copy("general.displayMode", "toggle", commit)
+        cfg_copy("general.displayDelay", "0.0", commit)
+        cfg_copy("general.bossBarOverlapMode", "push_down", commit)
+        cfg_copy("overlay.activeTheme", "jade:dark", commit)
+        cfg_copy("overlay.alpha", "0.7", commit)
+        cfg_copy("overlay.overlayScale", "1.0", commit)
+        cfg_copy("overlay.iconMode", "top", commit)
+        cfg_copy("overlay.overlayPosX", "0.5", commit)
+        cfg_copy("overlay.overlayPosY", "1.0", commit)
+        cfg_copy("overlay.overlayAnchorX", "0.5", commit)
+        cfg_copy("overlay.overlayAnchorY", "0.0", commit)
+    }
+    if page == "plugins" {
+        cfg_copy("plugin.jade_access.block", "true", commit)
+        cfg_copy("plugin.jade_access.entity", "true", commit)
+        cfg_copy("plugin.jade_access.held_item", "true", commit)
+        cfg_copy("plugin.jade.mod_name", "on", commit)
+        cfg_copy("plugin.jade.registry_name", "off", commit)
+        cfg_copy("plugin.jade.block_face", "false", commit)
+        cfg_copy("plugin.jade.coordinates", "false", commit)
+        cfg_copy("plugin.jade.coordinates.rel", "false", commit)
+        cfg_copy("plugin.jade.distance", "false", commit)
+        cfg_copy("plugin.jade.block_states", "false", commit)
+        cfg_copy("plugin.minecraft.breaking_progress", "true", commit)
+        cfg_copy("plugin.minecraft.crop_progress", "true", commit)
+        cfg_copy("plugin.minecraft.enchantment_power", "true", commit)
+        cfg_copy("plugin.minecraft.total_enchantment_power", "true", commit)
+        cfg_copy("plugin.minecraft.redstone", "true", commit)
+        cfg_copy("plugin.minecraft.beehive", "true", commit)
+        cfg_copy("plugin.minecraft.note_block", "true", commit)
+        cfg_copy("plugin.minecraft.tnt_stability", "true", commit)
+        cfg_copy("plugin.minecraft.entity_health", "true", commit)
+        cfg_copy("plugin.minecraft.entity_armor", "true", commit)
+        cfg_copy("plugin.minecraft.armor_stand", "true", commit)
+        cfg_copy("plugin.minecraft.item_tooltip", "true", commit)
+        cfg_copy("plugin.jade.registry_name.special", "false", commit)
+        cfg_copy("plugin.minecraft.entity_health.max_for_render", "40", commit)
+        cfg_copy("plugin.minecraft.entity_armor.max_for_render", "20", commit)
+        cfg_copy("plugin.minecraft.entity_health.icons_per_line", "10", commit)
+        cfg_copy("plugin.minecraft.entity_health.show_fractions", "false", commit)
+    }
+}
+priv fn cfg_page(page: str) needs { marrow.Save, marrow.Ui } {
+    marrow.Save.cfg_set("__jade_config.page", page)
+    marrow.Save.cfg_set("__jade_config.search", "")
+    marrow.Save.cfg_set("__jade_config.adjust", "false")
+    marrow.Save.cfg_set("__jade_config.dragging", "false")
+    marrow.Ui.set_scroll_offset("jade.config.options", 0.0f32)
+    if page == "profiles" { profile_begin() }
+    else if page != "home" { cfg_copy_page(page, false) }
+}
+priv fn cfg_center(id: str, label: str, x: f32, y: f32, w: f32, color: u32) needs { marrow.Ui } {
+    let width: f32 = marrow.Ui.measure_text(label, 0u8, 1.0f32, marrow.GLYPH_FLAG_SHADOW)
+    text(id, label, x + std.f32.floor((w - width) * 0.5f32), y, color, marrow.GLYPH_FLAG_SHADOW)
+}
+// SDK does not expose vanilla Button's complete render/narration path. Use logical
+// vanilla 20px bounds and SDK primitive styling; do not claim exact button sprites.
+priv fn cfg_button(id: str, label: str, r: marrow.Rect, color: u32) -> bool needs { marrow.Assets, marrow.Ui } {
+    let localized: str = cfg_local_label(label)
+    let hit: marrow.Interaction = marrow.Ui.sense(id, marrow.UiRole.Button, localized, r)
+    plate(r, 0x000000FFu32)
+    plate(marrow.rect(r.x + 1.0f32, r.y + 1.0f32, r.w - 2.0f32, r.h - 2.0f32), if hit.hovered { 0x9292A0FFu32 } else { 0x606060FFu32 })
+    plate(marrow.rect(r.x + 1.0f32, r.y + 1.0f32, r.w - 2.0f32, 1.0f32), 0xAAAAAAFFu32)
+    plate(marrow.rect(r.x + 1.0f32, r.y + r.h - 2.0f32, r.w - 2.0f32, 1.0f32), 0x303030FFu32)
+    marrow.Ui.push_clip(r)
+    cfg_center("${id}.label", localized, r.x, r.y + 6.0f32, r.w, color)
+    marrow.Ui.pop_clip()
+    hit.clicked
+}
+priv fn cfg_ascii_lower(v: u8) -> u8 { if v >= 65u8 && v <= 90u8 { v + 32u8 } else { v } }
+priv fn cfg_matches(label: str, query: str) -> bool {
+    let a: [u8] = label
+    let b: [u8] = query
+    if b.len() == 0u64 { return true }
+    if b.len() > a.len() { return false }
+    let i: u64 = 0u64
+    while i <= a.len() - b.len() {
+        let j: u64 = 0u64
+        while j < b.len() && cfg_ascii_lower(a[i+j]) == cfg_ascii_lower(b[j]) { j += 1u64 }
+        if j == b.len() { return true }
+        i += 1u64
+    }
+    false
+}
+priv fn cfg_next_choice(value: str, choices: [str]) -> u64 {
+    for i in 0u64..choices.len() { if choices[i] == value { return (i + 1u64) % choices.len() } }
+    0u64
+}
+priv fn cfg_choice_label(value: str, choices: [str], labels: [str]) -> str {
+    for i in 0u64..choices.len() { if choices[i] == value { return labels[i].clone() } }
+    // Preserve unsupported or manually entered values until explicitly changed.
+    value.clone()
+}
+priv fn cfg_local_label(label: str) -> str needs { marrow.Assets } {
+    let key: str = ""
+    if label == "Mod Settings" { key = "gui.jade.jade_settings" }
+    else if label == "Plugin Settings" { key = "gui.jade.plugin_settings" }
+    else if label == "Configuration Profile Settings" { key = "gui.jade.profile_settings" }
+    else if label == "Save & Quit" { key = "gui.jade.save_and_quit" }
+    else if label == "Search..." { key = "gui.jade.search.hint" }
+    else if label == "No results :(" { key = "gui.jade.no_results" }
+    else if label == "Use" { key = "gui.jade.profile.use" }
+    else if label == "Save as Profile" { key = "gui.jade.save_profile.title" }
+    else if label == "Accessibility" { key = "config.jade.accessibility" }
+    else if label == "Accessibility Plugin" { key = "config.jade.accessibility_plugin" }
+    else if label == "Block Details" { key = "config.jade.plugin_jade_access.block" }
+    else if label == "Entity Details" { key = "config.jade.plugin_jade_access.entity" }
+    else if label == "Entity Held Item" { key = "config.jade.plugin_jade_access.held_item" }
+    else if label == "General" { key = "config.jade.general" }
+    else if label == "Profiles" { key = "config.jade.profiles" }
+    else if label == "Enabled" { key = "config.jade.display_tooltip" }
+    else if label == "Display Entities" { key = "config.jade.display_entities" }
+    else if label == "Display Blocks" { key = "config.jade.display_blocks" }
+    else if label == "Display Mode" { key = "config.jade.display_mode" }
+    else if label == "Display Delay" { key = "config.jade.display_delay" }
+    else if label == "Toggle" { key = "config.jade.display_mode_toggle" }
+    else if label == "Hold" { key = "config.jade.display_mode_hold_key" }
+    else if label == "Lite" { key = "config.jade.display_mode_lite" }
+    else if label == "Boss Bar Overlap" { key = "config.jade.boss_bar_overlap" }
+    else if label == "Hide Boss Bar" { key = "config.jade.boss_bar_overlap_hide_boss_bar" }
+    else if label == "Hide Tooltip" { key = "config.jade.boss_bar_overlap_hide_tooltip" }
+    else if label == "No Operation" { key = "config.jade.boss_bar_overlap_no_operation" }
+    else if label == "Appearance" { key = "config.jade.overlay" }
+    else if label == "Overlay Position" { key = "config.jade.overlay_pos" }
+    else if label == "Adjust..." { key = "config.jade.overlay_pos.adjust" }
+    else if label == "Display Scale" { key = "config.jade.overlay_scale" }
+    else if label == "Background Opacity" { key = "config.jade.overlay_alpha" }
+    else if label == "Theme" { key = "config.jade.overlay_theme" }
+    else if label == "Theme Style" { key = "config.jade.theme_style" }
+    else if label == "Icon Position" { key = "config.jade.display_item" }
+    else if label == "Top" { key = "config.jade.display_item_top" }
+    else if label == "Centered" { key = "config.jade.display_item_centered" }
+    else if label == "In-line" { key = "config.jade.display_item_inline" }
+    else if label == "Hide" { key = "config.jade.display_item_hide" }
+    else if label == "Core Features" { key = "config.jade.plugin_jade" }
+    else if label == "Smaller" { key = "config.jade.plugin_jade.mod_name_smaller" }
+    else if label == "Minecraft - Block" { key = "config.jade.plugin_minecraft.block" }
+    else if label == "Minecraft - Entity" { key = "config.jade.plugin_minecraft.entity" }
+    else if label == "Mod Name" { key = "config.jade.plugin_jade.mod_name" }
+    else if label == "Registry Name" { key = "config.jade.plugin_jade.registry_name" }
+    else if label == "Block Face" { key = "config.jade.plugin_jade.block_face" }
+    else if label == "Coordinates" { key = "config.jade.plugin_jade.coordinates" }
+    else if label == "Relative Coordinates" { key = "config.jade.plugin_jade.coordinates.rel" }
+    else if label == "Distance" { key = "config.jade.plugin_jade.distance" }
+    else if label == "Block States" { key = "config.jade.plugin_jade.block_states" }
+    else if label == "Breaking Progress" { key = "config.jade.plugin_minecraft.breaking_progress" }
+    else if label == "Crop Progress" { key = "config.jade.plugin_minecraft.crop_progress" }
+    else if label == "Enchantment Power" { key = "config.jade.plugin_minecraft.enchantment_power" }
+    else if label == "Total Enchantment Power" { key = "config.jade.plugin_minecraft.total_enchantment_power" }
+    else if label == "Redstone Info" { key = "config.jade.plugin_minecraft.redstone" }
+    else if label == "Beehive" { key = "config.jade.plugin_minecraft.beehive" }
+    else if label == "Note Block" { key = "config.jade.plugin_minecraft.note_block" }
+    else if label == "TNT Stability" { key = "config.jade.plugin_minecraft.tnt_stability" }
+    else if label == "Entity Health" { key = "config.jade.plugin_minecraft.entity_health" }
+    else if label == "Entity Armor" { key = "config.jade.plugin_minecraft.entity_armor" }
+    else if label == "Special IDs" { key = "config.jade.plugin_jade.registry_name.special" }
+    else if label == "Max Health for Render" { key = "config.jade.plugin_minecraft.entity_health.max_for_render" }
+    else if label == "Max Armors for Render" { key = "config.jade.plugin_minecraft.entity_armor.max_for_render" }
+    else if label == "Icons per Line" { key = "config.jade.plugin_minecraft.entity_health.icons_per_line" }
+    else if label == "Show Fractions" { key = "config.jade.plugin_minecraft.entity_health.show_fractions" }
+    else if label == "Armor Stand" { key = "config.jade.plugin_minecraft.armor_stand" }
+    else if label == "Item Description" { key = "config.jade.plugin_minecraft.item_tooltip" }
+    else if label == "Dark" { key = "jade.theme.jade.dark" }
+    else if label == "Classic" { key = "jade.theme.jade.waila" }
+    else if label == "Create" { key = "jade.theme.jade.create" }
+    else if label == "One Probe" { key = "jade.theme.jade.top" }
+    else if label == "On" { key = "options.on" }
+    else if label == "Off" { key = "options.off" }
+    else if label == "Done" { key = "gui.done" }
+    else if label == "Cancel" { key = "gui.cancel" }
+    else if label == "Continue" { key = "gui.continue" }
+    else if label == "Save" { key = "gui.save" }
+    if key.len() == 0u64 { label.clone() } else { tr(key, label) }
+}
+
+priv fn cfg_label_matches(label: str, query: str) -> bool needs { marrow.Assets } {
+    cfg_matches(cfg_local_label(label), query) || cfg_matches(label, query)
+}
+
+priv fn cfg_row_label(key: str, label: str, x: f32, y: f32, w: f32) needs { marrow.Assets, marrow.Ui } {
+    // Clip long labels so the original right-aligned option button stays usable.
+    marrow.Ui.push_clip(marrow.rect(x, y, std.num.max(1.0f32, w - 110.0f32), 20.0f32))
+    text("jade.config.label.${key}", cfg_local_label(label), x + 4.0f32, y + 6.0f32, 0xFFFFFFFFu32, marrow.GLYPH_FLAG_SHADOW)
+    marrow.Ui.pop_clip()
+}
+priv fn cfg_cycle(key: str, fallback: str, label: str, choices: [str], labels: [str], x: f32, y: f32, w: f32, query: str, draw: bool) -> f32 needs { marrow.Assets, marrow.Ui, marrow.Save } {
+    if !cfg_label_matches(label, query) { return 0.0f32 }
+    if draw {
+        let value: str = cfg_draft(key, fallback)
+        let shown: str = cfg_choice_label(value, choices, labels)
+        cfg_row_label(key, label, x, y, w)
+        if cfg_button("jade.config.${key}", shown, marrow.rect(x + w - 104.0f32, y, 100.0f32, 20.0f32), 0xFFFFFFFFu32) {
+            cfg_draft_set(key, choices[cfg_next_choice(value, choices)].clone())
+        }
+    }
+    26.0f32
+}
+priv fn cfg_bool(key: str, fallback: str, label: str, x: f32, y: f32, w: f32, query: str, draw: bool) -> f32 needs { marrow.Assets, marrow.Ui, marrow.Save } {
+    let choices: [str; 2] = ["false", "true"]
+    let labels: [str; 2] = ["Off", "On"]
+    cfg_cycle(key, fallback, label, choices, labels, x, y, w, query, draw)
+}
+priv fn cfg_slider(key: str, fallback: f32, label: str, x: f32, y: f32, w: f32, query: str, draw: bool) -> f32 needs { marrow.Assets, marrow.Ui, marrow.Save } {
+    if !cfg_label_matches(label, query) { return 0.0f32 }
+    if draw {
+        let val: f32 = std.num.clamp(marrow.cfg_f32(cfg_draft_key(key), fallback), 0.0f32, 1.0f32)
+        let r: marrow.Rect = marrow.rect(x + w - 104.0f32, y, 100.0f32, 20.0f32)
+        cfg_row_label(key, label, x, y, w)
+        plate(r, 0x000000FFu32)
+        plate(marrow.rect(r.x + 1.0f32, r.y + 1.0f32, 98.0f32, 18.0f32), 0x303030FFu32)
+        let (next, hit) = marrow.Ui.drag_axis("jade.config.${key}", label, val, 0.0f32, 1.0f32, 0.01f32, false, r)
+        plate(marrow.rect(r.x + 1.0f32 + std.f32.round(next * 90.0f32), r.y + 1.0f32, 8.0f32, 18.0f32), 0xA0A0A0FFu32)
+        let pct: u32 = std.f32.round(next * 100.0f32).to_u32()
+        cfg_center("jade.config.${key}.value", "${pct}%", r.x, r.y + 6.0f32, r.w, 0xFFFFFFFFu32)
+        if (hit.held || hit.clicked) && next != val {
+            let whole: u32 = pct / 100u32
+            let tenths: u32 = (pct % 100u32) / 10u32
+            let hundredths: u32 = pct % 10u32
+            cfg_draft_set(key, "${whole}.${tenths}${hundredths}")
+        }
+    }
+    26.0f32
+}
+// The Java Display Scale slider uses 0.2..2.0 and rounds to two decimals.
+priv fn scale_label(value: f32) -> str {
+    let n: u32 = std.f32.round(value * 100.0f32).to_u32()
+    let whole: u32 = n / 100u32
+    let tenth: u32 = (n % 100u32) / 10u32
+    let hundredth: u32 = n % 10u32
+    if hundredth != 0u32 { return "${whole}.${tenth}${hundredth}" }
+    if tenth != 0u32 { return "${whole}.${tenth}" }
+    "${whole}"
+}
+// Integer slider mirrors VanillaPlugin's registered ranges; stores decimal
+// integers in the staged profile, never mutates active settings until Save.
+priv fn cfg_int_slider(key: str, fallback: u32, minimum: u32, maximum: u32, label: str, x: f32, y: f32, w: f32, query: str, draw: bool) -> f32 needs { marrow.Assets, marrow.Ui, marrow.Save } {
+    if !cfg_label_matches(label, query) { return 0.0f32 }
+    if draw {
+        let val: u32 = bounded_uint(cfg_draft(key, "${fallback}"), fallback, minimum, maximum)
+        let r: marrow.Rect = marrow.rect(x + w - 104.0f32, y, 100.0f32, 20.0f32)
+        cfg_row_label(key, label, x, y, w)
+        plate(r, 0x000000FFu32)
+        plate(marrow.rect(r.x + 1.0f32, r.y + 1.0f32, 98.0f32, 18.0f32), 0x303030FFu32)
+        let (next, hit) = marrow.Ui.drag_axis("jade.config.${key}", label, val.to_f32(), minimum.to_f32(), maximum.to_f32(), 1.0f32, false, r)
+        let integer: u32 = std.f32.round(std.num.clamp(next, minimum.to_f32(), maximum.to_f32())).to_u32()
+        let fraction: f32 = (integer - minimum).to_f32() / (maximum - minimum).to_f32()
+        plate(marrow.rect(r.x + 1.0f32 + std.f32.round(fraction * 90.0f32), r.y + 1.0f32, 8.0f32, 18.0f32), 0xA0A0A0FFu32)
+        cfg_center("jade.config.${key}.value", "${integer}", r.x, r.y + 6.0f32, r.w, 0xFFFFFFFFu32)
+        if (hit.held || hit.clicked) && integer != val { cfg_draft_set(key, "${integer}") }
+    }
+    26.0f32
+}
+priv fn cfg_scale_slider(x: f32, y: f32, w: f32, query: str, draw: bool) -> f32 needs { marrow.Assets, marrow.Ui, marrow.Save } {
+    if !cfg_label_matches("Display Scale", query) { return 0.0f32 }
+    if draw {
+        let key: str = "overlay.overlayScale"
+        let val: f32 = std.num.clamp(marrow.cfg_f32(cfg_draft_key(key), 1.0f32), 0.2f32, 2.0f32)
+        let r: marrow.Rect = marrow.rect(x + w - 104.0f32, y, 100.0f32, 20.0f32)
+        cfg_row_label(key, "Display Scale", x, y, w)
+        plate(r, 0x000000FFu32)
+        plate(marrow.rect(r.x + 1.0f32, r.y + 1.0f32, 98.0f32, 18.0f32), 0x303030FFu32)
+        let (next, hit) = marrow.Ui.drag_axis("jade.config.overlayScale", "Display Scale", val, 0.2f32, 2.0f32, 0.01f32, false, r)
+        let fraction: f32 = (next - 0.2f32) / 1.8f32
+        plate(marrow.rect(r.x + 1.0f32 + std.f32.round(fraction * 90.0f32), r.y + 1.0f32, 8.0f32, 18.0f32), 0xA0A0A0FFu32)
+        let label: str = scale_label(next)
+        cfg_center("jade.config.overlayScale.value", "${label}x", r.x, r.y + 6.0f32, r.w, 0xFFFFFFFFu32)
+        if (hit.held || hit.clicked) && next != val { cfg_draft_set(key, label) }
+    }
+    26.0f32
+}
+
+priv fn cfg_delay_slider(x: f32, y: f32, w: f32, query: str, draw: bool) -> f32 needs { marrow.Assets, marrow.Ui, marrow.Save } {
+    if !cfg_label_matches("Display Delay", query) { return 0.0f32 }
+    if draw {
+        let key: str = "general.displayDelay"
+        let val: f32 = std.num.clamp(marrow.cfg_f32(cfg_draft_key(key), 0.0f32), 0.0f32, 2.0f32)
+        let r: marrow.Rect = marrow.rect(x + w - 104.0f32, y, 100.0f32, 20.0f32)
+        cfg_row_label(key, "Display Delay", x, y, w)
+        plate(r, 0x000000FFu32)
+        plate(marrow.rect(r.x + 1.0f32, r.y + 1.0f32, 98.0f32, 18.0f32), 0x303030FFu32)
+        let (next, hit) = marrow.Ui.drag_axis("jade.config.displayDelay", "Display Delay", val, 0.0f32, 2.0f32, 0.1f32, false, r)
+        let fraction: f32 = next / 2.0f32
+        plate(marrow.rect(r.x + 1.0f32 + std.f32.round(fraction * 90.0f32), r.y + 1.0f32, 8.0f32, 18.0f32), 0xA0A0A0FFu32)
+        let label: str = scale_label(next)
+        cfg_center("jade.config.displayDelay.value", "${label}s", r.x, r.y + 6.0f32, r.w, 0xFFFFFFFFu32)
+        if (hit.held || hit.clicked) && next != val { cfg_draft_set(key, label) }
+    }
+    26.0f32
+}
+
+priv fn cfg_heading(label: str, x: f32, y: f32, w: f32, query: str, draw: bool) -> f32 needs { marrow.Assets, marrow.Ui } {
+    if query.len() > 0u64 { return 0.0f32 }
+    if draw { cfg_center("jade.config.heading.${label}", cfg_local_label(label), x, y + 6.0f32, w, 0xFFFFFFFFu32) }
+    26.0f32
+}
+priv fn cfg_theme_base(value: str) -> str {
+    if value == "jade:waila" || value == "jade:waila/slim" { "jade:waila" }
+    else if value == "jade:create" || value == "jade:create/slim" { "jade:create" }
+    else if value == "jade:top" { "jade:top" }
+    else { "jade:dark" }
+}
+priv fn cfg_theme_rows(x: f32, y: f32, w: f32, query: str, draw: bool) -> f32 needs { marrow.Assets, marrow.Ui, marrow.Save } {
+    let h: f32 = 0.0f32
+    let current: str = cfg_draft("overlay.activeTheme", "jade:dark")
+    let base: str = cfg_theme_base(current)
+    let choices: [str; 4] = ["jade:dark", "jade:waila", "jade:create", "jade:top"]
+    let labels: [str; 4] = ["Dark", "Classic", "Create", "One Probe"]
+    if cfg_label_matches("Theme", query) {
+        if draw {
+            cfg_row_label("theme", "Theme", x, y, w)
+            if cfg_button("jade.config.theme", cfg_choice_label(base, choices, labels), marrow.rect(x + w - 104.0f32, y, 100.0f32, 20.0f32), 0xFFFFFFFFu32) {
+                cfg_draft_set("overlay.activeTheme", choices[cfg_next_choice(base, choices)].clone())
+            }
+        }
+        h += 26.0f32
+    }
+    if cfg_label_matches("Theme Style", query) {
+        if draw {
+            cfg_row_label("style", "Theme Style", x, y + h, w)
+            let r: marrow.Rect = marrow.rect(x + w - 104.0f32, y + h, 100.0f32, 20.0f32)
+            if base == "jade:top" { cfg_center("jade.config.style.disabled", "Unavailable", r.x, r.y + 6.0f32, r.w, 0xAAAAAAFFu32) }
+            else if cfg_button("jade.config.style", if current == base { "Default" } else { "Slim" }, r, 0xFFFFFFFFu32) {
+                cfg_draft_set("overlay.activeTheme", if current == base { "${base}/slim" } else { base })
+            }
+        }
+        h += 26.0f32
+    }
+    h
+}
+priv fn cfg_options(page: str, x: f32, y: f32, w: f32, query: str, draw: bool) -> f32 needs { marrow.Assets, marrow.Ui, marrow.Save } {
+    let h: f32 = 0.0f32
+    if page == "mod" {
+        h += cfg_heading("General", x, y + h, w, query, draw)
+        h += cfg_bool("general.displayTooltip", "true", "Enabled", x, y + h, w, query, draw)
+        h += cfg_bool("general.displayEntities", "true", "Display Entities", x, y + h, w, query, draw)
+        h += cfg_bool("general.displayBlocks", "true", "Display Blocks", x, y + h, w, query, draw)
+        {
+            let choices: [str; 3] = ["toggle", "hold_key", "lite"]
+            let labels: [str; 3] = ["Toggle", "Hold", "Lite"]
+            h += cfg_cycle("general.displayMode", "toggle", "Display Mode", choices, labels, x, y + h, w, query, draw)
+        }
+        {
+            let choices: [str; 4] = ["push_down", "hide_boss_bar", "hide_tooltip", "no_operation"]
+            let labels: [str; 4] = ["Push Down (pending)", "Hide Boss Bar", "Hide Tooltip", "No Operation"]
+            h += cfg_cycle("general.bossBarOverlapMode", "push_down", "Boss Bar Overlap", choices, labels, x, y + h, w, query, draw)
+        }
+        h += cfg_delay_slider(x, y + h, w, query, draw)
+        h += cfg_heading("Appearance", x, y + h, w, query, draw)
+        if cfg_label_matches("Overlay Position", query) || cfg_matches("Overlay Position top bottom left right center", query) {
+            if draw {
+                cfg_row_label("position", "Overlay Position", x, y + h, w)
+                if cfg_button("jade.config.position", "Adjust...", marrow.rect(x + w - 104.0f32, y + h, 100.0f32, 20.0f32), 0xFFFFFFFFu32) {
+                    marrow.Save.cfg_set("__jade_config.adjust", "true")
+                    marrow.Save.cfg_set("__jade_config.dragging", "false")
+                    // The click that opened this screen must not also select a preset.
+                    marrow.Save.cfg_set("__jade_config.mouse_held", "true")
+                }
+            }
+            h += 26.0f32
+        }
+        h += cfg_theme_rows(x, y + h, w, query, draw)
+        h += cfg_slider("overlay.alpha", 0.7f32, "Background Opacity", x, y + h, w, query, draw)
+        h += cfg_scale_slider(x, y + h, w, query, draw)
+        let choices: [str; 4] = ["top", "centered", "inline", "hide"]
+        let labels: [str; 4] = ["Top", "Centered", "In-line", "Hide"]
+        h += cfg_cycle("overlay.iconMode", "top", "Icon Position", choices, labels, x, y + h, w, query, draw)
+        h += cfg_heading("Accessibility", x, y + h, w, query, draw)
+        h += cfg_bool("accessibility.enableAccessibilityPlugin", "false", "Accessibility Plugin", x, y + h, w, query, draw)
+    } else {
+        h += cfg_heading("Core Features", x, y + h, w, query, draw)
+        {
+            let choices: [str; 3] = ["on", "off", "smaller"]
+            let labels: [str; 3] = ["On", "Off", "Smaller"]
+            h += cfg_cycle("plugin.jade.mod_name", "on", "Mod Name", choices, labels, x, y + h, w, query, draw)
+        }
+        {
+            let choices: [str; 2] = ["off", "on"]
+            let labels: [str; 2] = ["Off", "On"]
+            h += cfg_cycle("plugin.jade.registry_name", "off", "Registry Name", choices, labels, x, y + h, w, query, draw)
+        }
+        h += cfg_bool("plugin.jade.registry_name.special", "false", "Special IDs", x, y + h, w, query, draw)
+        h += cfg_bool("plugin.jade.block_face", "false", "Block Face", x, y + h, w, query, draw)
+        h += cfg_bool("plugin.jade.coordinates", "false", "Coordinates", x, y + h, w, query, draw)
+        h += cfg_bool("plugin.jade.coordinates.rel", "false", "Relative Coordinates", x, y + h, w, query, draw)
+        h += cfg_bool("plugin.jade.distance", "false", "Distance", x, y + h, w, query, draw)
+        h += cfg_bool("plugin.jade.block_states", "false", "Block States", x, y + h, w, query, draw)
+        h += cfg_heading("Minecraft - Block", x, y + h, w, query, draw)
+        h += cfg_bool("plugin.minecraft.breaking_progress", "true", "Breaking Progress", x, y + h, w, query, draw)
+        h += cfg_bool("plugin.minecraft.crop_progress", "true", "Crop Progress", x, y + h, w, query, draw)
+        h += cfg_bool("plugin.minecraft.enchantment_power", "true", "Enchantment Power", x, y + h, w, query, draw)
+        h += cfg_bool("plugin.minecraft.total_enchantment_power", "true", "Total Enchantment Power", x, y + h, w, query, draw)
+        h += cfg_bool("plugin.minecraft.redstone", "true", "Redstone Info", x, y + h, w, query, draw)
+        h += cfg_bool("plugin.minecraft.beehive", "true", "Beehive", x, y + h, w, query, draw)
+        h += cfg_bool("plugin.minecraft.note_block", "true", "Note Block", x, y + h, w, query, draw)
+        h += cfg_bool("plugin.minecraft.tnt_stability", "true", "TNT Stability", x, y + h, w, query, draw)
+        h += cfg_heading("Minecraft - Entity", x, y + h, w, query, draw)
+        h += cfg_bool("plugin.minecraft.entity_health", "true", "Entity Health", x, y + h, w, query, draw)
+        h += cfg_int_slider("plugin.minecraft.entity_health.max_for_render", 40u32, 0u32, 200u32, "Max Health for Render", x, y + h, w, query, draw)
+        h += cfg_int_slider("plugin.minecraft.entity_health.icons_per_line", 10u32, 5u32, 40u32, "Icons per Line", x, y + h, w, query, draw)
+        h += cfg_bool("plugin.minecraft.entity_health.show_fractions", "false", "Show Fractions", x, y + h, w, query, draw)
+        h += cfg_bool("plugin.minecraft.entity_armor", "true", "Entity Armor", x, y + h, w, query, draw)
+        h += cfg_int_slider("plugin.minecraft.entity_armor.max_for_render", 20u32, 0u32, 200u32, "Max Armors for Render", x, y + h, w, query, draw)
+        h += cfg_bool("plugin.minecraft.armor_stand", "true", "Armor Stand", x, y + h, w, query, draw)
+        h += cfg_bool("plugin.minecraft.item_tooltip", "true", "Item Description", x, y + h, w, query, draw)
+        if enabled("accessibility.enableAccessibilityPlugin", "false") {
+            h += cfg_heading("Accessibility", x, y + h, w, query, draw)
+            h += cfg_bool("plugin.jade_access.block", "true", "Block Details", x, y + h, w, query, draw)
+            h += cfg_bool("plugin.jade_access.entity", "true", "Entity Details", x, y + h, w, query, draw)
+            h += cfg_bool("plugin.jade_access.held_item", "true", "Entity Held Item", x, y + h, w, query, draw)
+        }
+    }
+    h
+}
+// ProfileConfigScreen: original four editable names, Use and Save, active color,
+// confirmation unless Ctrl is held. Changes to active selection/name are staged so
+// Cancel/Escape can recover the prior root state. Explicit overwrite is immediate.
+priv fn profile_label(index: u32, name: str) -> str {
+    if name.trim().len() == 0u64 { "#${index}" } else { name.clone() }
+}
+priv fn profile_options(x: f32, y: f32, w: f32, query: str, draw: bool) -> f32 needs { marrow.Assets, marrow.Ui, marrow.Save, marrow.Input } {
+    let h: f32 = cfg_heading("Profiles", x, y, w, query, draw)
+    let is_enabled: bool = profile_draft_enabled()
+    if cfg_label_matches("Enabled", query) {
+        if draw {
+            cfg_row_label("profile.enabled", "Enabled", x, y + h, w)
+            if cfg_button("jade.profile.enabled", if is_enabled { "On" } else { "Off" }, marrow.rect(x + w - 104.0f32, y + h, 100.0f32, 20.0f32), 0xFFFFFFFFu32) {
+                marrow.Save.cfg_set("__jade_profile.enabled", if is_enabled { "false" } else { "true" })
+                if is_enabled { marrow.Save.cfg_set("__jade_profile.index", "0") }
+            }
+        }
+        h += 26.0f32
+    }
+    for i in 0u32..4u32 {
+        let name: str = marrow.Save.cfg_get("__jade_profile.name.${i}", "")
+        let label: str = profile_label(i, name)
+        if cfg_matches(label, query) || cfg_matches("#${i}", query) {
+            if draw {
+                let current: bool = is_enabled && i == profile_draft_index()
+                let row: f32 = y + h
+                let edit_w: f32 = std.num.max(1.0f32, std.num.min(150.0f32, w - 108.0f32))
+                let color: u32 = if current { 0xFFFF55FFu32 } else if is_enabled { 0xE0E0E0FFu32 } else { 0x808080FFu32 }
+                let edit: marrow.InputResult = marrow.Ui.text_edit("jade.profile.name.${i}", name, "#${i}", 100u32, marrow.rect(x + 4.0f32, row, edit_w, 20.0f32), if is_enabled { 0u8 } else { marrow.EDIT_FLAG_READ_ONLY })
+                if is_enabled && edit.changed { marrow.Save.cfg_set("__jade_profile.name.${i}", edit.value.clone()) }
+                let use_r: marrow.Rect = marrow.rect(x + w - 104.0f32, row, 48.0f32, 20.0f32)
+                let save_r: marrow.Rect = marrow.rect(x + w - 52.0f32, row, 48.0f32, 20.0f32)
+                if is_enabled && !current {
+                    if cfg_button("jade.profile.use.${i}", "Use", use_r, 0xFFFFFFFFu32) { marrow.Save.cfg_set("__jade_profile.index", "${i}") }
+                    if cfg_button("jade.profile.save.${i}", "Save", save_r, 0xFFFFFFFFu32) {
+                        if (marrow.Input.mods_mask() & marrow.MOD_CTRL) != 0u8 { profile_copy_settings(profile_draft_index(), i) }
+                        else {
+                            marrow.Save.cfg_set("__jade_profile.destination", "${i}")
+                            marrow.Save.cfg_set("__jade_profile.confirm", "true")
+                        }
+                    }
+                } else {
+                    plate(use_r, 0x404040FFu32)
+                    plate(save_r, 0x404040FFu32)
+                    cfg_center("jade.profile.use.disabled.${i}", "Use", use_r.x, row + 6.0f32, use_r.w, 0x808080FFu32)
+                    cfg_center("jade.profile.save.disabled.${i}", "Save", save_r.x, row + 6.0f32, save_r.w, 0x808080FFu32)
+                }
+                if current { text("jade.profile.active.${i}", " (Active)", x + 4.0f32, row + 21.0f32, color, marrow.GLYPH_FLAG_SHADOW) }
+            }
+            h += 36.0f32
+        }
+    }
+    h
+}
+priv fn profile_confirm(vw: f32, vh: f32) needs { marrow.Assets, marrow.Ui, marrow.Save } {
+    let dest: u32 = profile_index(marrow.Save.cfg_get("__jade_profile.destination", "0"))
+    let name: str = profile_label(dest, marrow.Save.cfg_get("__jade_profile.name.${dest}", ""))
+    cfg_center("jade.profile.confirm.title", tr("gui.jade.save_profile.title", "Save as Profile"), 0.0f32, vh * 0.35f32, vw, 0xFFFFFFFFu32)
+    cfg_center("jade.profile.confirm.line1", "Save the current settings as profile ${name}.", 0.0f32, vh * 0.35f32 + 15.0f32, vw, 0xFFFFFFFFu32)
+    cfg_center("jade.profile.confirm.line2", "This will overwrite the existing profile.", 0.0f32, vh * 0.35f32 + 27.0f32, vw, 0xFFFFFFFFu32)
+    cfg_center("jade.profile.confirm.line3", "(Key binds will not be saved)", 0.0f32, vh * 0.35f32 + 39.0f32, vw, 0xFFFFFFFFu32)
+    if cfg_button("jade.profile.confirm.yes", "Continue", marrow.rect(vw * 0.5f32 - 105.0f32, vh * 0.65f32, 100.0f32, 20.0f32), 0xFFFFFFFFu32) {
+        profile_copy_settings(profile_draft_index(), dest)
+        marrow.Save.cfg_set("__jade_profile.confirm", "false")
+    }
+    if cfg_button("jade.profile.confirm.no", "Cancel", marrow.rect(vw * 0.5f32 + 5.0f32, vh * 0.65f32, 100.0f32, 20.0f32), 0xFFFFFFFFu32) {
+        marrow.Save.cfg_set("__jade_profile.confirm", "false")
+    }
+}
+
+priv fn cfg_home(vw: f32, vh: f32) needs { marrow.Assets, marrow.Ui, marrow.Save, marrow.Input } {
+    let left: f32 = std.num.max(4.0f32, vw * 0.5f32 - 105.0f32)
+    let top: f32 = std.num.max(4.0f32, vh * 0.25f32 - 20.0f32)
+    marrow.Ui.glyph_run("jade.config.logo", "Jade", left, top, 0u8, 2.0f32, 0xFFFFFFFFu32, marrow.GLYPH_FLAG_SHADOW)
+    marrow.Ui.glyph_run("jade.config.desc1", tr("gui.jade.configuration.desc1", "a §fUI enhancement§r mod that"), left, top + 20.0f32, 0u8, 1.0f32, 0xAAAAAAFFu32, marrow.GLYPH_FLAG_SHADOW | marrow.GLYPH_FLAG_RICH)
+    marrow.Ui.glyph_run("jade.config.desc2", tr("gui.jade.configuration.desc2", "§fdisplays information§r about what §fyou are looking at§r."), left, top + 32.0f32, 0u8, 1.0f32, 0xAAAAAAFFu32, marrow.GLYPH_FLAG_SHADOW | marrow.GLYPH_FLAG_RICH)
+    let bw: f32 = std.num.max(50.0f32, std.num.min(100.0f32, vw * 0.5f32 - 40.0f32))
+    if cfg_button("jade.config.mod", "Mod Settings", marrow.rect(vw * 0.5f32 - 5.0f32 - bw, vh * 0.5f32 - 10.0f32, bw, 20.0f32), 0xFFFFFFFFu32) { cfg_page("mod") }
+    if cfg_button("jade.config.plugins", "Plugin Settings", marrow.rect(vw * 0.5f32 + 5.0f32, vh * 0.5f32 - 10.0f32, bw, 20.0f32), 0xFFFFFFFFu32) { cfg_page("plugins") }
+    let profile_r: marrow.Rect = marrow.rect(vw * 0.5f32 + 10.0f32 + bw, vh * 0.5f32 - 10.0f32, 20.0f32, 20.0f32)
+    if cfg_button("jade.config.profiles", "", profile_r, 0xFFFFFFFFu32) { cfg_page("profiles") }
+    let paper: marrow.ItemView = marrow.item_view_empty()
+    paper.id = "minecraft:paper"
+    paper.count = 1u32
+    marrow.Ui.item("jade.config.profile_icon", paper, marrow.rect(profile_r.x + 2.0f32, profile_r.y + 2.0f32, 16.0f32, 16.0f32))
+    let (mx, my) = marrow.Input.mouse_pos()
+    if mx >= profile_r.x && mx < profile_r.x + profile_r.w && my >= profile_r.y && my < profile_r.y + profile_r.h { marrow.Ui.tooltip("jade.config.profiles", tr("gui.jade.profile_settings", "Configuration Profile Settings")) }
+    if cfg_button("jade.config.done", "Done", marrow.rect(vw * 0.5f32 - 50.0f32, vh * 0.5f32 + 20.0f32, 100.0f32, 20.0f32), 0xFFFFFFFFu32) { let _: bool = marrow.Ui.close_local_screen() }
+    cfg_center("jade.config.credit", format_one(tr("gui.jade.by", "Made with %s by Snownee"), "❤"), 0.0f32, vh * 0.9f32 - 5.0f32, vw, 0xFFFFFFFFu32)
+}
+// PreviewOptionsScreen.calculateAnchor / maybeSnap / moveOverlay (upstream).
+priv fn adjust_anchor(center: f32, size: f32, rect_size: f32) -> f32 {
+    if size <= 0.0f32 { return 0.5f32 }
+    let anchor: f32 = center / size
+    if anchor < 0.25f32 { return 0.0f32 }
+    if anchor > 0.75f32 { return 1.0f32 }
+    let half: f32 = rect_size / 2.0f32
+    let tolerance: f32 = std.num.min(15.0f32, half / 2.0f32 - 3.0f32)
+    if std.f32.abs(center + half - size / 2.0f32) < tolerance { return 1.0f32 }
+    if std.f32.abs(center - half - size / 2.0f32) < tolerance { return 0.0f32 }
+    0.5f32
+}
+priv fn adjust_snap(value: f32, snap: bool) -> f32 {
+    if snap && value > 0.475f32 && value < 0.525f32 { 0.5f32 } else { value }
+}
+priv fn adjust_values(cx: f32, cy: f32, vw: f32, vh: f32, w: f32, h: f32, snap: bool) -> (f32, f32, f32, f32) {
+    let ax: f32 = adjust_anchor(cx, vw, w)
+    let ay: f32 = adjust_anchor(cy, vh, h)
+    let px: f32 = adjust_snap((cx + w * (ax - 0.5f32)) / vw, snap)
+    let py: f32 = adjust_snap(1.0f32 - (cy + h * (ay - 0.5f32)) / vh, snap)
+    (std.num.clamp(px, 0.0f32, 1.0f32), std.num.clamp(py, 0.0f32, 1.0f32), ax, ay)
+}
+priv fn adjust_store(px: f32, py: f32, ax: f32, ay: f32) needs { marrow.Save } {
+    cfg_draft_set("overlay.overlayPosX", "${px}")
+    cfg_draft_set("overlay.overlayPosY", "${py}")
+    cfg_draft_set("overlay.overlayAnchorX", "${ax}")
+    cfg_draft_set("overlay.overlayAnchorY", "${ay}")
+}
+priv fn adjust_move(cx: f32, cy: f32, vw: f32, vh: f32, w: f32, h: f32, snap: bool) needs { marrow.Save } {
+    let (px, py, ax, ay) = adjust_values(cx, cy, vw, vh, w, h, snap)
+    adjust_store(px, py, ax, ay)
+}
+priv fn adjust_unit(key: str, fallback: f32) -> f32 needs { marrow.Save } {
+    std.num.clamp(marrow.cfg_f32(cfg_draft_key(key), fallback), 0.0f32, 1.0f32)
+}
+// Original OverlayRenderer grass-block fallback, with the current draft theme and icon settings.
+// Unlike Java, this preview always uses the fallback, rather than the last live tooltip.
+priv fn adjust_preview(vw: f32, vh: f32) needs { marrow.Assets, marrow.Ui, marrow.Save, marrow.Input } {
+    let theme: str = cfg_draft("overlay.activeTheme", "jade:dark")
+    let (pt, pb, pl, pr) = theme_padding(theme)
+    let shadow: u8 = marrow.GLYPH_FLAG_SHADOW
+    let italic: u8 = shadow | marrow.GLYPH_FLAG_ITALIC
+    let line: f32 = std.num.max(1.0f32, marrow.Ui.line_height(0u8, 1.0f32) - 1.0f32)
+    let icon_mode: str = cfg_draft("overlay.iconMode", "top")
+    let icon: bool = icon_mode != "hide" && !inline_mode(icon_mode)
+    let owner_mode: str = profile_get("plugin.jade.mod_name", "on")
+    let show_owner: bool = owner_mode != "off"
+    let owner_scale: f32 = if owner_mode == "smaller" { 0.75f32 } else { 1.0f32 }
+    let owner_line: f32 = if owner_scale == 1.0f32 { line } else { std.num.max(1.0f32, std.f32.round(marrow.Ui.line_height(0u8, 1.0f32) * owner_scale) - 1.0f32) }
+    let owner_w: f32 = if show_owner { marrow.Ui.measure_text("Minecraft", 0u8, owner_scale, italic) } else { 0.0f32 }
+    let text_h: f32 = line + (if show_owner { owner_line + 2.0f32 } else { 0.0f32 })
+    let logical_w: f32 = std.f32.ceil(std.num.max(marrow.Ui.measure_text(tr("block.minecraft.grass_block", "Grass Block"), 0u8, 1.0f32, shadow), owner_w)) + pl + pr + (if icon { 21.0f32 } else { 0.0f32 })
+    let logical_h: f32 = std.num.max(text_h, if icon { 18.0f32 } else { 0.0f32 }) + pt + pb
+    let scale: f32 = effective_scale(marrow.cfg_f32(cfg_draft_key("overlay.overlayScale"), 1.0f32), unit_config("overlay.autoScaleThreshold", 0.4f32), logical_h, vh)
+    let w: f32 = std.f32.floor(logical_w * scale)
+    let h: f32 = std.f32.floor(logical_h * scale)
+    let px: f32 = adjust_unit("overlay.overlayPosX", 0.5f32)
+    let py: f32 = adjust_unit("overlay.overlayPosY", 1.0f32)
+    let ax: f32 = adjust_unit("overlay.overlayAnchorX", 0.5f32)
+    let ay: f32 = adjust_unit("overlay.overlayAnchorY", 0.0f32)
+    let x: f32 = anchored_pos(vw, w, px, ax)
+    let y: f32 = anchored_pos(vh, h, 1.0f32 - py, ay)
+    let (mx, my) = marrow.Input.mouse_pos()
+    let held: bool = (marrow.Input.mouse_buttons() & 1u32) != 0u32
+    let prev: bool = marrow.Save.cfg_get("__jade_config.mouse_held", "false") == "true"
+    let dragging: bool = marrow.Save.cfg_get("__jade_config.dragging", "false") == "true"
+    if held != prev { marrow.Save.cfg_set("__jade_config.mouse_held", if held { "true" } else { "false" }) }
+    if held && !prev {
+        if mx >= x && mx < x + w && my >= y && my < y + h {
+            let dx: f32 = mx - (x + w / 2.0f32)
+            let dy: f32 = my - (y + h / 2.0f32)
+            marrow.Save.cfg_set("__jade_config.dx", "${dx}")
+            marrow.Save.cfg_set("__jade_config.dy", "${dy}")
+            marrow.Save.cfg_set("__jade_config.dragging", "true")
+            dragging = true
+        } else {
+            let ix: f32 = std.num.clamp(std.f32.floor(mx / (vw / 3.0f32)), 0.0f32, 2.0f32)
+            let iy: f32 = std.num.clamp(std.f32.floor(my / (vh / 3.0f32)), 0.0f32, 2.0f32)
+            if ix == 1.0f32 && iy == 1.0f32 {
+                marrow.Save.cfg_set("__jade_config.adjust", "false")
+                marrow.Save.cfg_set("__jade_config.dragging", "false")
+                return
+            }
+            adjust_store(ix / 2.0f32, 1.0f32 - iy / 2.0f32, ix / 2.0f32, iy / 2.0f32)
+        }
+    }
+    if !held && dragging { marrow.Save.cfg_set("__jade_config.dragging", "false") }
+    let mods: u8 = marrow.Input.mods_mask()
+    if held && dragging {
+        let dx: f32 = marrow.cfg_f32("__jade_config.dx", 0.0f32)
+        let dy: f32 = marrow.cfg_f32("__jade_config.dy", 0.0f32)
+        adjust_move(mx - dx, my - dy, vw, vh, w, h, (mods & marrow.MOD_CTRL) == 0u8)
+    } else {
+        let step: f32 = if (mods & marrow.MOD_SHIFT) != 0u8 { 20.0f32 } else { 2.0f32 }
+        let dx: f32 = (if marrow.Input.key_just_pressed(262u32) { step } else { 0.0f32 }) - (if marrow.Input.key_just_pressed(263u32) { step } else { 0.0f32 })
+        let dy: f32 = (if marrow.Input.key_just_pressed(264u32) { step } else { 0.0f32 }) - (if marrow.Input.key_just_pressed(265u32) { step } else { 0.0f32 })
+        if dx != 0.0f32 || dy != 0.0f32 { adjust_move(x + w / 2.0f32 + dx, y + h / 2.0f32 + dy, vw, vh, w, h, false) }
+    }
+    // Read the newly staged location before drawing to avoid a one-frame drag lag.
+    px = adjust_unit("overlay.overlayPosX", 0.5f32)
+    py = adjust_unit("overlay.overlayPosY", 1.0f32)
+    x = anchored_pos(vw, w, px, adjust_unit("overlay.overlayAnchorX", 0.5f32))
+    y = anchored_pos(vh, h, 1.0f32 - py, adjust_unit("overlay.overlayAnchorY", 0.0f32))
+    plate(marrow.rect(0.0f32, 0.0f32, vw, vh), 0x80808080u32)
+    let msg: str = "Click the center to exit"
+    let mw: f32 = marrow.Ui.measure_text(msg, 0u8, 1.0f32, 0u8)
+    plate(marrow.rect((vw - mw) / 2.0f32 - 4.0f32, vh / 2.0f32 - 11.0f32, mw + 8.0f32, line + 8.0f32), 0x00000088u32)
+    text("jade.adjust.exit", msg, (vw - mw) / 2.0f32, vh / 2.0f32 - 7.0f32, 0xFFFFFFFFu32, 0u8)
+    if px == 0.5f32 { plate(marrow.rect(vw / 2.0f32, y - 5.0f32, 1.0f32, h + 9.0f32), 0x0000FFFFu32) }
+    if py == 0.5f32 { plate(marrow.rect(x - 5.0f32, vh / 2.0f32, w + 9.0f32, 1.0f32), 0x0000FFFFu32) }
+    background_theme(theme, adjust_unit("overlay.alpha", 0.7f32), x / scale, y / scale, logical_w, logical_h, scale)
+    let tx: f32 = x / scale + pl + (if icon { 21.0f32 } else { 0.0f32 })
+    let ty: f32 = y / scale + pt + (if icon && text_h < 18.0f32 { std.f32.floor((18.0f32 - text_h) / 2.0f32) } else { 0.0f32 })
+    hud_text("jade.adjust.title", tr("block.minecraft.grass_block", "Grass Block"), tx, ty, 0xFFFFFFFFu32, shadow, scale)
+    if show_owner { marrow.Ui.glyph_run("jade.adjust.owner", "Minecraft", tx * scale, (ty + line + 2.0f32 + (if owner_scale == 1.0f32 { 0.0f32 } else { owner_scale })) * scale, 0u8, owner_scale * scale, 0x5555FFFFu32, italic) }
+    if icon {
+        let stack: marrow.ItemView = marrow.item_view_empty()
+        stack.id = "minecraft:grass_block"
+        stack.count = 1u32
+        let iy: f32 = if icon_mode == "centered" { y / scale + pt + std.f32.floor(std.num.max(0.0f32, logical_h - pt - pb - 18.0f32) / 2.0f32) + 1.0f32 } else { y / scale + pt + 1.0f32 }
+        marrow.Ui.item("jade.adjust.icon", stack, scaled_rect(x / scale + pl + 1.0f32, iy, 16.0f32, 16.0f32, scale))
+    }
+
+}
+
+priv fn cfg_screen() needs { marrow.Assets, marrow.Ui, marrow.Save, marrow.Input } {
+    let (vw, vh) = marrow.Ui.viewport()
+    if vw < 220.0f32 || vh < 100.0f32 { return }
+    marrow.Ui.capture_mouse()
+    if marrow.Save.cfg_get("__jade_config.adjust", "false") == "true" {
+        adjust_preview(vw, vh)
+        return
+    }
+    plate(marrow.rect(0.0f32, 0.0f32, vw, vh), 0x101010E8u32)
+    let page: str = marrow.Save.cfg_get("__jade_config.page", "home")
+    if page == "home" {
+        cfg_home(vw, vh)
+        return
+    }
+    if page == "profiles" && marrow.Save.cfg_get("__jade_profile.confirm", "false") == "true" { profile_confirm(vw, vh)
+        return }
+    let side: f32 = std.num.min(120.0f32, vw * 0.33f32)
+    let prev: str = marrow.Save.cfg_get("__jade_config.search", "")
+    let edit: marrow.InputResult = marrow.Ui.text_edit("jade.config.search", prev, tr("gui.jade.search.hint", "Search..."), 80u32, marrow.rect(0.0f32, 0.0f32, side, 18.0f32), 0u8)
+    if edit.changed {
+        marrow.Save.cfg_set("__jade_config.search", edit.value.clone())
+        marrow.Ui.set_scroll_offset("jade.config.options", 0.0f32)
+    }
+    let query: str = edit.value.clone()
+    let w: f32 = vw - side - 6.0f32
+    let view: f32 = vh - 32.0f32
+    let scroll_region: marrow.Rect = marrow.rect(side, 0.0f32, w, view)
+    let height: f32 = (if page == "profiles" { profile_options(side, 3.0f32, w, query, false) } else { cfg_options(page, side, 3.0f32, w, query, false) }) + 6.0f32
+    let offset: f32 = marrow.Ui.scroll_offset("jade.config.options", scroll_region, height, view, 26.0f32)
+    marrow.Ui.push_clip(scroll_region)
+    if page == "profiles" { let _: f32 = profile_options(side, 3.0f32 - offset, w, query, true) }
+    else { let _: f32 = cfg_options(page, side, 3.0f32 - offset, w, query, true) }
+    if height <= 6.0f32 { cfg_center("jade.config.empty", tr("gui.jade.no_results", "No results :("), side, 20.0f32, w, 0xFFFFFFFFu32) }
+    marrow.Ui.pop_clip()
+    if cfg_button("jade.config.save", "Save & Quit", marrow.rect(vw - 100.0f32, vh - 25.0f32, 90.0f32, 20.0f32), 0xB9F6CAFFu32) {
+        if page == "profiles" { profile_commit() } else { cfg_copy_page(page, true) }
+        cfg_page("home")
+    }
+    if cfg_button("jade.config.cancel", "Cancel", marrow.rect(vw - 195.0f32, vh - 25.0f32, 90.0f32, 20.0f32), 0xFFFFFFFFu32) { cfg_page("home") }
+}
+
+// Consume native Controls actions once on the client-tick input snapshot.
+// Do not process them in HUD phases or behind visibility/networking gates.
+// The native KEYCTX_INGAME registration owns screen and keybind eligibility.
+pub fn jade_controls_tick() needs { marrow.Core, marrow.Ui, marrow.Save, marrow.Input } {
+    if marrow.Input.keybind_just_pressed(prim.id_hash_full("jade:config")) {
+        if marrow.Ui.open_local_screen(0x4A44u16) {
+            cfg_page("home")
+            marrow.Core.log(.Info, "[Jade] Open Config: local screen accepted")
+        } else {
+            marrow.Core.log(.Info, "[Jade] Open Config: local screen rejected")
+        }
+    }
+    // Upstream JadeClient.onKeyPressed: toggle only in TOGGLE mode.
+    if marrow.Input.keybind_just_pressed(prim.id_hash_full("jade:show_overlay")) {
+        if profile_get("general.displayMode", "toggle") == "toggle" {
+            let current: bool = enabled("general.displayTooltip", "true")
+            profile_set("general.displayTooltip", if current { "false" } else { "true" })
+            let effective: bool = enabled("general.displayTooltip", "true")
+            if effective { marrow.Core.log(.Info, "[Jade] Show Overlay: enabled") }
+            else { marrow.Core.log(.Info, "[Jade] Show Overlay: disabled") }
+            if effective == current { marrow.Core.log(.Info, "[Jade] Show Overlay: config readback did not change") }
+        } else {
+            marrow.Core.log(.Info, "[Jade] Show Overlay: toggle ignored outside Toggle mode")
+        }
+    }
+    if marrow.Save.cfg_get("enableProfiles", "false") == "true" {
+        for i in 0u32..4u32 {
+            if marrow.Input.keybind_just_pressed(prim.id_hash_full("jade:profile.${i}")) {
+                marrow.Save.cfg_set("profileIndex", "${i}")
+            }
+        }
+    }
+}
+
+pub fn on_hud_2d() needs { marrow.Assets, marrow.Core, marrow.Ui, marrow.WorldRead, marrow.Data, marrow.Save, marrow.Input } {
+    let _: bool = marrow.Ui.set_hud_suppress(0u32)
+    if marrow.Ui.gui_screen_open() {
+        if marrow.Ui.gui_screen_id() == 0x4A44u32 { cfg_screen() }
+        jade_focus_reset(); return
+    }
+    if marrow.Ui.hud_bars() is .Some(hud) {
+        if (hud.flags & (marrow.HUD_BAR_FLAG_HUD_HIDDEN | marrow.HUD_BAR_FLAG_OVERLAY_OPEN)) != 0u32 { jade_focus_reset(); return }
+    }
+    let mode: str = profile_get("general.displayMode", "toggle")
+    if !enabled("general.displayTooltip", "true") { jade_focus_reset(); return }
+    if profile_get("general.bossBarOverlapMode", "push_down") == "hide_tooltip" {
+        let buf: [u8; 1] = [0u8; 1]
+        if marrow.Ui.boss_bar(0u32, mut buf) is .Some(_) { jade_focus_reset(); return }
+    }
+    let hidden: str = marrow.Core.cfg_get_str("hud.hidden", "false")
+    if hidden == "true" || hidden == "1" { jade_focus_reset(); return }
+    let .Some(v) = marrow.WorldRead.player_vitals(marrow.LOCAL_PLAYER_ID) else { jade_focus_reset(); return }
+    let is_block: bool = v.target_kind == marrow.TARGET_BLOCK && enabled("general.displayBlocks", "true")
+    let is_entity: bool = v.target_kind == marrow.TARGET_ENTITY && enabled("general.displayEntities", "true")
+    if !is_block && !is_entity { jade_focus_reset(); return }
+    let raw_delay: f32 = profile_f32("general.displayDelay", 0.0f32)
+    let delay: f32 = if std.f32.is_finite(raw_delay) { std.num.clamp(raw_delay, 0.0f32, 2.0f32) } else { 0.0f32 }
+    if !jade_focus_ready(v, (delay * 1000.0f32).to_u64()) { return }
+    if mode == "hold_key" && !marrow.Input.keybind_down(prim.id_hash_full("jade:show_overlay")) { return }
+    if is_block { draw_block(v) } else { draw_entity(v) }
+}
+
+test "block_identifier_without_properties" {
+    assert base_id("minecraft:oak_log[axis=y]") == "minecraft:oak_log"
+    assert base_id("minecraft:stone") == "minecraft:stone"
+}
+
+test "display_names" {
+    let (name, mod_name) = name_parts("minecraft:dark_oak_log")
+    assert name == "Dark Oak Log"
+    assert mod_name == "Minecraft"
+}
+
+
+test "exact block state properties" {
+    assert state_property("minecraft:lever[face=wall,powered=true]", "powered") == "true"
+    assert state_property("minecraft:lever[unpowered=true]", "powered") == ""
+    assert state_property("minecraft:stone", "power") == ""
+    assert state_property("minecraft:note_block[instrument=harp,note=24,powered=false]", "note") == "24"
+    if small_uint("24") is .Some(parsed) { assert parsed == 24u32 } else { assert false }
+    if small_uint("2x") is .Some(invalid) { assert false }
+}
+
+test "upstream redstone and TNT detail" {
+    let (prefix, value, color) = state_detail("minecraft:lever", "minecraft:lever[powered=false]")
+    assert prefix == "State: " && value == "Off" && color == 0xFF5555FFu32
+    let (rp, rv, _) = state_detail("minecraft:repeater", "minecraft:repeater[delay=4,powered=true]")
+    assert rp == "Delay: " && rv == "4"
+    let (wp, wv, _) = state_detail("minecraft:redstone_wire", "minecraft:redstone_wire[power=15]")
+    assert wp == "Power: " && wv == "15"
+    let (cp, cv, _) = state_detail("minecraft:comparator", "minecraft:comparator[mode=subtract,powered=true]")
+    assert cp == "Mode: " && cv == "Subtractor"
+    let (_, tv, tc) = state_detail("minecraft:tnt", "minecraft:tnt[unstable=true]")
+    assert tv == "Unstable" && tc == 0xFF5555FFu32
+}
+
+test "upstream note block pitch and octave" {
+    let (p, v, c) = note_detail("minecraft:note_block[instrument=harp,note=12,powered=false]")
+    assert p == "Harp " && v == "F♯/G♭" && c == 0xFFFF55FFu32
+    let (p2, v2, c2) = note_detail("minecraft:note_block[instrument=harp,note=24,powered=false]")
+    assert p2 == "Harp " && v2 == "F♯/G♭" && c2 == 0xFFAA00FFu32
+    let (p3, v3, _) = note_detail("minecraft:note_block[instrument=zombie,note=5,powered=false]")
+    assert p3 == "Zombie" && v3 == ""
+}
+
+
+test "upstream armor default icon threshold" {
+    assert armor_icon_count(0u32) == 0u32
+    assert armor_icon_count(1u32) == 1u32
+    assert armor_icon_count(3u32) == 2u32
+    assert armor_icon_count(20u32) == 10u32
+    assert armor_icon_count(21u32) == 1u32
+}
+
+
+test "upstream block face names" {
+    assert face_name(prim.FACE_DOWN) == "Down"
+    assert face_name(prim.FACE_NORTH) == "North"
+    assert face_name(prim.FACE_EAST) == "East"
+    assert face_name(255u8) == ""
+}
+
+test "distance formatting" {
+    assert distance_format(0.0f64) == "0"
+    assert distance_format(3.0f64) == "3"
+    assert distance_format(3.14f64) == "3.1"
+    assert distance_format(3.16f64) == "3.2"
+    assert distance_format(1.25f64) == "1.2"
+    assert distance_format(1.75f64) == "1.8"
+}
+
+test "original built-in theme sprite geometry" {
+    let (path, size, border, expand) = theme_sprite("jade:dark")
+    assert path == "tooltip/dark_background.png" && size == 100.0f32 && border == 10.0f32 && expand == 9.0f32
+    let (slim, ss, sb, se) = theme_sprite("jade:create/slim")
+    assert slim == "create_slim.png" && ss == 82.0f32 && sb == 1.0f32 && se == 0.0f32
+    let (t, b, l, r) = theme_padding("jade:top")
+    assert t == 5.0f32 && b == 4.0f32 && l == 5.0f32 && r == 4.0f32
+}
+
+test "overlay anchor and opacity defaults" {
+    assert anchored_pos(800.0f32, 100.0f32, 0.5f32, 0.5f32) == 350.0f32
+    assert anchored_pos(800.0f32, 100.0f32, 1.0f32, 1.0f32) == 700.0f32
+    assert anchored_pos(800.0f32, 101.0f32, 0.0f32, 0.5f32) == -50.0f32
+    assert alpha_byte(0.7f32) == 178u32
+    assert alpha_byte(0.0f32) == 0u32
+    assert alpha_byte(1.0f32) == 255u32
+}
+
+test "debug properties preserve canonical names and values" {
+    let raw: str = "minecraft:lever[face=wall,powered=true]"
+    if property_at(raw, 0u32) is .Some((name, value)) { assert name == "face" && value == "wall" } else { assert false }
+    if property_at(raw, 1u32) is .Some((name2, value2)) { assert name2 == "powered" && value2 == "true" } else { assert false }
+    if property_at(raw, 2u32) is .Some(_) { assert false }
+    if property_at("minecraft:stone", 0u32) is .Some(_) { assert false }
+}
+
+
+test "configuration search case insensitive and bounded" {
+    assert cfg_matches("Block Face", "block")
+    assert cfg_matches("Block Face", "FACE")
+    assert !cfg_matches("Block Face", "Armor")
+    assert !cfg_matches("", "x")
+    assert cfg_matches("", "")
+}
+test "configuration cycles and unknown values" {
+    let choices: [str; 3] = ["off", "on", "smaller"]
+    let labels: [str; 3] = ["Off", "On", "Smaller"]
+    assert cfg_next_choice("smaller", choices) == 0u64
+    assert cfg_next_choice("off", choices) == 1u64
+    assert cfg_choice_label("on", choices, labels) == "On"
+    assert cfg_choice_label("unknown", choices, labels) == "unknown"
+}
+test "theme family and style" {
+    assert cfg_theme_base("jade:dark/slim") == "jade:dark"
+    assert cfg_theme_base("jade:waila/slim") == "jade:waila"
+    assert cfg_theme_base("jade:create/slim") == "jade:create"
+    assert cfg_theme_base("jade:top") == "jade:top"
+}
+
+// Upstream anchor thresholds and center snapping. Pure source tests; host not needed.
+test "position anchor selects edges and center" {
+    assert adjust_anchor(10.0f32, 300.0f32, 80.0f32) == 0.0f32
+    assert adjust_anchor(290.0f32, 300.0f32, 80.0f32) == 1.0f32
+    assert adjust_anchor(150.0f32, 300.0f32, 80.0f32) == 0.5f32
+    assert adjust_anchor(110.0f32, 300.0f32, 80.0f32) == 1.0f32
+    assert adjust_anchor(190.0f32, 300.0f32, 80.0f32) == 0.0f32
+}
+test "position snap uses upstream open interval" {
+    assert adjust_snap(0.49f32, true) == 0.5f32
+    assert adjust_snap(0.49f32, false) == 0.49f32
+    assert adjust_snap(0.475f32, true) == 0.475f32
+    assert adjust_snap(0.525f32, true) == 0.525f32
+}
+test "position move preserves top origin and clamps edges" {
+    let (px, py, ax, ay) = adjust_values(150.0f32, 10.0f32, 300.0f32, 200.0f32, 80.0f32, 20.0f32, false)
+    assert px == 0.5f32 && py == 1.0f32 && ax == 0.5f32 && ay == 0.0f32
+    let (bx, by, _, _) = adjust_values(-100.0f32, 500.0f32, 300.0f32, 200.0f32, 80.0f32, 20.0f32, false)
+    assert bx == 0.0f32 && by == 0.0f32
+}
+
+// Pure source tests for upstream sizing, auto-shrink and scale labels.
+test "overlay scale range and defaults" {
+    assert effective_scale(1.0f32, 0.4f32, 24.0f32, 200.0f32) == 1.0f32
+    assert effective_scale(0.1f32, 1.0f32, 20.0f32, 200.0f32) == 0.2f32
+    assert effective_scale(3.0f32, 1.0f32, 20.0f32, 200.0f32) == 2.0f32
+}
+test "upstream auto scale threshold and half scale floor" {
+    assert effective_scale(1.0f32, 0.5f32, 200.0f32, 300.0f32) == 0.75f32
+    assert effective_scale(2.0f32, 0.5f32, 300.0f32, 200.0f32) == 1.0f32
+    assert effective_scale(1.0f32, 0.0f32, 100.0f32, 200.0f32) == 0.5f32
+}
+test "scale labels trim trailing decimal zeros" {
+    assert scale_label(0.2f32) == "0.2"
+    assert scale_label(1.0f32) == "1"
+    assert scale_label(1.25f32) == "1.25"
+    assert scale_label(2.0f32) == "2"
+}
+
+
+test "profile scope and root fallback" {
+    assert profile_index("0") == 0u32 && profile_index("3") == 3u32
+    assert profile_index("4") == 0u32 && profile_index("-1") == 0u32
+    assert profile_key(0u32, "overlay.alpha") == "overlay.alpha"
+    assert profile_key(2u32, "overlay.alpha") == "profiles.2.overlay.alpha"
+}
+test "original profile preset values" {
+    assert profile_default(1u32, "overlay.alpha", "0.7") == "1.0"
+    assert profile_default(1u32, "plugin.jade.mod_name", "on") == "off"
+    assert profile_default(2u32, "general.displayMode", "toggle") == "lite"
+    assert profile_default(2u32, "overlay.iconMode", "top") == "inline"
+    assert profile_default(2u32, "overlay.activeTheme", "jade:dark") == "jade:dark/slim"
+    assert profile_default(3u32, "overlay.alpha", "0.7") == "0.7"
+}
+test "profile preset name and blank name" {
+    assert profile_name_storage("@jade.profile_preset.minimalism", "Minimalism") == "@jade.profile_preset.minimalism"
+    assert profile_name_storage("@jade.profile_preset.minimalism", "My Profile") == "My Profile"
+    assert profile_label(3u32, "") == "#3"
+}
+
+// v0.0.11: original Lite threshold, small item allocation, breath envelope.
+test "lite provider priority boundaries" {
+    assert lite_keeps(-10100i32)
+    assert lite_keeps(-8000i32)
+    assert lite_keeps(9999i32)
+    assert !lite_keeps(-5000i32) && !lite_keeps(5000i32)
+    assert !lite_keeps(-4600i32) && !lite_keeps(0i32)
+}
+test "inline icon width" {
+    assert inline_width(8.0f32, true) == 10.0f32
+    assert inline_width(8.0f32, false) == 0.0f32
+    assert inline_mode("inline") && !inline_mode("centered")
+}
+test "sneaky details breath envelope" {
+    let (a, aa) = details_breath(0.0f32)
+    assert a == -2.0f32 && aa == 0.0f32
+    let (b, ba) = details_breath(2.0f32)
+    assert b == 0.0f32 && ba == 1.0f32
+    let (c, ca) = details_breath(4.0f32)
+    assert c == 2.0f32 && ca == 0.0f32
+}
+
+
+test "upstream single argument localization preserves ordering" {
+    assert format_one("Growth: %s", "Mature") == "Growth: Mature"
+    assert format_one("（%s）", "北") == "（北）"
+    assert format_one("%1$$s remaining", "5") == "5 remaining"
+    assert format_one("No placeholder", "ignored") == "No placeholder"
+}
+test "registry description identifiers" {
+    assert description_key("block", "minecraft:grass_block") == "block.minecraft.grass_block"
+    assert description_key("entity", "minecraft:zombie") == "entity.minecraft.zombie"
+    assert description_key("block", "demo:foo/bar") == "block.demo.foo.bar"
+}
+
+// Provider data and localization grammar checks; no host services required.
+test "Accessibility amount uses upstream property precedence" {
+    assert access_amount("minecraft:sea_pickle[pickles=4]") == "4"
+    assert access_amount("minecraft:candle[candles=2]") == "2"
+    assert access_amount("minecraft:turtle_egg[eggs=3,hatch=1]") == "3"
+    assert access_amount("test:state[eggs=3,candles=2,pickles=1]") == "1"
+    assert access_amount("minecraft:stone") == ""
+}
+test "Accessibility cauldron levels exclude fluid and unrelated level properties" {
+    assert access_cauldron_level("minecraft:water_cauldron", "minecraft:water_cauldron[level=2]") == "2"
+    assert access_cauldron_level("minecraft:powder_snow_cauldron", "minecraft:powder_snow_cauldron[level=3]") == "3"
+    assert access_cauldron_level("minecraft:water", "minecraft:water[level=2]") == ""
+    assert access_cauldron_level("minecraft:lava_cauldron", "minecraft:lava_cauldron") == ""
+}
+test "Accessibility simple MessageFormat preserves original translation order" {
+    assert access_format("Waterlogged {0}", "Stairs") == .Some("Waterlogged Stairs")
+    assert access_format("{0} with Eye", "End Portal Frame") == .Some("End Portal Frame with Eye")
+    assert access_format("{0}", "Door") == .Some("Door")
+    assert access_format("Amount: {0}", "3") == .Some("Amount: 3")
+    assert access_format("{0,choice,1#Small|2#Large}", "2").is_none()
+    assert access_format("{0} {1}", "Door").is_none()
+}
+
+
+test "accessibility wire connections distinguish missing properties from dot" {
+    if access_wire_mask("minecraft:redstone_wire[east=none,north=none,south=none,west=none]") is .Some(mask) { assert mask == 0u8 } else { assert false }
+    if access_wire_mask("minecraft:redstone_wire[east=up,north=side,south=none,west=none]") is .Some(mask) { assert mask == 9u8 } else { assert false }
+    if access_wire_mask("minecraft:redstone_wire[north=none]") is .Some(_) { assert false }
+}
+test "accessibility rail shape is not stair shape" {
+    assert access_rail_shape("minecraft:rail[shape=ascending_north]") == "ascending_north"
+    assert access_rail_shape("minecraft:oak_stairs[shape=inner_left]") == ""
+}
+test "accessibility body class exclusions" {
+    assert access_excluded_class("FlowerBedBlock") && access_excluded_class("CampfireBlock")
+    assert access_excluded_class("DecoratedPotBlock") && access_excluded_class("BigDripleafStemBlock")
+    assert !access_excluded_class("FurnaceBlock") && !access_excluded_class("RailBlock")
+}
+
+
+test "Jade health options validate integer ranges and invalid external edits" {
+    assert bounded_uint("0", 40u32, 0u32, 200u32) == 0u32
+    assert bounded_uint("201", 40u32, 0u32, 200u32) == 200u32
+    assert bounded_uint("2", 10u32, 5u32, 40u32) == 5u32
+    assert bounded_uint("bad", 10u32, 5u32, 40u32) == 10u32
+    assert bounded_uint(" 17 ", 10u32, 5u32, 40u32) == 17u32
+}
+test "upstream health and armor shared row geometry" {
+    assert vital_icon_geometry(10u32, 10u32) == (81.0f32, 9.0f32)
+    assert vital_icon_geometry(11u32, 10u32) == (81.0f32, 13.0f32)
+    assert vital_icon_geometry(10u32, 5u32) == (41.0f32, 13.0f32)
+    assert vital_icon_geometry(0u32, 10u32) == (0.0f32, 0.0f32)
+    assert armor_icon_count_at(21u32, 40u32) == 11u32
+    assert armor_icon_count_at(21u32, 20u32) == 1u32
+}
+test "upstream numeric health threshold and fraction formatting" {
+    let v: marrow.PlayerVitals = marrow.player_vitals_empty()
+    v.max_health = 20.0f32
+    v.health = 10.625f32
+    v.absorption = 2.0f32
+    let options: VitalSettings = VitalSettings { health_max: 20u32, armor_max: 20u32, per_line: 10u32, fractions: true }
+    assert health_text_mode(v, options)
+    assert health_label(v, options) == "12.62/20"
+    options.fractions = false
+    assert health_label(v, options) == "13/20"
+    options.health_max = 22u32
+    assert !health_text_mode(v, options)
+    assert vital_decimal(2.5f32, true) == "2.5"
+}
+test "upstream crop growth eligibility and bounds" {
+    assert crop_age_fraction(marrow.PLANT_CROP, false, 3u16, 6u16) == .Some(0.5f32)
+    assert crop_age_fraction(marrow.PLANT_NETHER_WART, false, 3u16, 3u16) == .Some(1.0f32)
+    assert crop_age_fraction(marrow.PLANT_CACTUS, false, 15u16, 15u16) is .None
+    assert crop_age_fraction(marrow.PLANT_OTHER_AGED, true, 1u16, 6u16) is .None
+    assert crop_age_fraction(marrow.PLANT_OTHER_AGED, true, 1u16, 2u16) == .Some(0.5f32)
+}
+test "accessibility title localization two substitutions" {
+    assert format_two("%s (%s)", "Bob", "Pig") == .Some("Bob (Pig)")
+    assert format_two("%s（%s）", "Bob", "Pig") == .Some("Bob（Pig）")
+    assert format_two("%2$$s: %1$$s", "Bob", "Pig") == .Some("Pig: Bob")
+    assert format_two("%s", "Bob", "Pig") is .None
+    assert format_two("%s %d", "Bob", "Pig") is .None
+}
+
+// Client tick helper: profile-specific setting, no server config reads.
+pub fn jade_hive_enabled() -> bool needs { marrow.Save } {
+    enabled("plugin.minecraft.beehive", "true") && enabled("general.displayTooltip", "true") && enabled("general.displayBlocks", "true")
+}

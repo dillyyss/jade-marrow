@@ -1,0 +1,23 @@
+Jade by Snownee and contributors, https://github.com/Snownee/Jade
+Upstream commit c89c81074bc55a41ee8d31644d1f901c320d2f91 (26.4-fabric).
+Original dark tooltip assets copied unchanged; Java layout and provider behavior adapted to Blood.
+Unofficial, incomplete adaptation, not endorsed by the original authors.
+Distributed under CC BY-NC-SA 4.0; see LICENSE.md.
+Version 0.0.3 adapts NoteBlockProvider, RedstoneProvider.Client and TNTStabilityProvider; English strings from upstream en_us.json. No new original assets copied in this milestone.
+Version 0.0.5 additionally adapts block icon/target rules, EnchantmentPowerProvider, TotalEnchantmentPowerProvider, ArmorElement, parts of HealthElement, ArmorStandProvider and ItemTooltipProvider. No new upstream assets copied. Prior version notice retained for attribution history.
+
+Version 0.0.6 copies the original built-in Jade theme JSON, regular/slim/TOP tooltip sprites and nested box sprite unchanged, including .mcmeta. Adapts portions of BoxStyle, BoxElementImpl, WailaConfig.Overlay, ThemeHelper.modNameElement and BlockStatesProvider.
+
+Version 0.0.7 additionally adapts portions of HomeConfigScreen, BaseOptionsScreen, WailaConfigScreen and PluginsConfigScreen and upstream English UI labels. No new upstream assets copied.
+
+Version 0.0.8 additionally adapts PreviewOptionsScreen positioning and OverlayRenderer grass-block fallback. No new upstream assets copied.
+
+Version 0.0.9 adapts BoxElementImpl.updateExpectedRect and WailaConfigScreen/SliderOptionValue display scale. No new upstream assets copied.
+
+Additional upstream asset in v0.0.11: assets/jade/textures/gui/sprites/details_arrow.png (unchanged).
+
+Version 0.0.12 copies all 16 original Jade locale JSON files unchanged and adapts the translation-key usage of the existing HUD and configuration providers. Original translations credited to Jade contributors.
+
+Version 0.0.18 adapts BeehiveProvider (honey level / occupancy), target and request lifecycle, and server validation using Marrow 0.3.8. All upstream visual and language assets remain unmodified.
+
+The port and its adaptation are distributed non-commercially under SPDX CC-BY-NC-SA-4.0. It is unofficial and not affiliated with or endorsed by Snownee, Jade contributors, or MarrowMC. Upstream bundled third-party license notices are preserved under upstream-notices/ and in THIRD_PARTY_NOTICES.txt; inclusion is for attribution and does not imply that all third-party libraries are incorporated in this Blood port.

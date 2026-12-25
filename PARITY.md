@@ -1,0 +1,127 @@
+# Current v0.0.18 status — development preview
+
+Maintainer-reported evidence: 49/49 tests and a successful pre-hotfix build; rebound controls appear to work after the hotfix. Remaining parity and multiplayer checks are not claimed complete. Historical notes below describe earlier snapshots.
+
+Target published SDK v0.3.8, MC 26.4.1. All historical milestones below are source descriptions, not verified parity claims.
+
+| Area | v0.0.18 status |
+|---|---|
+| Beehive honey level | Implemented from actual `honey_level` state, translated fraction and full-honey success color; styling and runtime comparison pending. |
+| Beehive occupancy | First server-provider implementation; exact vanilla type, 0–3 occupants, matching transport, cache and rate/target checks. Custom capacity and exact upstream reach deviation not supported. |
+| Block request validation | Conservative live reach, outline ray to center, loaded chunk, mayInteract and current type. Not a general server validation API; may deny some otherwise valid Jade requests. |
+| Other server providers | Pending: mob vitals, effects, ownership/age, inventories, furnace, brewing, spawner, comparator/calibrated input, jukebox and more. Published SDK inspection exists but is not full provider parity. |
+| Native keybinds | Local content exporter preserved. Registry CI disables exporter for unofficial mods; do not submit until resolved. |
+| License | CC-BY-NC-SA-4.0 approved for community-hosted entries; root and code-layer notices preserved. |
+| GitHub release | Prepared source and scripts; nothing uploaded. Build and live tests required. |
+
+# Jade parity inventory — v0.0.15 (historical baseline and incremental notes)
+
+Reference: original Jade 26.4-fabric commit `c89c81074bc55a41ee8d31644d1f901c320d2f91`, supplied SDK 0.3.7. Source implementations are not runtime-verified. No claim that all cases of any provider match until tested against Jade.
+
+| Source provider / subsystem | Current status |
+|---|---|
+| ObjectNameProvider / ModNameProvider | Partial: real item names where matching, entity names, namespace, vanilla clone item icons; translation keys, custom block names, mod metadata, styled components pending |
+| CropProgressProvider | Partial: reported crops/aged plants; exact supported-age logic and maturity; farmland/unknown plants pending |
+| RedstoneProvider | Client block state details implemented; authoritative comparator output/calibrated input pending |
+| NoteBlockProvider / TNTStabilityProvider | English dark-theme implementation in previous milestone, still requires live testing |
+| BreakingProgressProvider | Partial: matching block and harvest color, no exact animation |
+| EnchantmentPowerProvider / TotalEnchantmentPowerProvider | Vanilla bookshelf and ring supported in source; other/custom provided-power values missing |
+| EntityHealthAndArmorProvider | Player snapshot only, armor/health defaults; missing arbitrary-mob max/armor/freeze on client and server absorption bridge |
+| HealthElement / ArmorElement | Static icon layout and defaults; no health tracking/blink/animations or configurable thresholds |
+| ArmorStandProvider | Source adaptation of equipment list and small item icons; rich text and layout need comparison |
+| ItemTooltipProvider / dropped item icon/name | Source adaptation with real metadata and vanilla tooltip line query; flattened styles and tooltip flag behavior pending |
+| JadeClient.builtInOverrides | Infested block and vanilla trapped chest camouflage; powder snow timer, brushable blocks, other mod chests pending |
+| DistanceProvider, BlockFaceProvider, RegistryNameProvider | Optional block-face and registry rows; absolute and Ctrl-relative XYZ, snapshot hit-point distance. Defaults off; live/formatting/partial-tick interpolation and advanced/special registry modes pending. Optional BlockStatesProvider now implemented in source using the original nested-box sprite and actual canonical state properties. BlockProperties and other debug providers missing. |
+| HarvestToolProvider | Actual held tool check for breaking progress only. Arbitrary candidate ItemStack mining rules and default tier selection needed. Do not substitute inventory-dependent guesses. |
+| MobGrowth, MobBreeding, AnimalOwner, HorseStats, PetArmor, StatusEffects | Need server transport and newer inspection API; some specialized fields still missing |
+| VillagerProfession/Restock, ZombieVillager, NextEntityDrop, Painting, MobSpawner, SulfurCube, Waxed, ItemFrame, FallingBlock, BlockDisplay, ItemDisplay | Not implemented; audit client/server fields and pick result support |
+| BrewingStand, Furnace, Beehive, Jukebox, Lectern, Shelf, HopperLock, CommandBlock, Campfire, PlayerHead, ItemBER | Need server providers / typed data and associated UI; some main APIs exist |
+| Universal ItemStorage/Progress/FluidStorage/EnergyStorage | Not implemented; needs transport and extension semantics |
+| Layout engine, themes, animation, overlay scaling/position settings, boss bar, keybinds, config, accessibility, localization | Partial: persistent settings and raw Numpad 1 toggle/hold; hide-tooltip boss mode; optional provider rows. Seven built-in theme sprites, original anchor/position config, root opacity, top/centered/hidden icons, smaller mod-name text, and boss-bar suppression in source. Partial GUI (home/general/plugin screens, search, scoped drafts, Save & Quit/Cancel), registered keys, exact push-down bounds, global scale, inline icons, custom theme discovery, animations and localization pending. |
+| Third-party Jade integration API | Not implemented; must design Blood equivalents and test integrations |
+
+## Next architecture work
+
+1. Validate this build and fix compiler/host differences.
+2. Split provider gathering from drawing into ordered elements/rows, including nested boxes, progress and inventory grids. Preserve visual defaults.
+3. Add side-safe server request/response protocol with capability detection, target validation (dimension, distance, identity and permission), bounded payloads, cache and expiration. No server-private data on unsupported servers; no forced chunk loads.
+4. Once the released SDK includes the already-landed entity/block inspection methods, implement the original server-dependent providers. Avoid requiring a different SDK ABI in the 0.3.7 build.
+5. Add settings and themes using original defaults and keybinds, then source-driven localization and accessibility.
+
+## v0.0.6 verification
+
+Original theme JSON and sprite metadata were compared to the supplied upstream checkout. All copied asset bytes are unchanged. Added three Blood test declarations (11 total in v0.0.6); tests and compile are not executed in this environment. The existing server protocol remains pending; no new network or world-write capabilities have been added.
+
+## v0.0.7 verification
+
+Partial configuration UI adapted from `HomeConfigScreen`, `BaseOptionsScreen`, `WailaConfigScreen` and `PluginsConfigScreen`; original English labels. Numpad 0 opens the local screen. Page-level edits are staged via session-only Save keys. New pure tests cover search, option cycles and theme families (14 test declarations total). No Blood compiler or Minecraft host available here; compile and live behavior remain unverified. No network protocol, profile editor, exact preview/adjustment screen, or native widget parity claimed. All existing HUD providers and assets carried forward unchanged.
+
+## v0.0.8 verification
+
+Interactive position editor adapted from `PreviewOptionsScreen`: automatic anchor selection, center snapping, screen-third presets, drag offset, 2/20-pixel arrow moves, and center guides. Preview always uses the grass-block fallback from `OverlayRenderer`; staged theme/opacity and position settings are honored. Exact live-target preview, escape handling, native cursor/audio, RTL and full configuration parity remain pending. Three new pure Blood test declarations (17 total); independently checked anchor arithmetic in Python and confirmed service names against supplied SDK. No Blood compile or Minecraft host test. No new capabilities, no server protocol, no changed assets.
+
+
+## v0.0.9 verification
+
+Display Scale and automatic height scaling translated from upstream `WailaConfig.Overlay`, `WailaConfigScreen`, `SliderOptionValue`, and `BoxElementImpl.updateExpectedRect`. Single scale propagated to all existing HUD draw paths and position-preview hit testing. The scale slider is staged and committed with the Mod Settings page. Three new pure tests (20 total). Scale formula independently checked; no Blood compilation, test execution, or host rendering validation. Actual font rasterization, item renderer scaling/clamping, animated resize, full fade and lingering, and live preview remain pending. No changes to original assets or capabilities. The prior parity inventory describes historical states; global/auto-scale now have a source implementation.
+
+## v0.0.10 verification
+
+Profile storage/selection, four named slots, default root slot, source preset values, overwrite confirmation and Ctrl bypass implemented in source from Jade.java, WailaConfig.Root and ProfileConfigScreen. All supported config reads/writes are profile-scoped; existing root data retained. Profiles are partial: original accessibility/Lite/Inline render behavior, rebindable profile keys, native widget styling, live preview and original screen-navigation timing are not implemented. Three new pure Blood test declarations (23 total). No compiler or game runtime available; not executed. No new capabilities or changed upstream assets.
+
+## v0.0.11 — Lite and In-line icon modes
+
+- Original `WailaTickHandler` Lite rule: absolute priority greater than 5000 stays visible. Existing title, block-face, registry name, mod name and player health/armor remain; body information, block-state debugging, coordinates/distance, armor-stand equipment and item tooltip lines collapse. Left Shift (original default Show Details key) reveals them. The block breaking progress provider is a separate callback and is not collapsed.
+- Added original 7x5 `details_arrow.png` and `SneakyDetails.Simple` breath envelope for suppressed nonempty provider rows. Clock phase uses SDK wall time at nominal 20 TPS, not the original GUI partial-tick clock; pause behavior/phase and exact theme rendering are unverified.
+- `In-line` icon mode replaces the root icon with the original small item geometry (8px item; allocated font line height + 1; original -1 vertical offset). Only the title moves; other rows do not inherit the icon indent. Applies to existing block, item and armor-stand renderers. The grass-block fallback position preview has no inline item, matching the original fallback that calls Theme.modifyIcon directly rather than ObjectNameProvider. Other unported icon types are not invented. Existing Top/Centered/Hide and default Toggle remain unchanged.
+- The Minimalism preset now consumes its saved Lite and In-line settings. Full Minimalism parity still depends on remaining providers, exact layout, animations and GUI behavior. Accessibility-specific settings and rebindable keys remain pending.
+- Three new pure Blood test declarations, 26 total; no Blood compilation or Minecraft test was performed here.
+
+## v0.0.12 — Localization (partial)
+
+- All 16 upstream Jade language JSON files are included byte-for-byte. SDK `Assets.localize` uses the selected language and fallback tables; actual game loading and non-English rendering remain to be tested. `.Assets` is newly declared (read-only asset/localization capability).
+- Existing crop, lever, repeater, comparator, redstone, note-block, TNT and enchantment-power labels now resolve their original Jade keys. One-argument translations preserve prefix/value/suffix ordering and value color; block face and distance use the original localized templates.
+- Block/entity titles attempt the standard vanilla translation keys, retaining existing fallback and custom entity names. Host coverage of vanilla locale keys is not verified.
+- Existing configuration section/option labels, theme labels, buttons, description, search placeholder and credit use original translation keys where available. Search also matches translated labels, retaining English aliases. Unicode case folding, locale-specific numbers, native styled text, three-argument coordinate formatting, complete profile-confirmation text layout, narration and accessibility remain pending.
+- Added two pure test declarations (28 total). No Blood compiler or Minecraft host available; no test execution or compile guarantee. No network/world-write permission or registry publication.
+
+
+## v0.0.13: Native key mappings
+
+Ported the implemented original controls from `JadeClient` and `ClientProxy` using the SDK's `content.ContentPackBuilder.add_keybind`, `register_content` export and `Input.keybind_down` / `Input.keybind_just_pressed`. Seven native mappings: Numpad 0, Numpad 1, Left Shift and four unbound profiles. Uses original `key.jade.*` and `key.category.jade.main` locale keys via the MCNT name/category conversion. Profile hotkeys are ignored when profiles are disabled, processed after the overlay toggle, and do not copy keybind settings. Toggle events no longer depend on F1 HUD visibility. Native rebinding/reset/unbind comes from Minecraft Controls; exact Jade inline key editor, inactive profile-entry visibility, key narration, liquid toggle and recipe lookup remain pending. No new runtime capabilities. Two new test declarations validate exported key metadata and absence of inert controls. Compiler, content export, key input and runtime tests remain unexecuted here. Registry CI's `--no-export-content` must be resolved before registry publication; a direct GitHub preview is separate.
+
+
+## v0.0.14 — Accessibility block details (partial)
+
+- `BlockDetailsProvider`: vanilla closed/open (barrel excluded), waterlogged, lit, inverted, eye, ominous, hydrated, locked, extended, summonable, hatch and active trial-spawner/vault cases. Only simple original MessageFormat `{0}` strings are processed; grammatical/choice and styled text cases are pending. Modded property identity, stairs, powered rails/shelves, creaking-heart state and exact provider ordering still need audit. No invented status data.
+- `BlockAmountProvider`: original precedence of pickles/candles/eggs, bites, layers, and cauldron level (water and powder snow only). Optional body rows participate in width/height/auto scaling and Lite visibility. No changes to the default profile's overlay.
+- Original `accessibility.enableAccessibilityPlugin` and `jade_access:block` controls are profile-scoped and included in staged menu/save/overwrite paths. Existing profile #1 enables accessibility. `BlockDetailsBodyProvider`, entity details/held items, narration, sign text, always-list, grammar support and full accessibility UI remain pending.
+- Three new Blood test declarations; no compiler or live Minecraft host available. Static checks only. No changed upstream assets, new SDK method calls or capabilities.
+
+
+## v0.0.15 — Accessibility body and held-item providers (partial)
+
+- Ported `BlockDetailsBodyProvider`: vanilla redstone dot/connected directions, rail shape and facing labels. Uses original Jade localization and the SDK's block class name for exclusions; unknown class or invalid property is omitted. Redstone multi-direction ordering and class inheritance remain to be compared against 26.4.1; the implementation uses the vanilla Direction enum order for an EnumMap. This required provider is active whenever the accessibility plugin is enabled, even if the Block Details switch is off.
+- Ported `HeldItemProvider`: actual mirrored main/off-hand stacks and hover names, under the original `jade_access:held_item` switch. The 0.3.7 mirror lacks an explicit LivingEntity flag; positive health is used conservatively to avoid displaying nonliving entities' stacks. Missing names/stacks are omitted. Rich hover-name styling and exact eligibility for dead/zero-health living entities remain pending.
+- Ported the passenger-count portion of `EntityDetailsBodyProvider`: actual mirrored passengers, with `jade_access:entity` switch. Omit count if it fills the bounded 64-entry buffer (cannot prove complete). Entity pose, leash holder and leashed entities remain unsupported, and client-side passenger mirror completeness needs live verification. The new settings are saved, staged, profile-scoped and copied when overwriting a profile.
+- Expanded the existing body row array from four to six, preserving default profile sizing. Provider ordering/spacing and translated list formatting require side-by-side testing. No new runtime capabilities or changed upstream assets. Three new test declarations (36 total); compile and Minecraft runtime not tested here.
+
+
+## v0.0.16 — Client/server handshake foundation (partial)
+
+- Adapted ClientHandshakePacket / ServerHandshakePacket / ObjectDataCenter connection lifecycle to Marrow 0.3.7. New private 32-byte handshake envelope (not Java Jade wire-compatible), upstream protocol reference 9, private wire version 1, explicit empty provider catalogs. Peer capability gate, bounded per-tick receive loops, nonce matching, expiry, and reset on world/dimension changes.
+- Manifest is now Both with .Net and SDK ^0.3.7. Client-only HUD continues independently; server performs no target lookup, world mutation or private data transfer. No raw network or PC access.
+- Actual server provider requests remain blocked by exact authoritative target/reach/visibility checks and the newer inspection SDK. Do not imply working mob health, container previews or configuration synchronization. Original Java protocol mismatch chat behavior and config/provider mapping are not yet ported.
+- Three new test declarations (39 total); static reference/asset checks and independent Python envelope checks only. No Blood compile or live networking tests.
+
+
+## v0.0.17 — larger provider audit
+
+- `HealthElement`, `ArmorElement`, `EntityHealthAndArmorProvider`: original numeric thresholds/fraction switch and shared icon wrapping, numeric row joining, five-tick damage tracking. Source changes apply to actual mirrored player vitals; arbitrary living entities, exact theme-specific text colors, and locale number formatting are still missing. Vanilla sprite availability, remote-player snapshot coverage, and pixel parity need live checks.
+- `CropProgressProvider`: ordered eligible age ranges and mature-farmland fallback translated; unknown SDK plant/class metadata is omitted rather than guessed. Exact property identity for modded plants still needs API support.
+- `RegistryNameProvider`: actual fluid ID when enabled; client advanced-tooltip option, block entity/POI/painting identifiers and fluid-targeting behavior are still incomplete.
+- `ObjectNameProvider` / accessibility: two-argument custom-name/type formatting uses original translation keys for ordinary named non-player entities. Specialized variants, rich text components, and narrator remain pending.
+- `WailaTickHandler`: display delay and returning from a pending target are adapted. HUD sampling rather than original tick phase; no pinned/lingering tooltip or exact GUI suppression parity. Timing during hold mode and rendering need comparison.
+- `HealthTrackInfo`: state transitions use client ticks and reset on target identity changes or unused tick. Upstream tag-based tracker and exact GUI render phase are not reproduced fully.
+- Networking: same private handshake and empty catalogs as 0.0.16. No server data or new capabilities. The installed stable SDK remains 0.3.7; server inspection additions in main are not used.
+- Seven additional Blood test declarations; total 46. Static checks are listed in VALIDATION.md. Compilation, live tests, and original side-by-side parity are not verified.

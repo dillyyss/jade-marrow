@@ -1,0 +1,48 @@
+# Current v0.0.18 SDK / registry follow-up
+
+Published v0.3.8 now provides the inspection methods listed below, plus live `entity_attr_value`, `player_may_interact`, `block_state_prop` and explicit client/server state domains. Do not file the old requests for APIs already shipped. `BeehiveInfo.occupant_count` is used; exact `isFull()` or custom capacity is not yet exposed. The port currently accepts only vanilla hives with 0–3 occupants. For exact reach parity and remaining entity providers, audit server-side pickability/multipart eligibility, visibility, authoritative actual target and singleplayer-owner semantics; do not claim full parity from the present conservative checks. Registry community content-export blocker: see `ISSUE-registry-keybinds.md`. No issue has been filed.
+
+# Jade SDK audit (revised after checking Marrow main)
+
+Do NOT submit the original v0.0.3 request file unchanged. The GitHub review found that newer main already has `entity_details`, `entity_effects`, `container_info`, `container_slot_get`, `container_slot_name`, `block_entity_info`, `beehive_info`, and `redstone_signal`. These were absent in the supplied 0.3.7 snapshot. Most are server-only. Their existence is confirmed in SDK source, not live-tested in this port.
+
+References:
+- https://github.com/MarrowMC/marrow/blob/main/packages/sdk/services_v2.blood
+- https://github.com/MarrowMC/marrow/blob/main/packages/sdk/entity_inspect.blood
+- https://github.com/MarrowMC/marrow/blob/main/packages/sdk/port_be_ops.blood
+
+## Narrow requests to prepare (not submitted)
+
+1. Client-visible arbitrary LivingEntity max health, armor and fully frozen state. The existing server-only entity_details/effects can support authorized server requests but cannot replace Jade's client health/armor display on an unmodified remote server. Add a read-only client snapshot of values actually synced by vanilla and indicate unknown fields explicitly.
+2. Exact tool-rule evaluation for a hypothetical/default ItemStack rather than only a player's inventory slot. Jade's SimpleToolTier checks the first matching correctForDrops rule, then mining speed vs default, then isCorrectToolForDrops. Needed for true minimum-tier tool indicators including shears and swords, without equipping or granting items. Return known/unknown and applicable speed/correctness; support extra block rules and tags on the mod side. Verify main before submission.
+3. Remaining specialized entity fields: villager profession/level/restock, tadpole age, exact love/breeding state, conversion and next-drop timers, as needed after testing existing EntityDetails age, ownership, horse attributes and effects. Audit main and each Jade source provider first.
+4. Remaining block metadata: exact hit-dependent pick ItemStack, actual enchantment power for arbitrary custom providers, comparator output vs emitted redstone signal, calibrated sculk input, and trial-spawner/lectern/shelf/campfire data. Some may already be derivable from current SDK or newer host APIs; audit before filing individual requests.
+5. Rich component rendering and live language translation; item_tooltip_lines exposes flattened line text and primary style. Exact Jade styling and translations need a way to measure/render native rich text and resolve active language keys. Confirm current capabilities before asking for a new API.
+
+No issues have been opened. GitHub connector issue creation previously returned HTTP 403; use user-approved CLI or repository authorization when ready. No need to ask the developers to reimplement already-existing server-side inspection APIs.
+
+6. Exact rendered boss-bar bounds or visible extent for Jade push-down mode. Current Ui.boss_bar enumerates active bars but does not return the final rendered rectangle. Ui.set_hud_suppress already supports hiding boss bars; do not request that again. Verify current main before filing.
+
+7. For exact Jade tooltip animations: verify current main for an opacity-aware item drawing API or a scoped UI transform/alpha facility that affects items, text, and sprites together. Supplied 0.3.7 `Ui.item(id, stack, rect)` has no alpha parameter. Root/nested texture and text tint already exist; avoid asking for those again. A retained provider snapshot and exact timing are port-side architecture tasks. No new issue submitted.
+
+8. Native keybind visibility: investigate whether a registered key can be dynamically excluded from the native Controls list and conflict detection while profiles are disabled, matching `JadeClient.updateProfileKeyActive`. Local port already uses the existing MCNT registration and Input APIs; do not request them again. Registry CI currently uses `--no-export-content`; ask maintainers for a safe declarative keybind export path before registry release.
+
+
+9. Exact Jade ray tracing: the supplied `WorldRead.raycast_shapes` supports outline/collision and a water/lava flag, but uses voxel entry for fluid hits and default sampled shapes for context-dependent blocks. Jade `RayTracing` uses real camera/eye positions, current interaction ranges, native outline/collider and `ClipContext.Fluid` (NONE and ANY, including Jade’s FALLBACK second-pass mode), exact fluid heights and entity filtering. Request a native client clip API with those options and actual hit points, interaction-range queries and partial-tick camera/eye context if not already on main. Do not replace the vanilla crosshair with an approximate fluid-only DDA in the meantime.
+
+10. Accessibility entity/body parity: expose the real client-known LivingEntity discriminator, entity pose including special sitting/sleeping states, leash relationships and variant fields. Existing `entity_item`, `entity_passengers`, block class and block state readers are used in v0.0.15; do not request duplicate versions of those APIs. Verify newer main before opening an issue.
+
+
+11. Server-side target validation for Jade data requests: Jade's BlockAccessorImpl and EntityAccessorImpl validate authoritative player interaction range, loaded target identity and target eligibility (`Jade.canBeTarget`) before provider data is returned. The installed SDK lacks an exact equivalent for arbitrary C2S target validation; `player_vitals` target is not populated for non-local players and mirror pose/raycast alone is not a substitute. Audit main for native read-only player interaction ranges and equivalent `canBeTarget`/access validation, then request only remaining primitives. Container locks, unopened loot, operator-only provider settings and no forced chunk loading must also be respected. No private world data is transmitted in v0.0.16.
+
+
+## v0.0.17: narrower remaining provider gaps
+
+After using the existing `block_meta.fluid_hash` and plant metadata, no request is needed for these specific reads. Remaining client-side parity gaps to verify against latest source before filing:
+
+- Read the user's actual Minecraft advanced-tooltip setting (not just the context of a hovered item) for Jade's Advanced mode registry labels.
+- Read block-entity type and POI registry IDs on eligible targets and actual painting variant IDs, with absent/unloaded semantics. Fluid ID already exists.
+- Localized numeric formatting matching Minecraft/Jade decimal formatting; exact formatted component rendering and narration remain separate.
+- Original animation clock/partial ticks, retained-tooltip layout, opacity-aware item/entity rendering and exact GUI visibility predicates. Focus delay is implemented locally, not as a replacement for these APIs.
+
+Do not file requests for APIs already present on main. No issues were posted for this release.

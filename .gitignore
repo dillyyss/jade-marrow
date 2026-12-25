@@ -1,0 +1,10 @@
+build/
+release-prep/
+registry-prep-*/
+*.clot
+*.bmod
+*.marrow
+*.log
+.env
+.DS_Store
+Thumbs.db

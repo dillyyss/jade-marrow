@@ -1,0 +1,13 @@
+Package {
+    name: "jade_marrow"
+    caps: []
+    unloaded: ["marrow.blood"]
+    deps: [
+        Dep { name: "marrow", caps: [] },
+        Dep { name: "content", caps: [] },
+        Dep { name: "prim", caps: [] },
+        Dep { name: "resource", caps: [] },
+        Dep { name: "ai", caps: [] },
+        Dep { name: "wire", caps: [] },
+    ]
+}

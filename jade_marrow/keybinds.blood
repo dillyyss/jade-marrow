@@ -1,0 +1,56 @@
+namespace jade_marrow
+
+// Upstream JadeClient.init / ClientProxy.registerKeyBinding. MCNT content
+// registration gives the vanilla Controls menu ownership of bindings, saved
+// keys, reset and unbound state. Keep the original language-key namespace:
+// Marrow maps jade:show_overlay to key.jade.show_overlay in Minecraft.
+// Only register actions with an implemented consumer. Fluid targeting,
+// recipe/uses lookup and narration are not exposed as nonfunctional controls.
+priv fn jade_key_def(code: u16) -> content.KeybindDef {
+    content.KeybindDef {
+        id_hash: 0u64,
+        name_off: 0u32,
+        name_len: 0u32,
+        category_off: 0u32,
+        category_len: 0u32,
+        default_key: code,
+        mod_mask: 0u16,
+        context: content.KEYCTX_INGAME,
+    }
+}
+
+// `marrow fuse --compile` in v0.3.7 discovers this exact signature and
+// invokes it in its build-time content exporter. No runtime capabilities.
+pub fn register_content(mut pack: content.ContentPackBuilder) {
+    content.ContentPackBuilder.add_keybind(mut pack, "jade", "config", "jade:main", jade_key_def(320u16))
+    content.ContentPackBuilder.add_keybind(mut pack, "jade", "show_overlay", "jade:main", jade_key_def(321u16))
+    content.ContentPackBuilder.add_keybind(mut pack, "jade", "show_details", "jade:main", jade_key_def(340u16))
+    for i in 0u32..4u32 {
+        content.ContentPackBuilder.add_keybind(mut pack, "jade", "profile.${i}", "jade:main", jade_key_def(0u16))
+    }
+}
+
+test "Jade supported native key defaults match upstream" {
+    let cb: content.ContentPackBuilder = content.ContentPackBuilder.new()
+    register_content(mut cb)
+    let raw: Vec<u8> = content.ContentPackBuilder.finish(move cb)
+    let .Some(config) = content.find_keybind(raw.view_of(), prim.id_hash_full("jade:config")) else { assert false; return }
+    let .Some(overlay) = content.find_keybind(raw.view_of(), prim.id_hash_full("jade:show_overlay")) else { assert false; return }
+    let .Some(details) = content.find_keybind(raw.view_of(), prim.id_hash_full("jade:show_details")) else { assert false; return }
+    assert config.default_key == 320u16 && overlay.default_key == 321u16 && details.default_key == 340u16
+    assert config.context == content.KEYCTX_INGAME && overlay.mod_mask == 0u16 && details.mod_mask == 0u16
+}
+
+test "Jade profile bindings start unbound and no inert controls are emitted" {
+    let cb: content.ContentPackBuilder = content.ContentPackBuilder.new()
+    register_content(mut cb)
+    let raw: Vec<u8> = content.ContentPackBuilder.finish(move cb)
+    for i in 0u32..4u32 {
+        let .Some(def) = content.find_keybind(raw.view_of(), prim.id_hash_full("jade:profile.${i}")) else { assert false; return }
+        assert def.default_key == 0u16 && def.mod_mask == 0u16
+    }
+    assert content.keybind_at(raw.view_of(), 6u32).is_some()
+    assert content.keybind_at(raw.view_of(), 7u32).is_none()
+    assert content.find_keybind(raw.view_of(), prim.id_hash_full("jade:toggle_liquid")).is_none()
+    assert content.find_keybind(raw.view_of(), prim.id_hash_full("jade:narrate")).is_none()
+}
