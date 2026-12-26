@@ -467,6 +467,7 @@ priv fn profile_copy_settings(src: u32, dst: u32) needs { marrow.Save } {
     profile_copy_setting(src, dst, "plugin.minecraft.entity_armor", "true")
     profile_copy_setting(src, dst, "plugin.minecraft.armor_stand", "true")
     profile_copy_setting(src, dst, "plugin.minecraft.item_frame", "true")
+    profile_copy_setting(src, dst, "plugin.minecraft.painting", "true")
     profile_copy_setting(src, dst, "plugin.minecraft.pet_armor", "show_damageable")
     profile_copy_setting(src, dst, "plugin.minecraft.item_tooltip", "true")
     profile_copy_setting(src, dst, "general.builtinCamouflage", "true")
@@ -1618,9 +1619,22 @@ priv fn draw_entity(v: marrow.PlayerVitals) needs { marrow.Assets, marrow.WorldR
     if enabled("accessibility.enableAccessibilityPlugin", "false") && enabled("plugin.jade_access.entity", "true") {
         let (charged, baby) = access_entity_flags(id, info.flags)
         if charged { title = access_title_part(title, "jade.access.creeper.powered", "Charged {0}") }
+        if id == "minecraft:slime" || id == "minecraft:magma_cube" || id == "minecraft:sulfur_cube" {
+            if marrow.WorldRead.entity_visual_meta(v.target_entity) is .Some(meta) {
+                let pattern: str = tr("jade.access.slime.size", "{1,choice,1#Small|2≤Medium|4≤Large|8≤Huge} {0}")
+                if cube_title(pattern, title, meta.size) is .Some(text) { title = text }
+            }
+        }
         if baby { title = access_title_part(title, "jade.access.entity.baby", "Baby {0}") }
     }
     let extra_rows: [str; 6] = access_entity_rows(v, info.health > 0.0f32, id)
+    if id == "minecraft:painting" {
+        let show: bool = enabled("plugin.minecraft.painting", "true")
+        let special: bool = profile_get("plugin.jade.registry_name", "off") == "on" && enabled("plugin.jade.registry_name.special", "false")
+        let (work, artist, variant) = painting_rows(v.target_entity, show, special)
+        let _ = panel(v, id, variant, title, owner, "", work, 0xFFC107FFu32, "", artist, 0xAAAAAAFFu32, false, 0.0f32, 0.0f32, "", false, extra_rows)
+        return
+    }
     if frame_type(id) {
         let name: str = if enabled("plugin.minecraft.item_frame", "true") { framed_item_name(v.target_entity) } else { "" }
         let _ = panel(v, id, "", title, owner, "", name, 0xFFFFFFFFu32, "", "", 0xFFFFFFFFu32, false, 0.0f32, 0.0f32, "", false, extra_rows)
@@ -1722,6 +1736,7 @@ priv fn cfg_copy_page(page: str, commit: bool) needs { marrow.Save } {
         cfg_copy("plugin.minecraft.entity_armor", "true", commit)
         cfg_copy("plugin.minecraft.armor_stand", "true", commit)
         cfg_copy("plugin.minecraft.item_frame", "true", commit)
+        cfg_copy("plugin.minecraft.painting", "true", commit)
         cfg_copy("plugin.minecraft.pet_armor", "show_damageable", commit)
         cfg_copy("plugin.minecraft.item_tooltip", "true", commit)
         cfg_copy("plugin.jade.registry_name.special", "false", commit)
@@ -1865,6 +1880,7 @@ priv fn cfg_local_label(label: str) -> str needs { marrow.Assets } {
     else if label == "Show Fractions" { key = "config.jade.plugin_minecraft.entity_health.show_fractions" }
     else if label == "Armor Stand" { key = "config.jade.plugin_minecraft.armor_stand" }
     else if label == "Item Frame" { key = "config.jade.plugin_minecraft.item_frame" }
+    else if label == "Painting" { key = "config.jade.plugin_minecraft.painting" }
     else if label == "Pet Armor" { key = "config.jade.plugin_minecraft.pet_armor" }
     else if label == "Item Description" { key = "config.jade.plugin_minecraft.item_tooltip" }
     else if label == "Dark" { key = "jade.theme.jade.dark" }
@@ -2121,6 +2137,7 @@ priv fn cfg_options(page: str, x: f32, y: f32, w: f32, query: str, draw: bool) -
         h += cfg_int_slider("plugin.minecraft.entity_armor.max_for_render", 20u32, 0u32, 200u32, "Max Armors for Render", x, y + h, w, query, draw)
         h += cfg_bool("plugin.minecraft.armor_stand", "true", "Armor Stand", x, y + h, w, query, draw)
         h += cfg_bool("plugin.minecraft.item_frame", "true", "Item Frame", x, y + h, w, query, draw)
+        h += cfg_bool("plugin.minecraft.painting", "true", "Painting", x, y + h, w, query, draw)
         {
             let choices: [str; 3] = ["off", "show_all", "show_damageable"]
             let labels: [str; 3] = [tr("tooltip.jade.state_off", "Off"), tr("config.jade.plugin_minecraft.pet_armor_show_all", "Show All"), tr("config.jade.plugin_minecraft.pet_armor_show_damageable", "Show Damageable")]
@@ -3577,4 +3594,101 @@ test "sim mirrored variant honors Special IDs and Show Details" {
         assert variant_row(entity, "minecraft:cat", true, false) == "Variant: jade.access.entity.cat.british_shorthair"
         assert variant_row(entity, "minecraft:cat", true, true) == "Variant: british shorthair"
     }
+}
+
+// Minecraft 26.4.1 data/minecraft/painting_variant. A missing author is
+// distinct from an author whose translation is absent in a resource pack.
+priv fn painting_path(hash: u64) -> str {
+    if hash == 0u64 { return "" }
+    let paths: [str; 51] = [
+        "alban", "aztec", "aztec2", "backyard", "baroque", "bomb", "bouquet",
+        "burning_skull", "bust", "cavebird", "changing", "cotan", "courbet", "creebet",
+        "dennis", "donkey_kong", "earth", "endboss", "fern", "fighters", "finding",
+        "fire", "graham", "humble", "kebab", "lowmist", "match", "meditative",
+        "orb", "owlemons", "passage", "pigscene", "plant", "pointer", "pond",
+        "pool", "prairie_ride", "sea", "skeleton", "skull_and_roses", "stage", "sunflowers",
+        "sunset", "tides", "unpacked", "void", "wanderer", "wasteland", "water",
+        "wind", "wither"
+    ]
+    variant_lookup(hash, paths)
+}
+priv fn painting_has_author(path: str) -> bool {
+    path.len() != 0u64 && path != "earth" && path != "fire" && path != "water" && path != "wind" && path != "wither"
+}
+priv fn painting_rows(entity: ai.EntityId, show: bool, special: bool) -> (str, str, str) needs { marrow.WorldRead, marrow.Assets } {
+    if !show && !special { return ("", "", "") }
+    let .Some(meta) = marrow.WorldRead.entity_visual_meta(entity) else { return ("", "", "") }
+    let path: str = painting_path(meta.variant_hash)
+    if path.len() == 0u64 { return ("", "", "") }
+    let work: str = if show { tr("painting.minecraft.${path}.title", "") } else { "" }
+    let artist: str = if show && painting_has_author(path) { tr("painting.minecraft.${path}.author", "") } else { "" }
+    let label: str = if special { format_one(tr("config.jade.plugin_jade.registry_name.special.painting", "Painting: %s"), "minecraft:${path}") } else { "" }
+    (work, artist, label)
+}
+test "painting titles distinguish vanilla works without an author" {
+    assert painting_path(prim.id_hash_full("minecraft:skull_and_roses")) == "skull_and_roses"
+    assert painting_path(prim.id_hash_full("example:alban")) == ""
+    assert painting_path(0u64) == ""
+    assert painting_has_author("alban") && painting_has_author("aztec2")
+    assert !painting_has_author("earth") && !painting_has_author("fire") && !painting_has_author("wind")
+    assert !painting_has_author("water") && !painting_has_author("wither")
+}
+test "sim painting variant registry label is independent of painting contents" {
+    let sim: std.sync.Shared<std.sync.Mutex<marrow.SimState>> = marrow.sim_new()
+    defer { marrow.sim_close(move sim) }
+    let entity: ai.EntityId = marrow.sim_add_entity(sim, "minecraft:painting", 0i32, marrow.Vec3d { x: 1.0f64, y: 64.0f64, z: 0.0f64 }, 0.5f32, 1.0f32, 1.0f32)
+    marrow.sim_set_entity_visual_meta(sim, entity, marrow.EntityVisualMeta { variant_hash: prim.id_hash_full("minecraft:wither"), size: 0i32, flags: 0u32 })
+    provide { marrow.SimHost(sim) } {
+        let (work, artist, label) = painting_rows(entity, false, true)
+        assert work == "" && artist == "" && label == "Painting: minecraft:wither"
+        let (_, absent, hidden) = painting_rows(entity, true, false)
+        assert absent == "" && hidden == ""
+    }
+}
+
+// Match the ChoiceFormat branches in every bundled jade.access.slime.size
+// translation. Reject unknown grammars without exposing raw format tokens.
+priv fn cube_title(pattern: str, title: str, size: i32) -> Option<str> {
+    if size < 1i32 { return .None }
+    let b: [u8] = pattern
+    let markers: [str; 4] = ["{1,choice,1#", "2≤", "4≤", "8≤"]
+    let selected: u64 = if size >= 8i32 { 3u64 } else if size >= 4i32 { 2u64 } else if size >= 2i32 { 1u64 } else { 0u64 }
+    let start: u64 = 0u64
+    while start + markers[0u64].len() <= b.len() {
+        if b[start] == '{' && decode(b[start..start+markers[0u64].len()]) == markers[0u64] { break }
+        start += 1u64
+    }
+    let pos: u64 = start
+    let word: str = ""
+    for i in 0u64..4u64 {
+        let end: u64 = pos + markers[i].len()
+        if end > b.len() || decode(b[pos..end]) != markers[i] { return .None }
+        pos = end
+        while pos < b.len() && b[pos] != '|' && b[pos] != '}' {
+            if b[pos] == '{' { return .None }
+            pos += 1u64
+        }
+        if pos == end || pos >= b.len() || ((i == 3u64) != (b[pos] == '}')) { return .None }
+        if i == selected { word = decode(b[end..pos]) }
+        pos += 1u64
+    }
+    let before: str = decode(b[0u64..start])
+    let after: str = decode(b[pos..b.len()])
+    access_format("${before}${word}${after}", title)
+}
+test "cube size choices follow thresholds and preserve the target title" {
+    let p: str = "{1,choice,1#Small|2≤Medium|4≤Large|8≤Huge} {0}"
+    assert cube_title(p, "Slime", 1i32) == .Some("Small Slime")
+    assert cube_title(p, "Cube", 2i32) == .Some("Medium Cube")
+    assert cube_title(p, "{1}", 3i32) == .Some("Medium {1}")
+    assert cube_title(p, "Cube", 4i32) == .Some("Large Cube")
+    assert cube_title(p, "Cube", 7i32) == .Some("Large Cube")
+    assert cube_title(p, "Cube", 8i32) == .Some("Huge Cube")
+    assert cube_title(p, "Cube", 0i32) is .None
+}
+test "cube labels preserve locale spacing and reject incomplete patterns" {
+    assert cube_title("{0} {1,choice,1#petit|2≤moyen|4≤grand|8≤énorme}", "Slime", 10i32) == .Some("Slime énorme")
+    assert cube_title("{1,choice,1#小|2≤中|4≤大|8≤巨型}{0}", "史莱姆", 2i32) == .Some("中史莱姆")
+    assert cube_title("{1,choice,1#Small|2≤Medium}", "Cube", 2i32) is .None
+    assert cube_title("{0}", "Cube", 2i32) is .None
 }

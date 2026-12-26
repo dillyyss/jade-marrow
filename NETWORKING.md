@@ -1,8 +1,10 @@
-# Private Marrow transport v5 (v0.0.22 through v0.0.24)
+# Private Marrow transport v5 (v0.0.22 through v0.0.25)
 
 Reference: upstream Jade commit c89c81074bc55a41ee8d31644d1f901c320d2f91, original Java protocol 9. This is not Java/Fabric/NeoForge wire compatible. Private v2 through v4 peers fall back to local-only HUD. Both endpoints must run matching protocol v5 builds for server data. Tested with Marrow 0.3.12.
 
 Item frames and accessibility variants in 0.0.24 read local entity mirrors. Neither sends provider requests or changes the protocol.
+
+Painting variants and cube sizes in 0.0.25 use client visual metadata. No packet fields or permissions changed.
 
 ## Handshake
 

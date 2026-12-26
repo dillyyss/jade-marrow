@@ -1,3 +1,7 @@
+# v0.0.25 additions
+
+`plugin.minecraft.painting` defaults to true per profile. The separate painting ID requires Registry Name and Special IDs. Cube sizes follow the existing accessibility plugin and entity details toggles.
+
 # v0.0.24 additions
 
 `plugin.minecraft.item_frame` and `plugin.jade_access.entity_variant` default to true per profile. Variants require accessibility. For missing translations, Special IDs displays the translation key until Show Details is held. Otherwise the serialized name appears with spaces.

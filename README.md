@@ -8,12 +8,12 @@ Look at a block or mob to see its name, where it comes from and what it is doing
 
 | Minecraft | Marrow used for testing | Development build | License |
 |---|---|---|---|
-| 26.4.1 | 0.3.12 | 0.0.24 | [CC-BY-NC-SA-4.0](LICENSE) |
+| 26.4.1 | 0.3.12 | 0.0.25 | [CC-BY-NC-SA-4.0](LICENSE) |
 
 ## What you can see
 
 - **Blocks** · Crop maturity, honey, redstone states, note blocks and breaking progress.
-- **Entities** · Player health and armor, item tooltips, armor stand equipment, framed item names and accessibility labels for mob variants. Enable Sign Content to read the side of a sign facing you. Hold Show Details for numbered lines.
+- **Entities** · Player health and armor, item tooltips, armor stand equipment, framed item names, painting titles and artists, and accessibility labels for mob variants and cube sizes. Enable Sign Content to read the side of a sign facing you. Hold Show Details for numbered lines.
 - **With a matching server** · Mob health, pet armor, hive occupants, hopper locks, brewing timers, ordinary spawners, calibrated sculk input, furnace progress, basic storage previews, vanilla jukebox tracks, lectern book names and player head owners.
 - **Customization** · Seven bundled themes, four profiles, scale, position, Lite mode and localized settings.
 
@@ -44,7 +44,7 @@ With Marrow 0.3.12, its SDK and Blood 0.0.23 installed on Windows, run the follo
 powershell -ExecutionPolicy Bypass -File .\Build-Jade.ps1
 ```
 
-The script tests, compiles and inspects `build/Jade-Marrow-0.0.24-MC26.4.1.clot`. The current build passed 80 automated tests, including Marrow simulations. In-world and multiplayer comparisons are pending. [Validation](VALIDATION.md) · [Registry and release process](RELEASE-GUIDE.md)
+The script tests, compiles and inspects `build/Jade-Marrow-0.0.25-MC26.4.1.clot`. The current build passed 84 automated tests, including Marrow simulations. In-world and multiplayer comparisons are pending. [Validation](VALIDATION.md) · [Registry and release process](RELEASE-GUIDE.md)
 
 ## Credits and licensing
 

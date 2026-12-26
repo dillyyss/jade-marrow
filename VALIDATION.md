@@ -1,3 +1,7 @@
+# v0.0.25 development checks
+
+84 tests passed, including simulated painting IDs and size thresholds. Checked the catalog and English translation keys against 51 Minecraft 26.4.1 painting definitions. Compare paintings with and without artists, disable Painting while Special IDs remains on, and try cube sizes 1, 2, 4 and 8 in multiple languages. Live comparisons remain pending.
+
 # v0.0.24 development checks
 
 80 tests passed. SimHost checks empty and filled frames, removal, custom names and Special IDs with Show Details. Compare against Jade in a world using glow frames, named items, cold chickens, black cats, horses and villagers. Toggle accessibility and Lite mode, check translations and switch profiles. Live tooltip comparisons remain pending.

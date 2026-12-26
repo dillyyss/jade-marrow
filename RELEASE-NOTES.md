@@ -1,3 +1,7 @@
+# Jade for Marrow v0.0.25 development preview
+
+See localized titles for the 51 vanilla paintings and artist names for the 46 that have authors. Registry Name and Special IDs can show the painting ID independently. Accessibility adds localized size labels for slimes, magma cubes and sulfur cubes. Custom painting metadata and in-world comparisons are pending. 84 automated tests passed.
+
 # Jade for Marrow v0.0.24 development preview
 
 Normal and glow item frames show the displayed item’s name. With accessibility enabled, supported vanilla mobs show their variant. Both features work from client data without server packets. Horse markings, custom variant IDs and rich text styling remain pending. 80 tests passed. In-world comparisons are pending.

@@ -1,3 +1,9 @@
+# v0.0.25 release checklist
+
+- [x] 84 tests passed. Checked 51 vanilla painting definitions and their English translation keys.
+- [ ] Complete in-world comparisons in VALIDATION.md.
+- [ ] Confirm 0.0.25 in the live feed.
+
 # v0.0.24 release checklist
 
 - [x] 80 tests, standalone digest, seven Controls bindings, both registry layers and Prism installation verified.
