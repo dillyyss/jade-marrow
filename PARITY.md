@@ -52,7 +52,7 @@ Marrow 0.3.8 passed 53/53 tests on the extracted baseline. After the accessibili
 | EntityDetailsProvider | Baby and charged creeper titles, localized size choices for slimes, magma cubes and sulfur cubes. Accessibility titles now cover nectar and anger for bees, powered withers, shearable copper golems and sheared sheep, mooshrooms, snow golems and bogged. Plain vanilla saddles use the mirrored slot and live eligibility tag. Dropped items distinguish custom, stack and type names. Armor stands strip legacy item colors. Goat horns, curing, copper weathering, colors and custom saddle eligibility pending. |
 | Other server providers | Comparator output, trial spawners and other gaps remain. See SOURCE-AUDIT.md. |
 | All other original Jade features | See historical inventory below; not all implemented, no full 1:1 claim. |
-| Native registry distribution | 0.0.30 accepted in registry PR #184. The 0.0.21 manifest declares seven native keybinds directly. |
+| Native registry distribution | 0.0.33 listed after [#193](https://github.com/MarrowMC/registry/pull/193). [#194](https://github.com/MarrowMC/registry/pull/194) submits 0.0.34 with eight declarative bindings. |
 
 Previous v0.0.18 tests and reported working hotfix are the baseline, not a test of v0.0.19.
 
@@ -149,9 +149,9 @@ Profile storage/selection, four named slots, default root slot, source preset va
 - Added two pure test declarations (28 total). No Blood compiler or Minecraft host available; no test execution or compile guarantee. No network/world-write permission or registry publication.
 
 
-## v0.0.13: Native key mappings
+## Native key mappings through v0.0.34
 
-Ported the implemented original controls from `JadeClient` and `ClientProxy` using the SDK's `content.ContentPackBuilder.add_keybind`, `register_content` export and `Input.keybind_down` / `Input.keybind_just_pressed`. Seven native mappings: Numpad 0, Numpad 1, Left Shift and four unbound profiles. Uses original `key.jade.*` and `key.category.jade.main` locale keys via the MCNT name/category conversion. Profile hotkeys are ignored when profiles are disabled, processed after the overlay toggle, and do not copy keybind settings. Toggle events no longer depend on F1 HUD visibility. Native rebinding/reset/unbind comes from Minecraft Controls; exact Jade inline key editor, inactive profile-entry visibility, key narration, liquid toggle and recipe lookup remain pending. No new runtime capabilities. Two new test declarations validate exported key metadata and absence of inert controls. Compiler, content export, key input and runtime tests remain unexecuted here. Registry CI's `--no-export-content` must be resolved before registry publication; a direct GitHub preview is separate.
+Eight native mappings cover Open Config, Show Overlay, Show Details, Narrate Target and four unbound profiles. Profile hotkeys are ignored when profiles are disabled. Toggle events run in the client tick independently of HUD visibility. Native rebinding, reset and unbind come from Minecraft Controls. Inline key editing, inactive profile-entry visibility, exact liquid targeting and recipe lookup remain open.
 
 
 ## v0.0.14 — Accessibility block details (partial)

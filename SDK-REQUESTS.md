@@ -93,3 +93,7 @@ Campfire #1152 and villager #1154 changes are merged upstream but absent from st
 ## Narration update for 0.0.34
 
 Stable Ui.narrate supports short plain system messages. The remaining SDK differences are the one-second rate limit, 256-byte ceiling and rejection of line breaks. Jade uses a 500 ms element interval and multiline text. Keep the host limits intact.
+
+## Client fluid targeting
+
+[Marrow #1201](https://github.com/MarrowMC/marrow/issues/1201) requests a loaded client level clip using camera context, block outline or collider and actual fluid geometry. Stable raycast_shapes tests the fluid cell boundary and uses default shapes for context-sensitive states. Compare a horizontal ray above shallow flowing water with the same ray below the surface. A waterlogged slab and an offset plant cover the mixed and position-dependent cases. Keep Toggle Liquid pending until the reference hit points and occlusion can be reproduced.
