@@ -56,3 +56,8 @@ After using the existing `block_meta.fluid_hash` and plant metadata, no request 
 - Original animation clock/partial ticks, retained-tooltip layout, opacity-aware item/entity rendering and exact GUI visibility predicates. Focus delay is implemented locally, not as a replacement for these APIs.
 
 Do not file requests for APIs already present on main. No issues were posted for this release.
+
+## Follow-up after Jade 0.0.23
+
+- [Animal and horse reads #1145](https://github.com/MarrowMC/marrow/issues/1145) landed in [#1150](https://github.com/MarrowMC/marrow/pull/1150). The maintainers target Marrow 0.3.13. The published 0.3.12 lacks entity_attr_base_value, ED_FLAG_AGE_LOCKED, ED_FLAG_IN_LOVE and the new tadpole age semantics. Verify release declarations and SimHost before enabling the corresponding provider paths. Allay duplication and villager restock are separate operations.
+- [Campfire slots and timers #1152](https://github.com/MarrowMC/marrow/issues/1152) requests four typed stacks plus progress and total ticks. Neither the published 0.3.12 nor main f374275 exposes these through WorldRead. Recipe matching alone cannot supply elapsed cooking time.

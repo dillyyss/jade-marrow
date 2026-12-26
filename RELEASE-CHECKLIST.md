@@ -3,6 +3,7 @@
 - [x] All 76 tests passed, including simulated wolf equipment changes.
 - [x] Verified both source layers, seven Controls entries and standalone digest. Installed in Prism and reached the render thread.
 - [ ] Complete in-world comparisons in VALIDATION.md.
+- [x] Verified all four public downloads against Prism, SHA-256 and validated source layers. Submitted [registry PR #175](https://github.com/MarrowMC/registry/pull/175).
 - [ ] Confirm the published version reaches the live feed.
 
 # v0.0.22 release checklist
