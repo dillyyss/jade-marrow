@@ -1,3 +1,14 @@
+# v0.0.35 local checks
+
+139 tests passed on Marrow 0.3.14 with Blood 0.0.23. The 26.4.1 catalog check covers 25 shulker box and copper chest variants, 13 shelf materials and 175 static translation keys. Simulation covers independent aim, material swaps, obstruction, restricted access, slot bounds, grouping and v10 rejection. Both builds produced the same eight native binding records. The registry validator matched the current main branch and accepted both source layers without errors or warnings. The draft preserves all 14 previous versions. Standalone SHA-256 is `93324bc86cc6a732e7c0fa5df4268abac110713724a83b06f1578fc64ae4ed24`. Installed hash matched. Prism reached texture atlas loading and closed normally without entering a world.
+
+## In-world checks for Dylan
+
+1. Use matching v11 peers. Put identical plain items in slots one and three of an oak shelf. Compare a selected slot with the merged count while holding Show Details. Try an empty slot, a chiseled bookshelf with plain books, and a shelf with one patched item. Check that a group never lingers after releasing the key.
+2. Check a shulker box and a single waxed copper chest. Change target, block the view and join two copper chests. Confirm previous contents clear. Compare Normal Amount and Detailed Amount at zero and check Lite mode.
+3. Use Press narration with system speech enabled. Compare an inventory, furnace, campfire, lectern, brewing stand, armor stand and dropped item. Check count versus time, hidden rows and repeated presses spaced over one second apart.
+4. Join a vanilla or v10 server and verify local identification without server data. Recheck rebound Open Config and Show Overlay.
+
 # v0.0.34 development checks
 
 All 132 tests passed on Marrow 0.3.14 and Blood 0.0.23. Both builds retained eight native bindings and the registry validator accepted both source layers. The installed standalone file matched the build. Prism reached atlas loading and closed normally. Private protocol v10 is unchanged.

@@ -1,7 +1,7 @@
 namespace jade_marrow
 
 // Actual living-mob health, max health, absorption and armor, using typed
-// server inspection. Private v10 transport; no arbitrary NBT or entity data.
+// server inspection. Private v11 transport; no arbitrary NBT or entity data.
 priv const JM_MAGIC: u32 = 0x334D4A4Du32
 priv const JM_SIZE: u32 = 98u32
 @derive(Copy, Eq)
@@ -35,7 +35,7 @@ priv fn jm_valid(v: JadeMobValues) -> bool {
 priv fn jm_encode(key: JadeMobKey, nonce: u64, value: JadeMobValues, response: bool) -> [u8; 98] {
     let out: [u8; 98] = [0u8; 98]
     wire.put_u32_le(mut out, 0u64, JM_MAGIC)
-    wire.put_u32_le(mut out, 4u64, 10u32)
+    wire.put_u32_le(mut out, 4u64, 11u32)
     wire.put_u64_le(mut out, 8u64, nonce)
     wire.put_i32_le(mut out, 16u64, key.dim)
     wire.put_u32_le(mut out, 20u64, if response { 1u32 } else { 0u32 })
@@ -56,7 +56,7 @@ priv fn jm_encode(key: JadeMobKey, nonce: u64, value: JadeMobValues, response: b
     out
 }
 priv fn jm_decode(src: [u8], response: bool) -> Option<(JadeMobKey, u64, JadeMobValues)> {
-    if src.len() != 98u64 || wire.get_u32_le(src, 0u64) != JM_MAGIC || wire.get_u32_le(src, 4u64) != 10u32 || wire.get_u32_le(src, 20u64) != (if response { 1u32 } else { 0u32 }) { return .None }
+    if src.len() != 98u64 || wire.get_u32_le(src, 0u64) != JM_MAGIC || wire.get_u32_le(src, 4u64) != 11u32 || wire.get_u32_le(src, 20u64) != (if response { 1u32 } else { 0u32 }) { return .None }
     let nonce: u64 = wire.get_u64_le(src, 8u64)
     let key: JadeMobKey = JadeMobKey { dim: wire.get_i32_le(src, 16u64), hi: wire.get_u64_le(src, 24u64), lo: wire.get_u64_le(src, 32u64), type_hash: wire.get_u64_le(src, 40u64) }
     if nonce == 0u64 || !jm_key_valid(key) { return .None }
@@ -268,13 +268,13 @@ test "mob phase classifies age lock, tadpoles, breeding and in love without leak
     assert jm_lifecycle(prim.id_hash_full("minecraft:villager"), marrow.ED_FLAG_AGEABLE, 100i32) == (3u32, 100u32)
     assert jm_lifecycle(prim.id_hash_full("minecraft:item"), 0u32, 500i32) == (0u32, 0u32)
 }
-test "v10 rejects v9 packets, hidden ticks and invalid phases" {
+test "v11 rejects v10 packets, hidden ticks and invalid phases" {
     let key: JadeMobKey = JadeMobKey { dim: 0i32, hi: 1u64, lo: 2u64, type_hash: 3u64 }
     let v: JadeMobValues = JadeMobValues { effects: je_empty(), timer: 0u8, remaining: 0i32, facts: 0u8, owner: jm_no_owner(), health: 4.0f32, maximum: 8.0f32, absorption: 0.0f32, armor: 0u32, phase: 1u32, ticks: 100u32 }
     let packet: [u8; 98] = jm_encode(key, 1u64, v, true)
     assert jm_decode(packet, true) == .Some((key, 1u64, v))
     assert jm_decode(packet[0u64..64u64], true) is .None
-    packet[4u64] = 9u8
+    packet[4u64] = 10u8
     assert jm_decode(packet, true) is .None
     v.phase = 2u32
     assert !jm_valid(v)

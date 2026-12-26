@@ -953,7 +953,11 @@ priv fn access_block_rows(cls: str, id: str, raw: str) -> [str; 8] needs { marro
 
 // The v0.0.4 panel's existing default dimensions are retained. Optional
 // head registry line and late coordinates/distance row follow Jade priorities.
-priv fn panel(body_speech: str, tools: JadeHarvest, v: marrow.PlayerVitals, registry: str, special_registry: str, original_title: str, owner: str, prefix: str, value: str, detail_color: u32, second_prefix: str, second_value: str, second_color: u32, icon: bool, heart_width: f32, heart_height: f32, debug_state: str, hidden_extra: bool, extra_rows: [str; 8]) -> (f32, f32, f32, f32, f32, f32, f32) needs { marrow.Assets, marrow.Ui, marrow.WorldRead, marrow.Save, marrow.Input, marrow.Core } {
+priv fn speech_frame() -> (bool, bool) needs { marrow.Save, marrow.Core } {
+    let automatic: bool = profile_get("accessibility.ttsMode", "toggle") == "toggle" && enabled("accessibility.enableTextToSpeech", "false")
+    (speech_ready(automatic), automatic)
+}
+priv fn panel(speech: (bool, bool), body_speech: str, tools: JadeHarvest, v: marrow.PlayerVitals, registry: str, special_registry: str, original_title: str, owner: str, prefix: str, value: str, detail_color: u32, second_prefix: str, second_value: str, second_color: u32, icon: bool, heart_width: f32, heart_height: f32, debug_state: str, hidden_extra: bool, extra_rows: [str; 8]) -> (f32, f32, f32, f32, f32, f32, f32) needs { marrow.Assets, marrow.Ui, marrow.WorldRead, marrow.Save, marrow.Input, marrow.Core } {
     let collapsed: bool = lite_collapsed()
     let inline_icon: bool = icon && inline_mode(profile_get("overlay.iconMode", "top"))
     let root_icon: bool = icon && !inline_icon
@@ -1123,8 +1127,8 @@ priv fn panel(body_speech: str, tools: JadeHarvest, v: marrow.PlayerVitals, regi
     }
     owner_y += tool_h
     if show_owner { marrow.Ui.glyph_run("jade.owner", owner, tx * scale, (owner_y + (if owner_scale == 1.0f32 { 0.0f32 } else { owner_scale })) * scale, 0u8, owner_scale * scale, 0x5555FFFFu32, italic) }
-    let automatic: bool = profile_get("accessibility.ttsMode", "toggle") == "toggle" && enabled("accessibility.enableTextToSpeech", "false")
-    if speech_ready(automatic) {
+    let (due, automatic) = speech
+    if due {
         let msg: str = speech_line("", "${title}${face_suffix}")
         if show_registry { msg = speech_line(msg, registry) }
         if show_special { msg = speech_line(msg, special_registry) }
@@ -1430,7 +1434,7 @@ priv fn draw_block(v: marrow.PlayerVitals) needs { marrow.Assets, marrow.Core, m
             }
         }
     }
-    let storage: u32 = ji_kind(id, raw)
+    let storage: u32 = if real_state == state && js_base(id) != 0u32 && marrow.Input.keybind_down(prim.id_hash_full("jade:show_details")) { js_inventory_kind(js_base(id)) } else { ji_kind(id, raw) }
     let inv: JadeInventory = ji_empty()
     if storage != 0u32 && jade_block_kind_enabled(storage) {
         let received: JadeInventory = jade_inventory(v)
@@ -1442,19 +1446,30 @@ priv fn draw_block(v: marrow.PlayerVitals) needs { marrow.Assets, marrow.Core, m
             }
         }
     }
-    let book_line: f32 = marrow.Ui.line_height(0u8, 1.0f32)
+    let book_line: f32 = std.num.max(1.0f32, marrow.Ui.line_height(0u8, 1.0f32) - 1.0f32)
     let (iw, ih) = if book_name.len() > 0u64 {
-        (book_line + 1.0f32 + marrow.Ui.measure_text(book_name, 0u8, 1.0f32, marrow.GLYPH_FLAG_SHADOW), book_line)
+        (book_line + 2.0f32 + marrow.Ui.measure_text(book_name, 0u8, 1.0f32, marrow.GLYPH_FLAG_SHADOW), book_line)
     } else { ji_layout(inv, 0.0f32, 0.0f32, 1.0f32, false) }
     let countdown: str = if brew && !collapsed && ticks > 0u32 { mob_time(ticks) } else { "" }
     let (brew_w, brew_h) = if collapsed { (0.0f32, 0.0f32) } else if brew { brewing_size(fuel, countdown) } else { (iw, ih) }
     let tools: JadeHarvest = if enabled("plugin.minecraft.harvest_tool", "true") {
         harvest_read(state, id, v.game_mode, enabled("plugin.minecraft.harvest_tool.creative", "false"), enabled("plugin.minecraft.harvest_tool.effective_tool", "true"), enabled("plugin.minecraft.harvest_tool.show_unbreakable", "false"), enabled("plugin.minecraft.harvest_tool.new_line", "false"))
     } else { harvest_empty() }
-    let (x, y, w, h, tx, ty, scale) = panel("", tools, v, id, fluid_registry, title, owner, prefix, value, detail_color, second_prefix, second_value, second_color, show_icon, brew_w, brew_h, if enabled("plugin.jade.block_states", "false") { raw.clone() } else { "" }, (brew || ih > 0.0f32) && collapsed, extra_rows)
+    let speech: (bool, bool) = speech_frame()
+    let (due, _) = speech
+    let spoken: str = ""
+    if due && !collapsed {
+        if brew {
+            spoken = speech_line("", format_one(tr("narration.jade.brewingStand.fuel", "Fuel: %s"), "${fuel}"))
+            spoken = speech_line(spoken, countdown)
+        } else if book_name.len() > 0u64 {
+            spoken = speech_line("", format_one(tr("narration.jade.bookName", "Book Name: %s"), book_name))
+        } else if ih > 0.0f32 { spoken = ji_speech(inv) }
+    }
+    let (x, y, w, h, tx, ty, scale) = panel(speech, spoken, tools, v, id, fluid_registry, title, owner, prefix, value, detail_color, second_prefix, second_value, second_color, show_icon, brew_w, brew_h, if enabled("plugin.jade.block_states", "false") { raw.clone() } else { "" }, (brew || ih > 0.0f32) && collapsed, extra_rows)
     if book_name.len() > 0u64 && !collapsed {
         ji_icon(book_hash, 1u32, 0u64, tx, ty, scale, true)
-        hud_text("jade.lectern.title", book_name, tx + book_line + 1.0f32, ty, 0xFFFFFFFFu32, marrow.GLYPH_FLAG_SHADOW, scale)
+        hud_text("jade.lectern.title", book_name, tx + book_line + 2.0f32, ty, 0xFFFFFFFFu32, marrow.GLYPH_FLAG_SHADOW, scale)
     } else if ih > 0.0f32 && !collapsed { let _ = ji_layout(inv, tx, ty, scale, true) }
     if brew && !collapsed { brewing_draw(fuel, countdown, tx, ty, scale) }
     if show_icon {
@@ -1667,6 +1682,9 @@ priv fn dropped_item(v: marrow.PlayerVitals) needs { marrow.Assets, marrow.World
     let n: i64 = if enabled("plugin.minecraft.item_tooltip", "true") { marrow.Ui.item_tooltip_lines(stack.key.bits, meta, mut buf) } else { 0i64 }
     let limit: u64 = if n > 0i64 { std.num.min(n.to_u64(), 32768u64) } else { 0u64 }
     let raw: [u8] = buf[0u64..limit]
+    let speech: (bool, bool) = speech_frame()
+    let (due, _) = speech
+    let spoken: str = ""
     let line: f32 = std.num.max(1.0f32, marrow.Ui.line_height(0u8, 1.0f32) - 1.0f32)
     let width: f32 = 0.0f32
     let height: f32 = 0.0f32
@@ -1679,12 +1697,13 @@ priv fn dropped_item(v: marrow.PlayerVitals) needs { marrow.Assets, marrow.World
             let label: str = decode(raw[span.text_off..(span.text_off + span.text_len)])
             if jade_plain_label(label) == owner { continue }
             let (shown, flags) = tooltip_text(label, span.style_flags)
+            if due { spoken = speech_line(spoken, shown) }
             width = std.num.max(width, marrow.Ui.measure_text(shown, 0u8, 1.0f32, flags))
             height += line + 2.0f32
         }
     }
     let collapsed: bool = lite_collapsed() && !lite_keeps(0i32)
-    let (x, y, _, h, tx, ty, scale) = panel("", harvest_empty(), v, "minecraft:item", "", title, owner, "", "", 0xFFFFFFFFu32, "", "", 0xFFFFFFFFu32, show_icons(), if collapsed { 0.0f32 } else { width }, if !collapsed && height > 0.0f32 { height - 2.0f32 } else { 0.0f32 }, "", collapsed && height > 0.0f32, ["", "", "", "", "", "", "", ""])
+    let (x, y, _, h, tx, ty, scale) = panel(speech, if collapsed { "" } else { spoken }, harvest_empty(), v, "minecraft:item", "", title, owner, "", "", 0xFFFFFFFFu32, "", "", 0xFFFFFFFFu32, show_icons(), if collapsed { 0.0f32 } else { width }, if !collapsed && height > 0.0f32 { height - 2.0f32 } else { 0.0f32 }, "", collapsed && height > 0.0f32, ["", "", "", "", "", "", "", ""])
     if show_icons() { target_icon("jade.dropped_item", stack_view(stack), x, y, h, scale) }
     if collapsed { return }
     if marrow.decode_tooltip_lines_header(raw) is .Some((count, _)) {
@@ -1739,16 +1758,20 @@ priv fn armor_stand(v: marrow.PlayerVitals, title: str, owner: str, extra_rows: 
     let rows: u32 = 0u32
     let line: f32 = std.num.max(1.0f32, marrow.Ui.line_height(0u8, 1.0f32) - 1.0f32)
     let label_x: f32 = line + 2.0f32
+    let speech: (bool, bool) = speech_frame()
+    let (due, _) = speech
+    let spoken: str = ""
     for i in 0u8..marrow.ENTITY_ITEM_SLOT_COUNT {
         let stack: marrow.StackHandle = marrow.WorldRead.entity_item(v.target_entity, i)
         if marrow.stack_handle_is_empty(stack) { continue }
         let name: str = equipment_label(stack)
         if name.len() == 0u64 { continue }
+        if due { spoken = speech_line(spoken, name) }
         width = std.num.max(width, label_x + marrow.Ui.measure_text(name, 0u8, 1.0f32, marrow.GLYPH_FLAG_SHADOW | marrow.GLYPH_FLAG_RICH))
         rows += 1u32
     }
     let collapsed: bool = lite_collapsed() && !lite_keeps(0i32)
-    let (x, y, _, h, tx, ty, scale) = panel("", harvest_empty(), v, "minecraft:armor_stand", "", title, owner, "", "", 0xFFFFFFFFu32, "", "", 0xFFFFFFFFu32, show_icons(), if collapsed { 0.0f32 } else { width }, if !collapsed && rows > 0u32 { rows.to_f32() * line - 1.0f32 } else { 0.0f32 }, "", collapsed && rows > 0u32, extra_rows)
+    let (x, y, _, h, tx, ty, scale) = panel(speech, if collapsed { "" } else { spoken }, harvest_empty(), v, "minecraft:armor_stand", "", title, owner, "", "", 0xFFFFFFFFu32, "", "", 0xFFFFFFFFu32, show_icons(), if collapsed { 0.0f32 } else { width }, if !collapsed && rows > 0u32 { rows.to_f32() * line - 1.0f32 } else { 0.0f32 }, "", collapsed && rows > 0u32, extra_rows)
     let stand: marrow.ItemView = marrow.item_view_empty()
     stand.id = "minecraft:armor_stand"
     stand.count = 1u32
@@ -1797,9 +1820,8 @@ priv fn effect_opacity(age: u64, animate: bool) -> f32 {
     if !animate || age >= 500u64 { return 1.0f32 }
     (age - 20u64).to_f32() / 480.0f32
 }
-priv fn effect_box(list: JadeEffects, elapsed: u64, x: f32, y: f32, available: f32, scale: f32, draw: bool) -> (f32, f32, str) needs { marrow.Assets, marrow.Ui, marrow.Save } {
+priv fn effect_box(speak: bool, list: JadeEffects, elapsed: u64, x: f32, y: f32, available: f32, scale: f32, draw: bool) -> (f32, f32, str) needs { marrow.Assets, marrow.Ui, marrow.Save } {
     if list.count == 0u8 || !jade_effects_enabled() { return (0.0f32,0.0f32,"") }
-    let speak: bool = !draw && speech_enabled()
     let words: str = ""
     let limit: u32 = bounded_uint(profile_get("plugin.minecraft.potion_effects.limit","7"),7u32,1u32,99u32)
     let animate: bool = enabled("overlay.animation","true")
@@ -1872,7 +1894,9 @@ priv fn draw_vitals(effects: JadeEffects, stamp: u64, v: marrow.PlayerVitals, pv
     }
     let now: u64 = marrow.Core.monotonic_ns()
     let elapsed: u64 = if now > stamp { (now - stamp) / 1000000u64 } else { 0u64 }
-    let (fx_w, fx_h, fx_words) = effect_box(effects,elapsed,0.0f32,0.0f32,0.0f32,1.0f32,false)
+    let speech: (bool, bool) = speech_frame()
+    let (due, _) = speech
+    let (fx_w, fx_h, fx_words) = effect_box(due, effects,elapsed,0.0f32,0.0f32,0.0f32,1.0f32,false)
     let hide_fx: bool = fx_h > 0.0f32 && lite_collapsed()
     let fx_offset: f32 = if height > 0.0f32 { height + 2.0f32 } else { 0.0f32 }
     if fx_h > 0.0f32 && !hide_fx {
@@ -1880,16 +1904,16 @@ priv fn draw_vitals(effects: JadeEffects, stamp: u64, v: marrow.PlayerVitals, pv
         height = fx_offset + fx_h
     }
     let spoken: str = ""
-    if speech_enabled() {
+    if due {
         if hh > 0.0f32 { spoken = speech_line(spoken, format_one(tr("narration.jade.health", "Health: %s"), "${std.f32.ceil(pv.health).to_u64()}")) }
         if ah > 0.0f32 { spoken = speech_line(spoken, format_one(tr("narration.jade.armor", "Armor: %s"), "${pv.armor}")) }
         if show { spoken = speech_line(spoken, name) }
         if !hide_fx { spoken = "${spoken}${fx_words}" }
     }
-    let (x, _, panel_w, _, tx, ty, scale) = panel(spoken, harvest_empty(), v, id, "", title, owner, "", "", 0xFFFFFFFFu32, "", "", 0xFFFFFFFFu32, false, width, height, "", hidden || hide_fx, extra_rows)
+    let (x, _, panel_w, _, tx, ty, scale) = panel(speech, spoken, harvest_empty(), v, id, "", title, owner, "", "", 0xFFFFFFFFu32, "", "", 0xFFFFFFFFu32, false, width, height, "", hidden || hide_fx, extra_rows)
     if fx_h > 0.0f32 && !hide_fx {
         let (_, _, _, right) = theme_padding(active_theme())
-        let _ = effect_box(effects,elapsed,tx,ty+fx_offset,std.num.max(6.0f32,x+panel_w-right-tx),scale,true)
+        let _ = effect_box(false, effects,elapsed,tx,ty+fx_offset,std.num.max(6.0f32,x+panel_w-right-tx),scale,true)
     }
     if show {
         marrow.Ui.item_ex("jade.pet_armor", stack_view(body), scaled_rect(tx + 1.0f32, ty + offset, 8.0f32, 8.0f32, scale), 0xFFFFFFFFu32, marrow.UI_ITEM_FLAG_EXACT_SIZE | marrow.UI_ITEM_FLAG_NO_DECORATIONS)
@@ -2030,7 +2054,7 @@ priv fn draw_entity(v: marrow.PlayerVitals) needs { marrow.Assets, marrow.WorldR
         let label: str = dropped_title(display, custom, title, access)
         let icon: bool = show_icons() && !marrow.stack_handle_is_empty(stack)
         let rows: [str; 8] = access_entity_rows(v, false, id)
-        let (x, y, _, h, _, _, scale) = panel("", harvest_empty(), v, id, "", label, owner, "", "", 0xFFFFFFFFu32, "", "", 0xFFFFFFFFu32, icon, 0.0f32, 0.0f32, "", false, rows)
+        let (x, y, _, h, _, _, scale) = panel(speech_frame(), "", harvest_empty(), v, id, "", label, owner, "", "", 0xFFFFFFFFu32, "", "", 0xFFFFFFFFu32, icon, 0.0f32, 0.0f32, "", false, rows)
         if icon { target_icon("jade.display", stack_view(stack), x, y, h, scale) }
         return
     }
@@ -2074,12 +2098,12 @@ priv fn draw_entity(v: marrow.PlayerVitals) needs { marrow.Assets, marrow.WorldR
         let show: bool = enabled("plugin.minecraft.painting", "true")
         let special: bool = profile_get("plugin.jade.registry_name", "off") == "on" && enabled("plugin.jade.registry_name.special", "false")
         let (work, artist, variant) = painting_rows(v.target_entity, show, special)
-        let _ = panel("", harvest_empty(), v, id, variant, title, owner, "", work, 0xFFC107FFu32, "", artist, 0xAAAAAAFFu32, false, 0.0f32, 0.0f32, "", false, extra_rows)
+        let _ = panel(speech_frame(), "", harvest_empty(), v, id, variant, title, owner, "", work, 0xFFC107FFu32, "", artist, 0xAAAAAAFFu32, false, 0.0f32, 0.0f32, "", false, extra_rows)
         return
     }
     if frame_type(id) {
         let name: str = if enabled("plugin.minecraft.item_frame", "true") { framed_item_name(v.target_entity) } else { "" }
-        let _ = panel("", harvest_empty(), v, id, "", title, owner, "", name, 0xA0A0A0FFu32, "", "", 0xFFFFFFFFu32, false, 0.0f32, 0.0f32, "", false, extra_rows)
+        let _ = panel(speech_frame(), "", harvest_empty(), v, id, "", title, owner, "", name, 0xA0A0A0FFu32, "", "", 0xFFFFFFFFu32, false, 0.0f32, 0.0f32, "", false, extra_rows)
         return
     }
     if id == "minecraft:armor_stand" && enabled("plugin.minecraft.armor_stand", "true") { armor_stand(v, title, owner, extra_rows)
@@ -2124,7 +2148,7 @@ priv fn draw_entity(v: marrow.PlayerVitals) needs { marrow.Assets, marrow.WorldR
         draw_vitals(je_empty(), 0u64, v, marrow.player_vitals_empty(), false, id, title, owner, extra_rows)
         return
     }
-    let _ = panel("", harvest_empty(), v, id, "", title, owner, "", "", 0xFFFFFFFFu32, "", "", 0xFFFFFFFFu32, false, 0.0f32, 0.0f32, "", false, extra_rows)
+    let _ = panel(speech_frame(), "", harvest_empty(), v, id, "", title, owner, "", "", 0xFFFFFFFFu32, "", "", 0xFFFFFFFFu32, false, 0.0f32, 0.0f32, "", false, extra_rows)
 }
 
 
@@ -3414,7 +3438,7 @@ pub fn jade_block_requests_enabled() -> bool needs { marrow.Save } {
 }
 pub fn jade_block_kind_enabled(kind: u32) -> bool needs { marrow.Save, marrow.Input } {
     if kind >= 6u32 && kind <= 8u32 { return enabled("plugin.minecraft.furnace", "true") }
-    if camp_kind(kind) || (kind >= 9u32 && kind <= 13u32) { return enabled("plugin.minecraft.item_storage", "true") && ji_limit() > 0u32 }
+    if camp_kind(kind) || (kind >= 9u32 && ji_container(kind)) { return enabled("plugin.minecraft.item_storage", "true") && ji_limit() > 0u32 }
     if kind == 1u32 || kind == 2u32 { return enabled("plugin.minecraft.beehive", "true") }
     if kind == 3u32 { return enabled("plugin.minecraft.redstone", "true") || (enabled("accessibility.enableAccessibilityPlugin", "false") && enabled("plugin.jade_access.block", "true")) }
     if kind == 4u32 { return enabled("plugin.minecraft.brewing_stand", "true") }
@@ -3503,14 +3527,14 @@ priv fn brewing_draw(fuel: u32, countdown: str, x: f32, y: f32, scale: f32) need
     let item: marrow.ItemView = marrow.item_view_empty()
     item.id = "minecraft:blaze_powder"
     item.count = 1u32
-    marrow.Ui.item_ex("jade.brew.fuel.icon", item, scaled_rect(x, y - 1.0f32, 8.0f32, 8.0f32, scale), 0xFFFFFFFFu32, marrow.UI_ITEM_FLAG_EXACT_SIZE | marrow.UI_ITEM_FLAG_NO_DECORATIONS)
+    marrow.Ui.item_ex("jade.brew.fuel.icon", item, scaled_rect(x + 1.0f32, y, 8.0f32, 8.0f32, scale), 0xFFFFFFFFu32, marrow.UI_ITEM_FLAG_EXACT_SIZE | marrow.UI_ITEM_FLAG_NO_DECORATIONS)
     hud_text("jade.brew.fuel", "${fuel}", x + icon_w, y, 0xFFFFFFFFu32, marrow.GLYPH_FLAG_SHADOW, scale)
     if countdown.len() > 0u64 {
         let next: f32 = x + icon_w + marrow.Ui.measure_text("${fuel}", 0u8, 1.0f32, marrow.GLYPH_FLAG_SHADOW) + 5.0f32
         let clock: marrow.ItemView = marrow.item_view_empty()
         clock.id = "minecraft:clock"
         clock.count = 1u32
-        marrow.Ui.item_ex("jade.brew.clock.icon", clock, scaled_rect(next, y - 1.0f32, 8.0f32, 8.0f32, scale), 0xFFFFFFFFu32, marrow.UI_ITEM_FLAG_EXACT_SIZE | marrow.UI_ITEM_FLAG_NO_DECORATIONS)
+        marrow.Ui.item_ex("jade.brew.clock.icon", clock, scaled_rect(next + 1.0f32, y, 8.0f32, 8.0f32, scale), 0xFFFFFFFFu32, marrow.UI_ITEM_FLAG_EXACT_SIZE | marrow.UI_ITEM_FLAG_NO_DECORATIONS)
         hud_text("jade.brew.time", countdown, next + icon_w, y, 0xFFFFFFFFu32, marrow.GLYPH_FLAG_SHADOW, scale)
     }
 }
@@ -3557,10 +3581,22 @@ pub fn ji_kind(id: str, raw: str) -> u32 {
     if id == "minecraft:dropper" { return 11u32 }
     if id == "minecraft:chest" && state_property(raw, "type") == "single" { return 12u32 }
     if id == "minecraft:trapped_chest" && state_property(raw, "type") == "single" { return 13u32 }
+    let bytes: [u8] = id
+    if bytes.len() < 5u64 { return 0u32 }
+    let suffix: str = decode(bytes[bytes.len()-5u64..bytes.len()])
+    if suffix != "r_box" && suffix != "chest" { return 0u32 }
+    if suffix == "chest" && state_property(raw, "type") != "single" { return 0u32 }
+    let boxes: [str; 25] = ["minecraft:shulker_box","minecraft:black_shulker_box","minecraft:blue_shulker_box","minecraft:brown_shulker_box","minecraft:cyan_shulker_box","minecraft:gray_shulker_box","minecraft:green_shulker_box","minecraft:light_blue_shulker_box","minecraft:light_gray_shulker_box","minecraft:lime_shulker_box","minecraft:magenta_shulker_box","minecraft:orange_shulker_box","minecraft:pink_shulker_box","minecraft:purple_shulker_box","minecraft:red_shulker_box","minecraft:white_shulker_box","minecraft:yellow_shulker_box","minecraft:copper_chest","minecraft:exposed_copper_chest","minecraft:oxidized_copper_chest","minecraft:weathered_copper_chest","minecraft:waxed_copper_chest","minecraft:waxed_exposed_copper_chest","minecraft:waxed_oxidized_copper_chest","minecraft:waxed_weathered_copper_chest"]
+    for i in 0u64..25u64 { if id == boxes[i] { return 218u32 + i.to_u32() } }
     0u32
 }
+pub fn ji_container(kind: u32) -> bool {
+    (kind >= 6u32 && kind <= 13u32) || (kind >= 204u32 && kind <= 242u32)
+}
 priv fn ji_slots(kind: u32) -> u32 {
-    if kind < 6u32 || kind > 13u32 { return 0u32 }
+    if !ji_container(kind) { return 0u32 }
+    if kind == 204u32 { return 6u32 }
+    if kind >= 205u32 && kind <= 217u32 { return 3u32 }
     if kind <= 8u32 { return 3u32 }
     if kind == 10u32 || kind == 11u32 { return 9u32 }
     27u32
@@ -3723,9 +3759,11 @@ priv fn ji_layout(inv: JadeInventory, x: f32, y: f32, scale: f32, draw: bool) ->
     let limit: u32 = ji_limit()
     if limit == 0u32 { return (0.0f32, 0.0f32) }
     let flags: u8 = marrow.GLYPH_FLAG_SHADOW
-    let line: f32 = marrow.Ui.line_height(0u8, 1.0f32)
+    // JadeUIInternal.smallItem and TextElementImpl both use font height minus one.
+    // Named ItemStorageProvider rows have no intervening bottom margin.
+    let line: f32 = std.num.max(1.0f32, marrow.Ui.line_height(0u8, 1.0f32) - 1.0f32)
     if inv.status != 0u64 {
-        let msg: str = if inv.status == 1u64 { tr("jade.loot_not_generated", "§oWhat could it be?") } else { tr("jade.locked", "Inventory is locked") }
+        let msg: str = ji_notice(inv.status)
         let style: u8 = flags | marrow.GLYPH_FLAG_RICH
         if draw { hud_text("jade.storage.status", msg, x, y, 0xFFFFFFFFu32, style, scale) }
         return (marrow.Ui.measure_text(msg, 0u8, 1.0f32, style), line)
@@ -3758,10 +3796,10 @@ priv fn ji_layout(inv: JadeInventory, x: f32, y: f32, scale: f32, draw: bool) ->
     let width: f32 = 0.0f32
     for i in 0u64..n.to_u64() {
         let amount: u32 = inv.amounts[i]
-        let name: str = item_name(inv.ids[i], 0u32)
+        let name: str = jade_plain_label(item_name(inv.ids[i], 0u32))
         if name.len() == 0u64 { return (0.0f32, 0.0f32) }
         let label: str = "${amount}× ${name}"
-        let left: f32 = line + 1.0f32 + padding - marrow.Ui.measure_text("${amount}", 0u8, 1.0f32, flags)
+        let left: f32 = line + 2.0f32 + padding - marrow.Ui.measure_text("${amount}", 0u8, 1.0f32, flags)
         width = std.num.max(width, left + marrow.Ui.measure_text(label, 0u8, 1.0f32, flags))
         if draw {
             let row: f32 = y + i.to_f32() * line
@@ -4755,9 +4793,6 @@ test "distance uses the local player eye even without a HUD camera mirror" {
     provide { marrow.SimHost(sim) } { assert distance_text(v) == "3.2" }
 }
 
-priv fn speech_enabled() -> bool needs { marrow.Save } {
-    profile_get("accessibility.ttsMode", "toggle") == "press" || enabled("accessibility.enableTextToSpeech", "false")
-}
 priv fn speech_line(before: str, row: str) -> str {
     if row.len() == 0u64 { before.clone() } else { "${before}${row}. " }
 }
@@ -4822,4 +4857,91 @@ test "Coordinate narration supports localized order and negative positions" {
         assert speech_position("Z {2} X {0} Y {1}", speech_number(-12i32), speech_number(0i32), speech_number(34i32)) == "Z 34 X negative 12 Y 0"
         assert speech_position("{0}{1}", "1", "2", "3") == ""
     }
+}
+
+priv fn ji_notice(status: u64) -> str needs { marrow.Assets } {
+    if status == 1u64 { tr("jade.loot_not_generated", "§oWhat could it be?") }
+    else if status == 2u64 { tr("jade.locked", "Inventory is locked") }
+    else { "" }
+}
+
+priv fn ji_stack_words(count: u32, name: str) -> str {
+    let plain: str = jade_plain_label(name)
+    if count == 0u32 || plain.len() == 0u64 { return "" }
+    "${count} ${plain}"
+}
+
+// ItemStackElement narrates the actual stack count. A campfire's overlay
+// text is the remaining cook time, never the quantity of food.
+priv fn ji_speech(inv: JadeInventory) -> str needs { marrow.WorldRead, marrow.Assets, marrow.Save, marrow.Input } {
+    if inv.kind == 0u32 { return "" }
+    let furnace: bool = inv.kind <= 8u32
+    if !furnace && ji_limit() == 0u32 { return "" }
+    if !furnace && inv.status != 0u64 { return speech_line("", ji_notice(inv.status)) }
+    let limit: u64 = if furnace { 3u64 } else { std.num.min(27u64, ji_limit().to_u64()) }
+    let words: str = ""
+    for i in 0u64..limit {
+        if inv.ids[i] == 0u64 {
+            if furnace { continue }
+            break
+        }
+        let count: u32 = if camp_kind(inv.kind) { 1u32 } else { inv.amounts[i] }
+        words = speech_line(words, ji_stack_words(count, item_name(inv.ids[i], 0u32)))
+        if words.len() > 256u64 { break }
+    }
+    words
+}
+
+test "Stack narration uses actual grouped amounts and removes legacy formatting" {
+    assert ji_stack_words(1728u32, "§aStone") == "1728 Stone"
+    assert ji_stack_words(0u32, "Stone") == ""
+    assert ji_stack_words(1u32, "") == ""
+}
+
+test "Locked and unopened inventory notices do not expose slot data" {
+    let sim: std.sync.Shared<std.sync.Mutex<marrow.SimState>> = marrow.sim_new()
+    defer { marrow.sim_close(move sim) }
+    let inv: JadeInventory = ji_empty()
+    inv.kind = 9u32
+    inv.ids[0] = prim.id_hash_full("minecraft:diamond")
+    inv.amounts[0] = 12u32
+    provide { marrow.SimHost(sim) } {
+        inv.status = 1u64
+        assert ji_speech(inv) == "§oWhat could it be?. "
+        inv.status = 2u64
+        assert ji_speech(inv) == "Inventory is locked. "
+        inv.status = 3u64
+        assert ji_speech(inv) == ""
+        inv.status = 2u64
+        let (_, height) = ji_layout(inv,0.0f32,0.0f32,1.0f32,false)
+        assert height == marrow.Ui.line_height(0u8,1.0f32) - 1.0f32
+        marrow.Save.cfg_set("plugin.minecraft.item_storage.normal_amount", "0")
+        assert ji_speech(inv) == ""
+        assert ji_layout(inv,0.0f32,0.0f32,1.0f32,false) == (0.0f32,0.0f32)
+    }
+}
+
+test "Single copper chests and shulker boxes retain distinct material identities" {
+    assert ji_kind("minecraft:shulker_box", "") == 218u32
+    assert ji_kind("minecraft:yellow_shulker_box", "") == 234u32
+    assert ji_kind("minecraft:copper_chest", "minecraft:copper_chest[type=single]") == 235u32
+    assert ji_kind("minecraft:waxed_weathered_copper_chest", "minecraft:waxed_weathered_copper_chest[type=single]") == 242u32
+    assert ji_kind("minecraft:exposed_copper_chest", "minecraft:exposed_copper_chest[type=right]") == 0u32
+    assert ji_kind("minecraft:copper_chest", "") == 0u32
+    assert ji_kind("other:blue_shulker_box", "") == 0u32
+    assert ji_kind("minecraft:fake_shulker_box", "") == 0u32
+}
+
+test "Extended inventories reject incorrect capacity, doubles and inaccessible contents" {
+    for k in 204u32..243u32 {
+        let slots: u32 = if k == 204u32 { 6u32 } else if k < 218u32 { 3u32 } else { 27u32 }
+        let open: u32 = marrow.CONTAINER_FLAG_CAN_OPEN
+        assert ji_access(k, slots, open, 0u32) == .Some(0u64)
+        assert ji_access(k, slots, open | marrow.CONTAINER_FLAG_IS_DOUBLE, 0u32) is .None
+        assert ji_access(k, slots, 0u32, 0u32) is .None
+        assert ji_access(k, slots + 1u32, open, 0u32) is .None
+        assert ji_access(k, slots, open | marrow.CONTAINER_FLAG_LOCKED, 0u32) == .Some(2u64)
+        assert ji_access(k, slots, open, 1u32) == .Some(1u64)
+    }
+    assert !ji_container(203u32) && !ji_container(243u32)
 }

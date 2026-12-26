@@ -3,7 +3,7 @@ param([string]$Sdk = "$env:LOCALAPPDATA\marrow\sdk", [string]$Repository = 'dill
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
 $source = Join-Path $root 'jade_marrow'
-$out = Join-Path $root 'registry-prep-0.0.34'
+$out = Join-Path $root 'registry-prep-0.0.35'
 if ($Repository -notmatch '^[A-Za-z0-9-]+/[A-Za-z0-9_.-]+$' -or $Repository -match '^MarrowMC/') { throw 'Use a community-owned GitHub repository.' }
 if (Test-Path -LiteralPath $out) { throw "Move or remove the old $out folder first; refusing stale release artifacts." }
 & (Join-Path $root 'Build-Jade.ps1') -Sdk $Sdk
@@ -16,7 +16,7 @@ $probe = Join-Path $out 'no-export.clot'
 if ($LASTEXITCODE) { throw 'Registry CLI must support declarative keybinds (Marrow #1010).' }
 $inspection = (& marrow inspect $probe --json | ConvertFrom-Json)
 if (!$inspection.digest_ok -or $inspection.mcnt -ne 8) { throw 'Registry build did not preserve all eight native bindings.' }
-$direct = Join-Path $root 'build/Jade-Marrow-0.0.34-MC26.4.1.clot'
+$direct = Join-Path $root 'build/Jade-Marrow-0.0.35-MC26.4.1.clot'
 function Get-JadeContentBytes([string]$File) {
     $info = (& marrow inspect $File --json | ConvertFrom-Json)
     $section = $info.sections | Where-Object { $_.name -eq 'CONTENT_DEFS' }
@@ -28,7 +28,7 @@ $raw = & marrow pack $staged -o $layerDir --json
 if ($LASTEXITCODE -ne 0) { throw "Source pack failed. $raw" }
 $report = ($raw -join "`n") | ConvertFrom-Json
 if (!$report.ok -or @($report.layers).Count -ne 2) { throw 'Expected exactly one source code and one assets layer.' }
-$version = '0.0.34'
+$version = '0.0.35'
 $tag = "v$version"
 $layers = @()
 foreach ($layer in $report.layers) {
@@ -48,11 +48,18 @@ $entry = [ordered]@{
     permissions=@('Read nearby world','Multiplayer sync','Save mod data','On-screen UI','Keyboard & mouse input','Read mod assets')
     needs_pc_access=$false;
     versions=@([ordered]@{version=$version; mc='26.4.1'; released=[DateTime]::UtcNow.ToString('yyyy-MM-dd');
-        notes='Requires Marrow 0.3.14. Adds Narrate Target, Press and Toggle modes and optional key announcements. Requires active Minecraft system narration. Matching private v10 peers required for server data.';
+        notes='Requires Marrow 0.3.14. Adds plain shelf inventories on Show Details, shulker boxes, single copper chests and inventory narration. Matching private v11 peers required for server data.';
         yanked=$false; caps=@('Hud','WorldRead','Input','Save','Assets','Net'); needs_pc_access=$false; layers=$layers})
 }
 # Keep every published version and registry-built platform layer unchanged.
-$published = Invoke-RestMethod -Uri "https://raw.githubusercontent.com/MarrowMC/registry/main/mods/jade-marrow.json"
+try {
+    $published = Invoke-RestMethod -Uri "https://raw.githubusercontent.com/MarrowMC/registry/main/mods/jade-marrow.json" -TimeoutSec 20
+} catch {
+    Write-Warning 'Raw registry unavailable. Retrying the same main branch file via the GitHub Contents API.'
+    $published = Invoke-RestMethod -Uri 'https://api.github.com/repos/MarrowMC/registry/contents/mods/jade-marrow.json?ref=main' -Headers @{Accept='application/vnd.github.raw+json'} -TimeoutSec 20
+    if ($published -is [string]) { $published = $published | ConvertFrom-Json }
+}
+if (!$published.versions -or !$published.versions[-1].version) { throw 'Missing published registry history.' }
 if ($published.id -ne $entry.id -or $published.repo -ne $entry.repo -or $published.official -ne $false -or $published.license -ne $entry.license) { throw 'Unexpected registry identity.' }
 if ($published.versions.version -contains $version) { throw 'Version already published.' }
 $published.versions = @($published.versions) + @($entry.versions)

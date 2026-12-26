@@ -1,3 +1,11 @@
+# Jade for Marrow v0.0.35 development preview
+
+Show Details now requests the grouped plain inventory of a chiseled bookshelf or any of the 13 shelf materials. Release it to return to the selected front slot. Item Storage also supports 17 shulker box variants and eight single copper chest variants. The server verifies its own aim and the exact material before reading the bounded inventory. Matching private v11 peers are required.
+
+Narration now covers visible inventory and furnace stacks, campfire items, storage notices, lectern titles, brewing fuel and time, dropped item lines and armor stand equipment. Named storage rows and lecterns use Jade's text height. Brewing icons use the small item inset.
+
+Patched stacks suppress the entire group. Double containers, stored enchantments, custom item styling and exact speech for oversized tooltips remain open. No in-world results are claimed.
+
 # Jade for Marrow v0.0.34 development preview
 
 Numpad 5 now triggers Narrate Target. Choose Toggle or Press in Accessibility. Narrate Key Binds optionally announces overlay changes and profile selection. Speech uses the visible title, ordinary detail rows, health, armor, effects, coordinates, distance and mod name. Enable Minecraft system narration to hear it.

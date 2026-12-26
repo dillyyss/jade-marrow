@@ -1,5 +1,7 @@
 # Jade source audit
 
+v0.0.35 expands ShelfProvider and ItemStorageProvider. The audit also covered ItemStackElement, JadeUIInternal.smallItem, TextElementImpl, ItemTooltipProvider, ArmorStandProvider, FurnaceProvider, BrewingStandProvider and LecternProvider. See PARITY.md for supported stacks and unresolved cases. Provider coverage remains 51/63 including partials.
+
 v0.0.34 partially ports JadeClient, WailaTickHandler, Tooltip, HealthElement, ArmorElement and WailaConfigScreen narration. Keep their checks open pending custom elements and in-world validation.
 
 368 Java files at c89c810. Check a file only after verifying applicable behavior against the reference or documenting why it does not apply. Open entries include partially implemented code. See PARITY.md for provider status.

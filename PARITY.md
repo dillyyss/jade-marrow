@@ -1,4 +1,12 @@
-# Current v0.0.34 parity status — protocol v10 development build
+# Current v0.0.35 parity status — protocol v11 development preview
+
+Show Details now requests the grouped plain inventory of a chiseled bookshelf or any of the 13 shelf materials. Release it to return to the selected front slot. Item Storage also supports 17 shulker box variants and eight single copper chest variants. The server verifies its own aim and the exact material before reading the bounded inventory. Matching private v11 peers are required.
+
+Narration now covers visible inventory and furnace stacks, campfire items, storage notices, lectern titles, brewing fuel and time, dropped item lines and armor stand equipment. Named storage rows and lecterns use Jade's text height. Brewing icons use the small item inset.
+
+Patched stacks suppress the entire group. Double containers, stored enchantments, custom item styling and exact speech for oversized tooltips remain open. No in-world results are claimed.
+
+# v0.0.34 parity status — protocol v10 development build
 
 Numpad 5 now triggers Narrate Target. Choose Toggle or Press in Accessibility. Narrate Key Binds optionally announces overlay changes and profile selection. Speech uses the visible title, ordinary detail rows, health, armor, effects, coordinates, distance and mod name. Enable Minecraft system narration to hear it.
 
@@ -46,13 +54,13 @@ Marrow 0.3.8 passed 53/53 tests on the extracted baseline. After the accessibili
 | BrewingStandProvider | Server fuel / remaining ticks and original small blaze-powder and clock row; level tick rate with 20 TPS fallback, vanilla limits, style/layout comparison pending. |
 | MobSpawnerProvider | Ordinary spawner entity-type title from server typed inspection; custom display names, trial spawner, minecart and cooldown absent. |
 | EntityHealthAndArmorProvider | Server living non-player vitals -> existing renderer, UUID/type validation; client-only arbitrary mob maxima and frozen-heart status absent, exact eligibility/timing pending. |
-| ItemStorageProvider | Initial plain-stack grouping, sorting and display limits. Only supported single containers. Metadata, double containers and extensions remain pending. |
+| ItemStorageProvider | Initial plain-stack grouping, sorting and display limits. Includes shelf groups, shulker boxes and single copper chests. Metadata, double containers and extensions remain pending. |
 | FurnaceProvider | Furnace, smoker and blast furnace input, fuel, progress and output. SimHost tests pass for plain stacks. Verify original sprites in game. |
 | RedstoneProvider | Calibrated input with orientation-specific keys. Comparator stored output pending. |
 | EntityDetailsProvider | Baby and charged creeper titles, localized size choices for slimes, magma cubes and sulfur cubes. Accessibility titles now cover nectar and anger for bees, powered withers, shearable copper golems and sheared sheep, mooshrooms, snow golems and bogged. Plain vanilla saddles use the mirrored slot and live eligibility tag. Dropped items distinguish custom, stack and type names. Armor stands strip legacy item colors. Goat horns, curing, copper weathering, colors and custom saddle eligibility pending. |
 | Other server providers | Comparator output, trial spawners and other gaps remain. See SOURCE-AUDIT.md. |
 | All other original Jade features | See historical inventory below; not all implemented, no full 1:1 claim. |
-| Native registry distribution | 0.0.33 listed after [#193](https://github.com/MarrowMC/registry/pull/193). [#194](https://github.com/MarrowMC/registry/pull/194) submits 0.0.34 with eight declarative bindings. |
+| Native registry distribution | 0.0.34 listed after [#194](https://github.com/MarrowMC/registry/pull/194). Local 0.0.35 draft validated with eight declarative bindings. |
 
 Previous v0.0.18 tests and reported working hotfix are the baseline, not a test of v0.0.19.
 

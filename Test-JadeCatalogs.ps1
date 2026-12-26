@@ -20,6 +20,9 @@ $zip = [IO.Compression.ZipFile]::OpenRead($Jar)
 try {
     $lang = Read-JadeJson ($zip.GetEntry('assets/minecraft/lang/en_us.json'))
     $net = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'jade_marrow/network.blood')
+    $boxes = $zip.Entries | Where-Object FullName -match '^assets/minecraft/blockstates/[^/]*(shulker_box|copper_chest)\.json$'
+    $boxList = [regex]::Match($source,'let boxes: \[str; 25\] = \[([^\]]+)\]').Groups[1].Value
+    Test-JadeKeys 'Copper chests and shulker boxes' ($boxes.Name -creplace '\.json$','') (Get-JadeLiterals ($boxList.Replace('minecraft:','')))
     $shelves = $zip.Entries | Where-Object FullName -like 'assets/minecraft/items/*_shelf.json'
     $list = [regex]::Match($net,'let shelves: \[str; 13\] = \[([^\]]+)\]').Groups[1].Value
     Test-JadeKeys 'Shelf materials' ($shelves.Name -creplace '\.json$','') (Get-JadeLiterals ($list.Replace('minecraft:','')))
