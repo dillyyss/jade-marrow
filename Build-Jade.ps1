@@ -4,16 +4,16 @@ $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
 $source = Join-Path $root 'jade_marrow'
 $out = Join-Path $root 'build'
-$clot = Join-Path $out 'Jade-Marrow-0.0.20-MC26.4.1.clot'
+$clot = Join-Path $out 'Jade-Marrow-0.0.21-MC26.4.1.clot'
 foreach ($cmd in @('marrow','blood')) {
     if (!(Get-Command $cmd -ErrorAction SilentlyContinue)) { throw "$cmd is not on PATH." }
 }
 $Sdk = (Resolve-Path -LiteralPath $Sdk).Path
 $service = Join-Path $Sdk 'packages\sdk\services_v2.blood'
 $state = Join-Path $Sdk 'packages\sdk\state.blood'
-if (!(Test-Path $service) -or !(Test-Path $state)) { throw 'Supply -Sdk with the installed Marrow 0.3.9 SDK root.' }
+if (!(Test-Path $service) -or !(Test-Path $state)) { throw 'Supply -Sdk with the installed Marrow 0.3.12 SDK root.' }
 foreach ($method in @('beehive_info','entity_attr_value','block_state_prop','player_may_interact','block_entity_info','entity_details','entity_query_box','item_ex','container_info','container_slot_get','redstone_signal')) {
-    if (!(Select-String -LiteralPath $service -Pattern "fn $method\(" -Quiet)) { throw "SDK lacks $method; install Marrow 0.3.9 or newer compatible SDK." }
+    if (!(Select-String -LiteralPath $service -Pattern "fn $method\(" -Quiet)) { throw "SDK lacks $method; install Marrow 0.3.12 or newer compatible SDK." }
 }
 if (!(Select-String -LiteralPath $state -Pattern 'pub fn state_claim_client' -Quiet)) { throw 'SDK lacks separate state domains.' }
 $env:MARROW_SDK = $Sdk
@@ -21,7 +21,7 @@ New-Item -ItemType Directory -Path $out -Force | Out-Null
 $stageRoot = Join-Path $out ('.stage-' + [Guid]::NewGuid().ToString('N'))
 $stage = Join-Path $stageRoot 'jade_marrow'
 $assetRoot = Join-Path $stageRoot 'vfs'
-$tempClot = Join-Path $out 'Jade-Marrow-0.0.20-MC26.4.1.pending.clot'
+$tempClot = Join-Path $out 'Jade-Marrow-0.0.21-MC26.4.1.pending.clot'
 Push-Location $root
 try {
     & marrow test $source --all-errors

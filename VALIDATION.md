@@ -1,3 +1,7 @@
+# v0.0.21 development checks
+
+Marrow 0.3.12 and Blood 0.0.23 passed 68 tests, including sign rotation, offset and simulated front/back text. Both build modes emitted the same seven bindings. Prism reached the Minecraft 26.4.1 render thread. Compare standing, wall and hanging signs from both sides with Shift and Lite, blank lines, long text, filtering, 16 rotations and a detached camera. Check icons at 0.75x, 1.5x and 2x and verify committed settings after restart.
+
 ## Registry compatibility
 
 The 0.0.20 source passed local MarrowMC/registry validation for metadata, ZIP safety, layer sizes, BLAKE3 and manifest agreement. Marrow #1010 produced identical seven-entry content tables with and without export. Public downloads and registry CI remain unverified.

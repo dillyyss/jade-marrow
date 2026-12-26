@@ -1,3 +1,7 @@
+# Marrow 0.3.12
+
+[Issue #1145](https://github.com/MarrowMC/marrow/issues/1145) requests base attributes, age locks, tadpole growth and breeding state. The released host uses effective values for horse speed and jump. Declarative keybindings are available in the released SDK.
+
 # v0.0.19 outstanding SDK requests
 
 Marrow 0.3.8 typed block/entity inspection enabled initial server-backed providers; 0.3.9 adds other APIs and fixes dedicated-server startup. Remaining high-priority gaps: exact vanilla client crosshair with fluid modes; authoritative client-visible max health/armor/frozen state for vanilla servers; exact server block/entity target and reach eligibility (including original deviation/spectator handling); true live tick rate; exact comparator stored output; trial-spawner cooldown and display entity/custom name; client/server component-aware inventory serialization and exact eligibility; typed age lock, breeding, ownership display, base horse attributes and special mob fields; native narrator and rich text; original animation snapshots and timing. Do not transmit arbitrary NBT merely because it is readable. Declarative keybinds merged upstream. Awaiting a released registry runtime. See ISSUE-registry-keybinds.md.

@@ -1,14 +1,15 @@
-# Current v0.0.20 parity status — protocol v4 development build
+# Current v0.0.21 parity status — protocol v4 development build
 
 Marrow 0.3.8 passed 53/53 tests on the extracted baseline. After the accessibility title changes, 55/55 passed with zero refusals. Both standalone builds passed fuse and inspect. Prism launched Minecraft 26.4.1 using the baseline path. In-world checks and the revised build remain unverified in game.
 
-**Provider coverage is 28/63 (44.4%).** Count each *Provider.java file under the pinned Jade addon directory once. Code present includes partial implementations. No entry earns a parity check until verified. This count excludes UI, integrations outside addon, networking and rendering infrastructure.
+**Provider coverage is 29/63 (46.0%).** Count each *Provider.java file under the pinned Jade addon directory once. Code present includes partial implementations. No entry earns a parity check until verified. This count excludes UI, integrations outside addon, networking and rendering infrastructure.
 
 [Source checklist](SOURCE-AUDIT.md) | [Registry keybind issue](https://github.com/MarrowMC/marrow/issues/1001)
 
 | Provider | Current status |
 |---|---|
 | Beehive | Prior hive occupancy and local honey; v4 protocol extended, re-test required. |
+| SignProvider | Front and back, four lines, Shift labels. Plain mirrored text only. Exact boundary angles and filtered messages need live comparison. |
 | HopperLockProvider | Server actual enabled state -> required title replacement when redstone or accessibility setting enabled. |
 | BrewingStandProvider | Server fuel / remaining ticks and original small blaze-powder and clock row; 20 TPS baseline, vanilla limits, style/layout comparison pending. |
 | MobSpawnerProvider | Ordinary spawner entity-type title from server typed inspection; custom display names, trial spawner, minecart and cooldown absent. |
@@ -19,7 +20,7 @@ Marrow 0.3.8 passed 53/53 tests on the extracted baseline. After the accessibili
 | EntityDetailsProvider | Baby and charged creeper titles. Other special states pending. |
 | Other server providers | Comparator, owner, age/breeding, effects, horse stats, jukebox, trial spawners, etc. pending. |
 | All other original Jade features | See historical inventory below; not all implemented, no full 1:1 claim. |
-| Native registry distribution | Community CI content export restriction remains unresolved. Direct GitHub release source prepared. |
+| Native registry distribution | 0.0.20 accepted in registry PR #173. The 0.0.21 manifest declares seven native keybinds directly. |
 
 Previous v0.0.18 tests and reported working hotfix are the baseline, not a test of v0.0.19.
 

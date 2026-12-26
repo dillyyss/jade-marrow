@@ -8,12 +8,12 @@ Look at a block or mob to see its name, where it comes from and what it is doing
 
 | Minecraft | Marrow used for testing | Development build | License |
 |---|---|---|---|
-| 26.4.1 | 0.3.11 | 0.0.20 | [CC-BY-NC-SA-4.0](LICENSE) |
+| 26.4.1 | 0.3.12 | 0.0.21 | [CC-BY-NC-SA-4.0](LICENSE) |
 
 ## What you can see
 
 - **Blocks** · Crop maturity, honey, redstone states, note blocks and breaking progress.
-- **Entities** · Player health and armor, item tooltips, armor stand equipment and accessibility labels.
+- **Entities** · Player health and armor, item tooltips, armor stand equipment and accessibility labels. Enable Sign Content to read the side of a sign facing you. Hold Show Details for numbered lines.
 - **With a matching server** · Mob health, hive occupants, hopper locks, brewing timers, ordinary spawners, calibrated sculk input, furnace progress and basic storage previews.
 - **Customization** · Seven bundled themes, four profiles, scale, position, Lite mode and localized settings.
 
@@ -32,19 +32,19 @@ Rebind these in Minecraft Controls. See [configuration](CONFIGURATION.md) for pr
 
 ## Install
 
-Check [GitHub Releases](https://github.com/dillyyss/jade-marrow/releases) for published builds. The registry listing is pending. If a Windows x86-64 release includes a standalone `.clot`, close Minecraft, verify the supplied SHA-256 checksum and mount that file once in your Marrow instance. The `.marrow` and assets ZIP are distribution layers.
+Check [GitHub Releases](https://github.com/dillyyss/jade-marrow/releases) for published builds. The [community registry entry](https://github.com/MarrowMC/registry/blob/main/mods/jade-marrow.json) was accepted for 0.0.20. The source on main is the next development build. If a Windows x86-64 release includes a standalone `.clot`, close Minecraft, verify the supplied SHA-256 checksum and mount that file once in your Marrow instance. The `.marrow` and assets ZIP are distribution layers.
 
 Install matching protocol v4 builds on both endpoints to enable server providers. Other servers get the local HUD only. Java Jade uses a different protocol. [Networking and privacy](NETWORKING.md)
 
 ## Build from source
 
-With Marrow 0.3.11, its SDK and Blood 0.0.23 installed on Windows, run the following from this repository.
+With Marrow 0.3.12, its SDK and Blood 0.0.23 installed on Windows, run the following from this repository.
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\Build-Jade.ps1
 ```
 
-The script tests, compiles and inspects `build/Jade-Marrow-0.0.20-MC26.4.1.clot`. The current build passed 66 automated tests, including Marrow simulations. In-world and multiplayer comparisons are pending. [Validation](VALIDATION.md) · [Registry and release process](RELEASE-GUIDE.md)
+The script tests, compiles and inspects `build/Jade-Marrow-0.0.21-MC26.4.1.clot`. The current build passed 68 automated tests, including Marrow simulations. In-world and multiplayer comparisons are pending. [Validation](VALIDATION.md) · [Registry and release process](RELEASE-GUIDE.md)
 
 ## Credits and licensing
 

@@ -3,7 +3,7 @@ namespace jade_marrow
 // Unofficial partial Blood adaptation of Jade by Snownee and contributors.
 // Upstream commit c89c81074bc55a41ee8d31644d1f901c320d2f91; CC BY-NC-SA 4.0.
 // Layout: BoxStyle, BoxElementImpl, TextElementImpl, ItemStackElement, WailaConfig.
-// Minecraft 26.4.1 / Marrow 0.3.9+. No server commands or world mutation.
+// Minecraft 26.4.1 / Marrow 0.3.12+. No server commands or world mutation.
 // v0.0.8: staged position adjustment from PreviewOptionsScreen.
 // Still a partial port; rendering of config widgets and full GUI parity are unverified.
 priv fn decode(raw: [u8]) -> str {
@@ -471,6 +471,7 @@ priv fn profile_copy_settings(src: u32, dst: u32) needs { marrow.Save } {
     profile_copy_setting(src, dst, "plugin.jade_access.block", "true")
     profile_copy_setting(src, dst, "plugin.jade_access.entity", "true")
     profile_copy_setting(src, dst, "plugin.jade_access.held_item", "true")
+    profile_copy_setting(src, dst, "plugin.jade_access.sign", "true")
     profile_copy_setting(src, dst, "accessibility.alwaysListMode", "false")
     profile_copy_setting(src, dst, "plugin.minecraft.harvest_tool", "true")
     profile_copy_setting(src, dst, "plugin.jade.registry_name.special", "false")
@@ -595,10 +596,10 @@ priv fn target_icon(id: str, stack: marrow.ItemView, x: f32, y: f32, h: f32, sca
         let (top, _, left, _) = theme_padding(active_theme())
         let item: marrow.ItemView = stack
         item.count = 1u32
-        marrow.Ui.item(id, item, scaled_rect(x + left + 1.0f32, y + top, 8.0f32, 8.0f32, scale))
+        marrow.Ui.item_ex(id, item, scaled_rect(x + left + 1.0f32, y + top, 8.0f32, 8.0f32, scale), 0xFFFFFFFFu32, marrow.UI_ITEM_FLAG_EXACT_SIZE | marrow.UI_ITEM_FLAG_NO_DECORATIONS)
     } else {
         let (ix, iy) = icon_origin(x, y, h)
-        marrow.Ui.item(id, stack, scaled_rect(ix, iy, 16.0f32, 16.0f32, scale))
+        marrow.Ui.item_ex(id, stack, scaled_rect(ix, iy, 16.0f32, 16.0f32, scale), 0xFFFFFFFFu32, marrow.UI_ITEM_FLAG_EXACT_SIZE)
     }
 }
 
@@ -1141,6 +1142,15 @@ priv fn draw_block(v: marrow.PlayerVitals) needs { marrow.Assets, marrow.Core, m
         let cls: str = access_class(state)
         title = access_block_title(cls, id, raw, title)
         extra_rows = access_block_rows(cls, id, raw)
+        if (cls == "StandingSignBlock" || cls == "CeilingHangingSignBlock" || cls == "WallSignBlock" || cls == "WallHangingSignBlock") && enabled("plugin.jade_access.sign", "true") {
+            if marrow.WorldRead.player_pose(marrow.LOCAL_PLAYER_ID) is .Some((pos, _, _)) {
+                if jade_sign_side(cls, raw, pos.x - v.target_bx.to_f64() - 0.5f64, pos.z - v.target_bz.to_f64() - 0.5f64) is .Some(front) {
+                    if jade_sign_rows(dim, v.target_bx, v.target_by, v.target_bz, front, marrow.Input.keybind_down(prim.id_hash_full("jade:show_details")), extra_rows[1u64]) is .Some(lines) {
+                        extra_rows = lines
+                    }
+                }
+            }
+        }
     }
     let show_state: bool = if id == "minecraft:note_block" { enabled("plugin.minecraft.note_block", "true") } else if id == "minecraft:tnt" { enabled("plugin.minecraft.tnt_stability", "true") } else { enabled("plugin.minecraft.redstone", "true") }
     let (initial_prefix, initial_value, initial_color) = if show_state { state_detail(id, raw) } else { ("", "", 0xFFFFFFFFu32) }
@@ -1512,7 +1522,7 @@ priv fn armor_stand(v: marrow.PlayerVitals, title: str, owner: str, extra_rows: 
         if marrow.stack_handle_is_empty(stack) { continue }
         let name: str = item_name(stack.key.bits, (stack.aux_val & 0xFFFFFFFFu64).to_u32())
         if name.len() == 0u64 { continue }
-        marrow.Ui.item("jade.equipment.${i}", stack_view(stack), scaled_rect(tx + 1.0f32, yy, 8.0f32, 8.0f32, scale))
+        marrow.Ui.item_ex("jade.equipment.${i}", stack_view(stack), scaled_rect(tx + 1.0f32, yy, 8.0f32, 8.0f32, scale), 0xFFFFFFFFu32, marrow.UI_ITEM_FLAG_EXACT_SIZE | marrow.UI_ITEM_FLAG_NO_DECORATIONS)
         hud_text("jade.equipment.name.${i}", name, tx + label_x, yy, 0xA0A0A0FFu32, marrow.GLYPH_FLAG_SHADOW, scale)
         yy += line
     }
@@ -1621,6 +1631,7 @@ priv fn cfg_copy_page(page: str, commit: bool) needs { marrow.Save } {
         cfg_copy("plugin.jade_access.block", "true", commit)
         cfg_copy("plugin.jade_access.entity", "true", commit)
         cfg_copy("plugin.jade_access.held_item", "true", commit)
+        cfg_copy("plugin.jade_access.sign", "true", commit)
         cfg_copy("plugin.jade.mod_name", "on", commit)
         cfg_copy("plugin.jade.registry_name", "off", commit)
         cfg_copy("plugin.jade.block_face", "false", commit)
@@ -1722,6 +1733,7 @@ priv fn cfg_local_label(label: str) -> str needs { marrow.Assets } {
     else if label == "Block Details" { key = "config.jade.plugin_jade_access.block" }
     else if label == "Entity Details" { key = "config.jade.plugin_jade_access.entity" }
     else if label == "Entity Held Item" { key = "config.jade.plugin_jade_access.held_item" }
+    else if label == "Sign Content" { key = "config.jade.plugin_jade_access.sign" }
     else if label == "General" { key = "config.jade.general" }
     else if label == "Profiles" { key = "config.jade.profiles" }
     else if label == "Enabled" { key = "config.jade.display_tooltip" }
@@ -2041,6 +2053,7 @@ priv fn cfg_options(page: str, x: f32, y: f32, w: f32, query: str, draw: bool) -
             h += cfg_bool("plugin.jade_access.block", "true", "Block Details", x, y + h, w, query, draw)
             h += cfg_bool("plugin.jade_access.entity", "true", "Entity Details", x, y + h, w, query, draw)
             h += cfg_bool("plugin.jade_access.held_item", "true", "Entity Held Item", x, y + h, w, query, draw)
+            h += cfg_bool("plugin.jade_access.sign", "true", "Sign Content", x, y + h, w, query, draw)
         }
     }
     h
@@ -2300,7 +2313,7 @@ priv fn adjust_preview(vw: f32, vh: f32) needs { marrow.Assets, marrow.Ui, marro
         stack.id = "minecraft:grass_block"
         stack.count = 1u32
         let iy: f32 = if icon_mode == "centered" { y / scale + pt + std.f32.floor(std.num.max(0.0f32, logical_h - pt - pb - 18.0f32) / 2.0f32) + 1.0f32 } else { y / scale + pt + 1.0f32 }
-        marrow.Ui.item("jade.adjust.icon", stack, scaled_rect(x / scale + pl + 1.0f32, iy, 16.0f32, 16.0f32, scale))
+        marrow.Ui.item_ex("jade.adjust.icon", stack, scaled_rect(x / scale + pl + 1.0f32, iy, 16.0f32, 16.0f32, scale), 0xFFFFFFFFu32, marrow.UI_ITEM_FLAG_EXACT_SIZE)
     }
 
 }
@@ -2341,6 +2354,7 @@ priv fn cfg_screen() needs { marrow.Assets, marrow.Ui, marrow.Save, marrow.Input
     marrow.Ui.pop_clip()
     if cfg_button("jade.config.save", "Save & Quit", marrow.rect(vw - 100.0f32, vh - 25.0f32, 90.0f32, 20.0f32), 0xB9F6CAFFu32) {
         if page == "profiles" { profile_commit() } else { cfg_copy_page(page, true) }
+        let _: bool = marrow.Save.cfg_flush()
         cfg_page("home")
     }
     if cfg_button("jade.config.cancel", "Cancel", marrow.rect(vw - 195.0f32, vh - 25.0f32, 90.0f32, 20.0f32), 0xFFFFFFFFu32) { cfg_page("home") }
@@ -2363,6 +2377,7 @@ pub fn jade_controls_tick() needs { marrow.Core, marrow.Ui, marrow.Save, marrow.
         if profile_get("general.displayMode", "toggle") == "toggle" {
             let current: bool = enabled("general.displayTooltip", "true")
             profile_set("general.displayTooltip", if current { "false" } else { "true" })
+            let _: bool = marrow.Save.cfg_flush()
             let effective: bool = enabled("general.displayTooltip", "true")
             if effective { marrow.Core.log(.Info, "[Jade] Show Overlay: enabled") }
             else { marrow.Core.log(.Info, "[Jade] Show Overlay: disabled") }
@@ -2375,6 +2390,7 @@ pub fn jade_controls_tick() needs { marrow.Core, marrow.Ui, marrow.Save, marrow.
         for i in 0u32..4u32 {
             if marrow.Input.keybind_just_pressed(prim.id_hash_full("jade:profile.${i}")) {
                 marrow.Save.cfg_set("profileIndex", "${i}")
+                let _: bool = marrow.Save.cfg_flush()
             }
         }
     }
@@ -2744,14 +2760,14 @@ priv fn brewing_draw(fuel: u32, ticks: u32, x: f32, y: f32, scale: f32) needs { 
     let item: marrow.ItemView = marrow.item_view_empty()
     item.id = "minecraft:blaze_powder"
     item.count = 1u32
-    marrow.Ui.item("jade.brew.fuel.icon", item, scaled_rect(x, y - 1.0f32, 8.0f32, 8.0f32, scale))
+    marrow.Ui.item_ex("jade.brew.fuel.icon", item, scaled_rect(x, y - 1.0f32, 8.0f32, 8.0f32, scale), 0xFFFFFFFFu32, marrow.UI_ITEM_FLAG_EXACT_SIZE | marrow.UI_ITEM_FLAG_NO_DECORATIONS)
     hud_text("jade.brew.fuel", "${fuel}", x + icon_w, y, 0xFFFFFFFFu32, marrow.GLYPH_FLAG_SHADOW, scale)
     if ticks > 0u32 {
         let next: f32 = x + icon_w + marrow.Ui.measure_text("${fuel}", 0u8, 1.0f32, marrow.GLYPH_FLAG_SHADOW) + 5.0f32
         let clock: marrow.ItemView = marrow.item_view_empty()
         clock.id = "minecraft:clock"
         clock.count = 1u32
-        marrow.Ui.item("jade.brew.clock.icon", clock, scaled_rect(next, y - 1.0f32, 8.0f32, 8.0f32, scale))
+        marrow.Ui.item_ex("jade.brew.clock.icon", clock, scaled_rect(next, y - 1.0f32, 8.0f32, 8.0f32, scale), 0xFFFFFFFFu32, marrow.UI_ITEM_FLAG_EXACT_SIZE | marrow.UI_ITEM_FLAG_NO_DECORATIONS)
         hud_text("jade.brew.time", brewing_time(ticks), next + icon_w, y, 0xFFFFFFFFu32, marrow.GLYPH_FLAG_SHADOW, scale)
     }
 }
@@ -3133,5 +3149,66 @@ test "SimHost inventory grid respects normal and held detail limits and profile 
         assert ji_layout(inv, 0.0f32, 0.0f32, 1.0f32, false) == (72.0f32, 54.0f32)
         marrow.Save.cfg_set("profiles.3.plugin.minecraft.item_storage", "false")
         assert !jade_block_kind_enabled(9u32)
+    }
+}
+
+// SignProvider uses the player's side of the sign, independent of hit face.
+// Rotation segments start at south and advance clockwise by 22.5 degrees.
+priv fn jade_sign_side(cls: str, raw: str, dx: f64, dz: f64) -> Option<bool> {
+    if !std.f64.is_finite(dx) || !std.f64.is_finite(dz) { return .None }
+    if cls == "WallSignBlock" || cls == "WallHangingSignBlock" {
+        // A regular wall sign occupies the two pixels against its support.
+        let inset: f64 = if cls == "WallSignBlock" { 0.4375f64 } else { 0.0f64 }
+        let face: str = state_property(raw, "facing")
+        if face == "north" { return .Some(dz <= inset) }
+        if face == "south" { return .Some(dz >= -inset) }
+        if face == "east" { return .Some(dx >= -inset) }
+        if face == "west" { return .Some(dx <= inset) }
+        return .None
+    }
+    if cls != "StandingSignBlock" && cls != "CeilingHangingSignBlock" { return .None }
+    let .Some(rot) = small_uint(state_property(raw, "rotation")) else { return .None }
+    if rot >= 16u32 { return .None }
+    let sin: [f64; 16] = [0.0f64, 0.3826834323650898f64, 0.7071067811865476f64, 0.9238795325112867f64,
+        1.0f64, 0.9238795325112867f64, 0.7071067811865476f64, 0.3826834323650898f64,
+        0.0f64, -0.3826834323650898f64, -0.7071067811865476f64, -0.9238795325112867f64,
+        -1.0f64, -0.9238795325112867f64, -0.7071067811865476f64, -0.3826834323650898f64]
+    .Some(dz * sin[((rot + 4u32) % 16u32).to_u64()] >= dx * sin[rot.to_u64()])
+}
+priv fn jade_sign_rows(dim: i32, x: i32, y: i32, z: i32, front: bool, details: bool, facing: str) -> Option<[str; 6]> needs { marrow.WorldRead, marrow.Assets } {
+    let rows: [str; 6] = ["", "", "", "", "", facing.clone()]
+    rows[0u64] = if front { tr("jade.access.sign.front", "Front:") } else { tr("jade.access.sign.back", "Back:") }
+    let fallback: [str; 4] = ["First line: %s", "Second line: %s", "Third line: %s", "Fourth line: %s"]
+    let buf: [u8; 512] = [0u8; 512]
+    for i in 0u32..4u32 {
+        let .Some(n) = marrow.WorldRead.sign_text(dim, x, y, z, front, i, mut buf) else { return .None }
+        if n > 512u32 { return .None }
+        let msg: str = decode(buf[0u64..n.to_u64()])
+        if n > 0u32 && msg.len() == 0u64 { return .None }
+        let number: u64 = i.to_u64() + 1u64
+        rows[number] = if details { format_one(tr("jade.access.sign.line${number}", fallback[i.to_u64()]), msg) } else if n == 0u32 { " " } else { msg.clone() }
+    }
+    .Some(rows)
+}
+test "sign side uses sixteen rotations and the ordinary wall hitbox offset" {
+    assert jade_sign_side("StandingSignBlock", "a[rotation=0]", 0.0f64, 2.0f64) == .Some(true)
+    assert jade_sign_side("CeilingHangingSignBlock", "a[rotation=12]", -1.0f64, 0.0f64) == .Some(false)
+    assert jade_sign_side("StandingSignBlock", "a[rotation=2]", 1.0f64, 1.0f64) == .Some(true)
+    assert jade_sign_side("StandingSignBlock", "a[rotation=16]", 0.0f64, 1.0f64) is .None
+    assert jade_sign_side("WallSignBlock", "a[facing=north]", 0.0f64, 0.25f64) == .Some(true)
+    assert jade_sign_side("WallHangingSignBlock", "a[facing=north]", 0.0f64, 0.25f64) == .Some(false)
+    assert jade_sign_side("ChestBlock", "a[facing=east]", 1.0f64, 0.0f64) is .None
+}
+test "SimHost sign reads only chosen side and labels empty lines in details" {
+    let sim: std.sync.Shared<std.sync.Mutex<marrow.SimState>> = marrow.sim_new()
+    defer { marrow.sim_close(move sim) }
+    marrow.sim_set_sign_text(sim, 0i32, 1i32, 64i32, 2i32, true, 0u32, "Hello")
+    marrow.sim_set_sign_text(sim, 0i32, 1i32, 64i32, 2i32, false, 3u32, "世界")
+    provide { marrow.SimHost(sim) } {
+        let .Some(a) = jade_sign_rows(0i32, 1i32, 64i32, 2i32, true, false, "Facing: North") else { assert false; return }
+        assert a[1u64] == "Hello" && a[4u64] == " " && a[5u64] == "Facing: North"
+        let .Some(b) = jade_sign_rows(0i32, 1i32, 64i32, 2i32, false, true, "") else { assert false; return }
+        assert b[1u64] == "First line: " && b[4u64] == "Fourth line: 世界"
+        assert jade_sign_rows(0i32, 2i32, 64i32, 2i32, false, true, "") is .None
     }
 }

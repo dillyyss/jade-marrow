@@ -1,11 +1,20 @@
 Mod {
     id: "jade-marrow"
     name: "Jade (Unofficial Marrow Edition)"
-    version: "0.0.20"
-    sdk: "^0.3.9"
+    version: "0.0.21"
+    sdk: "^0.3.12"
     side: .Both
     mc: ["26.4.1"]
     caps: [.Hud, .WorldRead, .Input, .Save, .Assets, .Net]
     hooks: [.ClientTick, .ServerTick, .Hud2d, .Shutdown]
+    keybinds: [
+        Keybind { id: "jade:config", category: "jade:main", default_key: 320, context: .InGame },
+        Keybind { id: "jade:show_overlay", category: "jade:main", default_key: 321, context: .InGame },
+        Keybind { id: "jade:show_details", category: "jade:main", default_key: 340, context: .InGame },
+        Keybind { id: "jade:profile.0", category: "jade:main", context: .InGame },
+        Keybind { id: "jade:profile.1", category: "jade:main", context: .InGame },
+        Keybind { id: "jade:profile.2", category: "jade:main", context: .InGame },
+        Keybind { id: "jade:profile.3", category: "jade:main", context: .InGame },
+    ]
     deps: []
 }

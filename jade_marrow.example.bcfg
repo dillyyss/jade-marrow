@@ -55,6 +55,7 @@ accessibility.enableAccessibilityPlugin = false
 plugin.jade_access.block = true
 plugin.jade_access.entity = true
 plugin.jade_access.held_item = true
+plugin.jade_access.sign = true
 
 # v0.0.18: BeehiveProvider
 plugin.minecraft.beehive = true

@@ -1,4 +1,4 @@
-**Resolved upstream in [#1010](https://github.com/MarrowMC/marrow/pull/1010).** [Issue #1001](https://github.com/MarrowMC/marrow/issues/1001) is closed. Registry runtime rollout is still pending. See [release checks](RELEASE-GUIDE.md).
+**Resolved upstream in [#1010](https://github.com/MarrowMC/marrow/pull/1010).** [Issue #1001](https://github.com/MarrowMC/marrow/issues/1001) is closed. Marrow 0.3.12 shipped the feature. Registry PR #173 was merged. See [release checks](RELEASE-GUIDE.md).
 
 ### Community registry: safe declarative native keybind definitions with `--no-export-content`
 

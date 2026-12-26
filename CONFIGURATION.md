@@ -1,3 +1,7 @@
+# v0.0.21 additions
+
+Sign Content (plugin.jade_access.sign) defaults to true inside the optional accessibility plugin. It is profile-scoped. Hold Show Details to label all four lines. If the selected side is unavailable the provider omits its rows.
+
 # v0.0.20 additions
 
 Furnace Contents and Item Storage default on. Normal Amount defaults to 9 and Detailed Amount to 54 (both 0–54). Holding Show Details selects Detailed Amount. Zero skips storage requests. The default Show Name Threshold of 5 switches to a grid at five distinct groups. Zero always shows names. Items per Line defaults to 9 (3–27). Sort by Count defaults off and uses stable descending counts when enabled. Each option is profile-scoped. Calibrated input uses Redstone Info. Baby and charged titles use Accessibility and Entity Details.

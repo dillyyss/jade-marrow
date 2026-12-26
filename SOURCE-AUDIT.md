@@ -47,7 +47,7 @@
 - [ ] [HeldItemProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/access/HeldItemProvider.java) **Code present.**
 - [ ] [NpcDescriptionProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/access/NpcDescriptionProvider.java)
 - [ ] [package-info](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/access/package-info.java)
-- [ ] [SignProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/access/SignProvider.java)
+- [ ] [SignProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/access/SignProvider.java) **Code present.** Client sign text and side selection. Verify formatted text, filtering and edge angles in game.
 
 ## src/main/java/snownee/jade/addon/core
 
