@@ -466,6 +466,7 @@ priv fn profile_copy_settings(src: u32, dst: u32) needs { marrow.Save } {
     profile_copy_setting(src, dst, "plugin.minecraft.entity_health", "true")
     profile_copy_setting(src, dst, "plugin.minecraft.entity_armor", "true")
     profile_copy_setting(src, dst, "plugin.minecraft.armor_stand", "true")
+    profile_copy_setting(src, dst, "plugin.minecraft.item_frame", "true")
     profile_copy_setting(src, dst, "plugin.minecraft.pet_armor", "show_damageable")
     profile_copy_setting(src, dst, "plugin.minecraft.item_tooltip", "true")
     profile_copy_setting(src, dst, "general.builtinCamouflage", "true")
@@ -474,6 +475,7 @@ priv fn profile_copy_settings(src: u32, dst: u32) needs { marrow.Save } {
     profile_copy_setting(src, dst, "accessibility.enableAccessibilityPlugin", "false")
     profile_copy_setting(src, dst, "plugin.jade_access.block", "true")
     profile_copy_setting(src, dst, "plugin.jade_access.entity", "true")
+    profile_copy_setting(src, dst, "plugin.jade_access.entity_variant", "true")
     profile_copy_setting(src, dst, "plugin.jade_access.held_item", "true")
     profile_copy_setting(src, dst, "plugin.jade_access.sign", "true")
     profile_copy_setting(src, dst, "accessibility.alwaysListMode", "false")
@@ -1505,7 +1507,7 @@ priv fn dropped_item(v: marrow.PlayerVitals) needs { marrow.Assets, marrow.World
 // HeldItemProvider and the passenger part of EntityDetailsBodyProvider.
 // The supplied SDK lacks a LivingEntity flag; positive health is a conservative
 // eligibility check. Missing/unmirrored stacks are omitted, not invented.
-priv fn access_entity_rows(v: marrow.PlayerVitals, living: bool) -> [str; 6] needs { marrow.Assets, marrow.WorldRead, marrow.Save } {
+priv fn access_entity_rows(v: marrow.PlayerVitals, living: bool, id: str) -> [str; 6] needs { marrow.Assets, marrow.WorldRead, marrow.Save, marrow.Input } {
     if !enabled("accessibility.enableAccessibilityPlugin", "false") { return ["", "", "", "", "", ""] }
     let main: str = ""
     let off: str = ""
@@ -1527,7 +1529,10 @@ priv fn access_entity_rows(v: marrow.PlayerVitals, living: bool) -> [str; 6] nee
         let count: u32 = marrow.WorldRead.entity_passengers(v.target_entity, mut riders)
         if count > 0u32 && count < 64u32 { passengers = access_number("${count}", "jade.access.entity.passengers", "Passengers: {0}") }
     }
-    [main, off, passengers, "", "", ""]
+    let variant: str = if living && enabled("plugin.jade_access.entity_variant", "true") {
+        variant_row(v.target_entity, id, enabled("plugin.jade.registry_name.special", "false"), marrow.Input.keybind_down(prim.id_hash_full("jade:show_details")))
+    } else { "" }
+    [variant, main, off, passengers, "", ""]
 }
 
 priv fn armor_stand(v: marrow.PlayerVitals, title: str, owner: str, extra_rows: [str; 6]) needs { marrow.Assets, marrow.WorldRead, marrow.Ui, marrow.Save, marrow.Input, marrow.Core } {
@@ -1615,7 +1620,12 @@ priv fn draw_entity(v: marrow.PlayerVitals) needs { marrow.Assets, marrow.WorldR
         if charged { title = access_title_part(title, "jade.access.creeper.powered", "Charged {0}") }
         if baby { title = access_title_part(title, "jade.access.entity.baby", "Baby {0}") }
     }
-    let extra_rows: [str; 6] = access_entity_rows(v, info.health > 0.0f32)
+    let extra_rows: [str; 6] = access_entity_rows(v, info.health > 0.0f32, id)
+    if frame_type(id) {
+        let name: str = if enabled("plugin.minecraft.item_frame", "true") { framed_item_name(v.target_entity) } else { "" }
+        let _ = panel(v, id, "", title, owner, "", name, 0xFFFFFFFFu32, "", "", 0xFFFFFFFFu32, false, 0.0f32, 0.0f32, "", false, extra_rows)
+        return
+    }
     if id == "minecraft:armor_stand" && enabled("plugin.minecraft.armor_stand", "true") { armor_stand(v, title, owner, extra_rows)
         return }
     if id == "minecraft:player" {
@@ -1678,6 +1688,7 @@ priv fn cfg_copy_page(page: str, commit: bool) needs { marrow.Save } {
     if page == "plugins" {
         cfg_copy("plugin.jade_access.block", "true", commit)
         cfg_copy("plugin.jade_access.entity", "true", commit)
+        cfg_copy("plugin.jade_access.entity_variant", "true", commit)
         cfg_copy("plugin.jade_access.held_item", "true", commit)
         cfg_copy("plugin.jade_access.sign", "true", commit)
         cfg_copy("plugin.jade.mod_name", "on", commit)
@@ -1710,6 +1721,7 @@ priv fn cfg_copy_page(page: str, commit: bool) needs { marrow.Save } {
         cfg_copy("plugin.minecraft.entity_health", "true", commit)
         cfg_copy("plugin.minecraft.entity_armor", "true", commit)
         cfg_copy("plugin.minecraft.armor_stand", "true", commit)
+        cfg_copy("plugin.minecraft.item_frame", "true", commit)
         cfg_copy("plugin.minecraft.pet_armor", "show_damageable", commit)
         cfg_copy("plugin.minecraft.item_tooltip", "true", commit)
         cfg_copy("plugin.jade.registry_name.special", "false", commit)
@@ -1784,6 +1796,7 @@ priv fn cfg_local_label(label: str) -> str needs { marrow.Assets } {
     else if label == "Accessibility Plugin" { key = "config.jade.accessibility_plugin" }
     else if label == "Block Details" { key = "config.jade.plugin_jade_access.block" }
     else if label == "Entity Details" { key = "config.jade.plugin_jade_access.entity" }
+    else if label == "Entity Variant" { key = "config.jade.plugin_jade_access.entity_variant" }
     else if label == "Entity Held Item" { key = "config.jade.plugin_jade_access.held_item" }
     else if label == "Sign Content" { key = "config.jade.plugin_jade_access.sign" }
     else if label == "General" { key = "config.jade.general" }
@@ -1851,6 +1864,7 @@ priv fn cfg_local_label(label: str) -> str needs { marrow.Assets } {
     else if label == "Icons per Line" { key = "config.jade.plugin_minecraft.entity_health.icons_per_line" }
     else if label == "Show Fractions" { key = "config.jade.plugin_minecraft.entity_health.show_fractions" }
     else if label == "Armor Stand" { key = "config.jade.plugin_minecraft.armor_stand" }
+    else if label == "Item Frame" { key = "config.jade.plugin_minecraft.item_frame" }
     else if label == "Pet Armor" { key = "config.jade.plugin_minecraft.pet_armor" }
     else if label == "Item Description" { key = "config.jade.plugin_minecraft.item_tooltip" }
     else if label == "Dark" { key = "jade.theme.jade.dark" }
@@ -2106,6 +2120,7 @@ priv fn cfg_options(page: str, x: f32, y: f32, w: f32, query: str, draw: bool) -
         h += cfg_bool("plugin.minecraft.entity_armor", "true", "Entity Armor", x, y + h, w, query, draw)
         h += cfg_int_slider("plugin.minecraft.entity_armor.max_for_render", 20u32, 0u32, 200u32, "Max Armors for Render", x, y + h, w, query, draw)
         h += cfg_bool("plugin.minecraft.armor_stand", "true", "Armor Stand", x, y + h, w, query, draw)
+        h += cfg_bool("plugin.minecraft.item_frame", "true", "Item Frame", x, y + h, w, query, draw)
         {
             let choices: [str; 3] = ["off", "show_all", "show_damageable"]
             let labels: [str; 3] = [tr("tooltip.jade.state_off", "Off"), tr("config.jade.plugin_minecraft.pet_armor_show_all", "Show All"), tr("config.jade.plugin_minecraft.pet_armor_show_damageable", "Show Damageable")]
@@ -2116,6 +2131,7 @@ priv fn cfg_options(page: str, x: f32, y: f32, w: f32, query: str, draw: bool) -
             h += cfg_heading("Accessibility", x, y + h, w, query, draw)
             h += cfg_bool("plugin.jade_access.block", "true", "Block Details", x, y + h, w, query, draw)
             h += cfg_bool("plugin.jade_access.entity", "true", "Entity Details", x, y + h, w, query, draw)
+            h += cfg_bool("plugin.jade_access.entity_variant", "true", "Entity Variant", x, y + h, w, query, draw)
             h += cfg_bool("plugin.jade_access.held_item", "true", "Entity Held Item", x, y + h, w, query, draw)
             h += cfg_bool("plugin.jade_access.sign", "true", "Sign Content", x, y + h, w, query, draw)
         }
@@ -3314,14 +3330,16 @@ priv fn jade_head_literal(name: str) -> bool {
     }
     false
 }
-priv fn jade_plain_label(name: str) -> str {
+priv fn jade_plain_label(name: str) -> str { jade_strip_codes(name, true) }
+// DisplayHelper.stripColor removes only legacy color codes, preserving styles.
+priv fn jade_strip_codes(name: str, strip_styles: bool) -> str {
     let raw: [u8] = name
     let out: std.bytes.Bytes = std.bytes.Bytes.new()
     let i: u64 = 0u64
     while i < raw.len() {
         if raw[i] == 194u8 && i + 2u64 < raw.len() && raw[i+1u64] == 167u8 {
             let code: u8 = cfg_ascii_lower(raw[i+2u64])
-            if (code >= 48u8 && code <= 57u8) || (code >= 97u8 && code <= 102u8) || (code >= 107u8 && code <= 111u8) || code == 114u8 {
+            if (code >= 48u8 && code <= 57u8) || (code >= 97u8 && code <= 102u8) || (strip_styles && ((code >= 107u8 && code <= 111u8) || code == 114u8)) {
                 i += 3u64
                 continue
             }
@@ -3424,5 +3442,139 @@ test "sim pet armor reads only BODY and respects mode and custom display names" 
         assert hidden == ""
         let (_, shown) = pet_row(entity,"show_all")
         assert shown == "Scout"
+    }
+}
+
+priv fn frame_type(id: str) -> bool {
+    id == "minecraft:item_frame" || id == "minecraft:glow_item_frame"
+}
+// Mc264EntityExtras.readStacks places ItemFrame.getItem() in slot zero.
+priv fn framed_item_name(entity: ai.EntityId) -> str needs { marrow.WorldRead } {
+    let stack: marrow.StackHandle = marrow.WorldRead.entity_item(entity, marrow.ENTITY_HAND_MAIN)
+    if marrow.stack_handle_is_empty(stack) { return "" }
+    jade_strip_codes(item_name(stack.key.bits, (stack.aux_val & 0xFFFFFFFFu64).to_u32()), false)
+}
+test "item frame targets and Jade legacy color filtering" {
+    assert frame_type("minecraft:item_frame") && frame_type("minecraft:glow_item_frame")
+    assert !frame_type("minecraft:item") && !frame_type("example:item_frame")
+    assert jade_strip_codes("§a世界 §F§lMap§r §9A§", false) == "世界 §lMap§r A§"
+    assert jade_strip_codes("§k§o§n§m§x", false) == "§k§o§n§m§x"
+}
+test "sim glow frame reads only the displayed stack and clears after removal" {
+    let sim: std.sync.Shared<std.sync.Mutex<marrow.SimState>> = marrow.sim_new()
+    defer { marrow.sim_close(move sim) }
+    let entity: ai.EntityId = marrow.sim_add_entity(sim, "minecraft:glow_item_frame", 0i32, marrow.Vec3d { x: 2.0f64, y: 64.0f64, z: 0.0f64 }, 0.375f32, 0.75f32, 1.0f32)
+    let hash: u64 = prim.id_hash_full("minecraft:filled_map")
+    let stack: marrow.StackHandle = marrow.StackHandle { key: resource.key_from_bits(hash), amount: 1i64, aux_val: 2u64 }
+    marrow.sim_set_item_details_for(sim,hash,2u32,marrow.sim_item_details_new(64u32,0u32,0u32,0u64,0u32,"§6Home","§6Home",[],[],"","",[]))
+    marrow.sim_set_entity_item(sim,entity,marrow.ENTITY_HAND_OFF,stack)
+    provide { marrow.SimHost(sim) } { assert framed_item_name(entity) == "" }
+    marrow.sim_set_entity_item(sim,entity,marrow.ENTITY_HAND_MAIN,stack)
+    provide { marrow.SimHost(sim) } { assert framed_item_name(entity) == "Home" }
+    marrow.sim_set_entity_item(sim,entity,marrow.ENTITY_HAND_MAIN,marrow.stack_handle_empty())
+    provide { marrow.SimHost(sim) } { assert framed_item_name(entity) == "" }
+}
+
+ // Mc264BiomeClimate.entityVariantHash uses registry IDs or serialized enum names.
+ // Restrict resolution to verified vanilla forms. No guessing unknown hashes.
+priv fn variant_path(id: str, hash: u64) -> str {
+    if hash == 0u64 { return "" }
+    if id == "minecraft:chicken" || id == "minecraft:cow" || id == "minecraft:pig" || id == "minecraft:frog" {
+        let paths: [str; 3] = ["cold", "temperate", "warm"]
+        return variant_lookup(hash, paths)
+    }
+    if id == "minecraft:wolf" {
+        let paths: [str; 9] = ["ashen", "black", "chestnut", "pale", "rusty", "snowy", "spotted", "striped", "woods"]
+        return variant_lookup(hash, paths)
+    }
+    if id == "minecraft:cat" {
+        let paths: [str; 11] = ["all_black", "black", "british_shorthair", "calico", "jellie", "persian", "ragdoll", "red", "siamese", "tabby", "white"]
+        return variant_lookup(hash, paths)
+    }
+    if id == "minecraft:zombie_nautilus" {
+        let paths: [str; 2] = ["temperate", "warm"]
+        return variant_lookup(hash, paths)
+    }
+    if id == "minecraft:fox" {
+        let paths: [str; 2] = ["red", "snow"]
+        return variant_lookup(hash, paths)
+    }
+    if id == "minecraft:parrot" {
+        let paths: [str; 5] = ["red_blue", "blue", "green", "yellow_blue", "gray"]
+        return variant_lookup(hash, paths)
+    }
+    if id == "minecraft:mooshroom" {
+        let paths: [str; 2] = ["red", "brown"]
+        return variant_lookup(hash, paths)
+    }
+    if id == "minecraft:rabbit" {
+        let paths: [str; 7] = ["brown", "white", "black", "white_splotched", "gold", "salt", "evil"]
+        return variant_lookup(hash, paths)
+    }
+    if id == "minecraft:horse" {
+        let paths: [str; 7] = ["white", "creamy", "chestnut", "brown", "black", "gray", "dark_brown"]
+        return variant_lookup(hash, paths)
+    }
+    if id == "minecraft:llama" || id == "minecraft:trader_llama" {
+        let paths: [str; 4] = ["creamy", "white", "brown", "gray"]
+        return variant_lookup(hash, paths)
+    }
+    if id == "minecraft:axolotl" {
+        let paths: [str; 5] = ["lucy", "wild", "gold", "cyan", "blue"]
+        return variant_lookup(hash, paths)
+    }
+    if id == "minecraft:zombie_villager" {
+        let paths: [str; 7] = ["desert", "jungle", "plains", "savanna", "snow", "swamp", "taiga"]
+        return variant_lookup(hash, paths)
+    }
+    ""
+}
+priv fn variant_lookup(hash: u64, paths: [str]) -> str {
+    for i in 0u64..paths.len() {
+        let path: str = paths[i].clone()
+        if prim.id_hash_full("minecraft:${path}") == hash { return path }
+    }
+    ""
+}
+priv fn variant_row(entity: ai.EntityId, id: str, debug: bool, details: bool) -> str needs { marrow.WorldRead, marrow.Assets } {
+    let .Some(meta) = marrow.WorldRead.entity_visual_meta(entity) else { return "" }
+    let path: str = variant_path(id, meta.variant_hash)
+    if path.len() == 0u64 { return "" }
+    let raw: [u8] = id
+    let species: str = decode(raw[10u64..raw.len()])
+    let key: str = "jade.access.entity.${species}.${path}"
+    let name: str = tr(key, "")
+    if name.len() == 0u64 {
+        if debug && !details { name = key.clone() }
+        else {
+            let bytes: [u8] = path
+            let out: std.bytes.Bytes = std.bytes.Bytes.new()
+            for i in 0u64..bytes.len() {
+                out.push_byte(if bytes[i] == 95u8 || bytes[i] == 46u8 { 32u8 } else { bytes[i] })
+            }
+            name = decode(out.view_of())
+        }
+    }
+    format_one(tr("jade.access.entity.variant", "Variant: %s"), name)
+}
+test "variant resolution respects species and excludes villager and color components" {
+    let cold: u64 = prim.id_hash_full("minecraft:cold")
+    assert variant_path("minecraft:cow", cold) == "cold"
+    assert variant_path("minecraft:wolf", cold) == ""
+    assert variant_path("minecraft:villager", prim.id_hash_full("minecraft:plains")) == ""
+    assert variant_path("minecraft:shulker", prim.id_hash_full("minecraft:red")) == ""
+    assert variant_path("minecraft:trader_llama", prim.id_hash_full("minecraft:creamy")) == "creamy"
+    assert variant_path("minecraft:fox", 0u64) == ""
+    assert variant_path("minecraft:horse", prim.id_hash_full("mod:chestnut")) == ""
+}
+test "sim mirrored variant honors Special IDs and Show Details" {
+    let sim: std.sync.Shared<std.sync.Mutex<marrow.SimState>> = marrow.sim_new()
+    defer { marrow.sim_close(move sim) }
+    let entity: ai.EntityId = marrow.sim_add_entity(sim, "minecraft:cat", 0i32, marrow.Vec3d { x: 2.0f64, y: 64.0f64, z: 0.0f64 }, 0.3f32, 0.7f32, 10.0f32)
+    marrow.sim_set_entity_visual_meta(sim, entity, marrow.EntityVisualMeta { variant_hash: prim.id_hash_full("minecraft:british_shorthair"), size: 0i32, flags: 0u32 })
+    provide { marrow.SimHost(sim) } {
+        assert variant_row(entity, "minecraft:cat", false, false) == "Variant: british shorthair"
+        assert variant_row(entity, "minecraft:cat", true, false) == "Variant: jade.access.entity.cat.british_shorthair"
+        assert variant_row(entity, "minecraft:cat", true, true) == "Variant: british shorthair"
     }
 }

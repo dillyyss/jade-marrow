@@ -1,3 +1,7 @@
+# v0.0.24 additions
+
+`plugin.minecraft.item_frame` and `plugin.jade_access.entity_variant` default to true per profile. Variants require accessibility. For missing translations, Special IDs displays the translation key until Show Details is held. Otherwise the serialized name appears with spaces.
+
 # v0.0.23 additions
 
 Pet Armor shows the body slot icon and display name on eligible vanilla pets with a matching protocol v5 server. Show Damageable is the default. Choose Show All to include non-damageable equipment, or Off to hide the row. The profile key `plugin.minecraft.pet_armor` accepts `show_damageable`, `show_all` or `off`.

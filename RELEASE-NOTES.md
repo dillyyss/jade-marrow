@@ -1,3 +1,7 @@
+# Jade for Marrow v0.0.24 development preview
+
+Normal and glow item frames show the displayed item’s name. With accessibility enabled, supported vanilla mobs show their variant. Both features work from client data without server packets. Horse markings, custom variant IDs and rich text styling remain pending. 80 tests passed. In-world comparisons are pending.
+
 # Jade for Marrow v0.0.23 development preview
 
 Pet Armor shows the body slot icon and display name on eligible vanilla pets with a matching protocol v5 server. Show Damageable is the default. Choose Show All to include non-damageable equipment, or Off to hide the row. This preview uses mirrored equipment and plain names. Durability narration and live comparisons remain pending. 76 automated tests passed.

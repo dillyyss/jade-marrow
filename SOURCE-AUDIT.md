@@ -43,7 +43,7 @@
 - [ ] [EntityDetailsBodyProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/access/EntityDetailsBodyProvider.java) **Code present.**
 - [ ] [EntityDetailsProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/access/EntityDetailsProvider.java) Partial. Living babies and charged creepers. **Code present.**
 - [ ] [EntityVariantHelper](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/access/EntityVariantHelper.java)
-- [ ] [EntityVariantProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/access/EntityVariantProvider.java)
+- [ ] [EntityVariantProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/access/EntityVariantProvider.java) **Code present.** See PARITY.md for limitations.
 - [ ] [HeldItemProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/access/HeldItemProvider.java) **Code present.**
 - [ ] [NpcDescriptionProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/access/NpcDescriptionProvider.java)
 - [ ] [package-info](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/access/package-info.java)
@@ -106,7 +106,7 @@
 - [ ] [HorseStatsProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/vanilla/HorseStatsProvider.java)
 - [ ] [ItemBERProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/vanilla/ItemBERProvider.java)
 - [ ] [ItemDisplayProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/vanilla/ItemDisplayProvider.java)
-- [ ] [ItemFrameProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/vanilla/ItemFrameProvider.java)
+- [ ] [ItemFrameProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/vanilla/ItemFrameProvider.java) **Code present.** See PARITY.md for limitations.
 - [ ] [ItemTooltipProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/vanilla/ItemTooltipProvider.java) **Code present.**
 - [ ] [JukeboxProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/vanilla/JukeboxProvider.java) **Code present.** See PARITY.md for limitations.
 - [ ] [LecternProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/vanilla/LecternProvider.java) **Code present.** See PARITY.md for limitations.

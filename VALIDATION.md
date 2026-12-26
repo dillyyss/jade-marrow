@@ -1,3 +1,7 @@
+# v0.0.24 development checks
+
+80 tests passed. SimHost checks empty and filled frames, removal, custom names and Special IDs with Show Details. Compare against Jade in a world using glow frames, named items, cold chickens, black cats, horses and villagers. Toggle accessibility and Lite mode, check translations and switch profiles. Live tooltip comparisons remain pending.
+
 # v0.0.23 development checks
 
 76 tests passed on Marrow 0.3.12 with Blood 0.0.23. SimHost checks a spawned wolf, chest versus body equipment, custom names and unbreakable armor. Compare wolf armor, llama carpets, nautilus armor and happy ghast harnesses with Java Jade. Exercise all modes, Lite and Shift, remove armor while targeted, disable both vitals toggles and switch to a vanilla server. In-world checks remain pending.
