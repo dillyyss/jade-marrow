@@ -1,5 +1,7 @@
 # Marrow 0.3.14
 
+[Marrow #1168](https://github.com/MarrowMC/marrow/issues/1168) tracks the synced zombie villager curing flag and server-only remaining conversion ticks. The existing villager information does not expose either value. Curing can accelerate, so elapsed client time cannot reproduce this countdown.
+
 Stable release and registry both pin Blood 0.0.23. The project now uses the released campfire, villager, entity drop timer, extended effect, displayed item and carried block APIs. Prior requests #1152, #1154, #1159, #1160 and #1162 are covered for these reads. The remaining gaps include the client Adventure block-action restriction, exact position-specific break progress, arbitrary tool rule order, and custom effect visibility and colors.
 
 # Marrow 0.3.13

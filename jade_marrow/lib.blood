@@ -4432,6 +4432,11 @@ test "campfire compacts four slots without combining duplicates and rejects malf
         let packet: [u8; 496] = ji_encode([0u8; 44],inv)
         assert camp_decode(packet[0u64..92u64],22u32) == .Some(inv)
         assert camp_decode(packet[0u64..91u64],22u32) is .None
+        assert camp_decode(packet[0u64..93u64],22u32) is .None
+        assert camp_decode(packet[0u64..92u64],21u32) is .None
+        packet[55u64] = 128u8
+        assert camp_decode(packet[0u64..92u64],22u32) is .None
+        packet[55u64] = 0u8
         packet[88u64] = 1u8
         assert camp_decode(packet[0u64..92u64],22u32) is .None
     }

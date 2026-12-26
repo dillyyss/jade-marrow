@@ -140,3 +140,25 @@ test "effect catalog round trips and filters invisible records before sorting" {
         assert je_unpack(list.bytes[0u64..18u64]) is .None
     }
 }
+
+test "v9 effect payload accepts the full catalog and rejects invalid final records" {
+    let bytes: [u8; 370] = [0u8; 370]
+    for i in 0u64..41u64 { bytes[i*9u64] = i.to_u8() }
+    wire.put_i32_le(mut bytes,363u64,-1i32)
+    wire.put_u16_le(mut bytes,367u64,500u16)
+    let .Some(all) = je_unpack(bytes[0u64..369u64]) else { assert false; return }
+    assert all.count == 41u8
+    assert je_unpack(bytes) is .None
+    assert je_unpack(bytes[0u64..368u64]) is .None
+    wire.put_u16_le(mut bytes,367u64,501u16)
+    assert je_unpack(bytes[0u64..369u64]) is .None
+    wire.put_u16_le(mut bytes,367u64,0u16)
+    wire.put_i32_le(mut bytes,363u64,-2i32)
+    assert je_unpack(bytes[0u64..369u64]) is .None
+    wire.put_i32_le(mut bytes,363u64,1i32)
+    bytes[361u64] = 3u8
+    assert je_unpack(bytes[0u64..369u64]) is .None
+    bytes[361u64] = 2u8
+    bytes[360u64] = 41u8
+    assert je_unpack(bytes[0u64..369u64]) is .None
+}
