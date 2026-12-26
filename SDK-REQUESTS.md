@@ -75,3 +75,7 @@ Campfire #1152 and villager #1154 changes are merged upstream but absent from st
 ## 0.0.29 review
 
 [Marrow #1160](https://github.com/MarrowMC/marrow/issues/1160) requests server-side chicken, armadillo and sniffer timers. The stable SDK and main at 2a66a130 lack these reads. Boss bar enumeration still lacks rendered extent.
+
+## 0.0.30 review
+
+[Marrow #1162](https://github.com/MarrowMC/marrow/issues/1162) covers missing display stacks and displayed or falling block states. No guessed slot fallback. The current equipment summary exposes slot type without the complete allowed-holder predicate for custom saddles.

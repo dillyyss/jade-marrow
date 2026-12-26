@@ -1,3 +1,14 @@
+# v0.0.30 development checks
+
+105 automated tests passed with Marrow 0.3.13 and Blood 0.0.23. Both build paths produced identical native bindings. Prism loaded texture atlases and exited normally. No manual gameplay checks were performed.
+
+## Player comparisons pending
+
+1. Enable accessibility and entity details on a matching v8 world. Compare a bee carrying nectar before and after it becomes angry. Check a sheared sheep, a shearable copper golem and a wither at and just above half health. Turn details off and confirm the added title words disappear.
+2. Compare a saddled pig, a pig without a saddle and a mob holding a saddle. Only the equipped pig should gain the title. Test the same on vanilla.
+3. Compare named dropped stacks with and without distinct entity names, a long bold tooltip line and named armor stand equipment. Check Lite mode and Show Details.
+4. Reconnect to a v7 or vanilla server. Check local item and saddle behavior and confirm old owner, bee and health replies disappear. Recheck native key rebinding and both overlay toggle directions.
+
 # v0.0.29 development checks
 
 97 tests passed with Marrow 0.3.13 and Blood 0.0.23. SimHost verified the BODY slot, custom name, legacy color removal, ignored hand slot and empty state. Prism loaded texture atlases and exited normally without entering a world.

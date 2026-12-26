@@ -1,7 +1,7 @@
 Mod {
     id: "jade-marrow"
     name: "Jade (Unofficial Marrow Edition)"
-    version: "0.0.29"
+    version: "0.0.30"
     sdk: "^0.3.13"
     side: .Both
     namespaces: ["jade"]

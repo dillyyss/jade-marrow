@@ -1,3 +1,7 @@
+# Jade for Marrow v0.0.30 development preview
+
+Accessibility titles now cover nectar and anger for bees, powered withers, shearable copper golems and sheared sheep, mooshrooms, snow golems and bogged. Plain vanilla saddles use the mirrored slot and live eligibility tag. Dropped items distinguish custom, stack and type names. Armor stands strip legacy item colors. Long lines use the styled width before truncation. Install protocol v8 on both sides for server features. v7 and vanilla peers retain local HUD behavior. 105 automated tests passed on Marrow 0.3.13. Manual comparison pending.
+
 # Jade for Marrow v0.0.29 development preview
 
 Sulfur cubes show a small item icon and color-stripped name from the mirrored BODY slot. This works independently of the pet armor setting and requires no new server data. Requires Marrow 0.3.13. Protocol v7 is unchanged. 97 automated tests passed. In-world checks pending.

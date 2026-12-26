@@ -1484,13 +1484,52 @@ priv fn tooltip_text(label: str, flags: u8) -> (str, u8) needs { marrow.Ui } {
     let glyph: u8 = marrow.GLYPH_FLAG_SHADOW | (if (flags & marrow.TOOLTIP_STYLE_ITALIC) != 0u8 { marrow.GLYPH_FLAG_ITALIC } else { 0u8 }) | (if (flags & marrow.TOOLTIP_STYLE_BOLD) != 0u8 { marrow.GLYPH_FLAG_BOLD } else { 0u8 })
     if marrow.Ui.measure_text(label, 0u8, 1.0f32, glyph) <= 250.0f32 { return (label.clone(), glyph) }
     let raw: [u8] = label
-    let end: u64 = raw.len()
-    while end > 0u64 {
-        end = prim.utf8_clamp_boundary(raw, end - 1u64)
-        let part: str = decode(raw[0u64..end])
-        if marrow.Ui.measure_text(part, 0u8, 1.0f32, glyph) <= 245.0f32 { return ("${part}..", glyph) }
+    // Measure with the original style, then create a plain literal like ItemTooltipProvider.
+    let end: u64 = fitting_prefix(raw, 0u64, 245.0f32, glyph)
+    let part: str = decode(raw[0u64..end])
+    ("${part}..", marrow.GLYPH_FLAG_SHADOW)
+}
+test "tooltip width keeps short styles and truncates at complete characters before two dots" {
+    let sim: std.sync.Shared<std.sync.Mutex<marrow.SimState>> = marrow.sim_new()
+    defer { marrow.sim_close(move sim) }
+    provide { marrow.SimHost(sim) } {
+        let (short, style) = tooltip_text("Short", marrow.TOOLTIP_STYLE_BOLD)
+        assert short == "Short" && (style & marrow.GLYPH_FLAG_BOLD) != 0u8
+        let (long, plain) = tooltip_text("12345678901234567890123456789012345世界abcdef", marrow.TOOLTIP_STYLE_BOLD)
+        assert long == "12345678901234567890123456789012345.." && plain == marrow.GLYPH_FLAG_SHADOW
+        let raw: [u8] = "éééé"
+        assert fitting_prefix(raw, 0u64, 12.0f32, marrow.GLYPH_FLAG_SHADOW) == 4u64
     }
-    ("..", glyph)
+}
+
+priv fn dropped_title(display: str, custom: str, type_name: str, access: bool) -> str needs { marrow.Assets } {
+    if !access { return if custom.len() > 0u64 { custom.clone() } else { display.clone() } }
+    let title: str = display.clone()
+    if type_name.len() > 0u64 && display != type_name {
+        title = format_two(tr("jade.typeNameEntity", "%s (%s)"), display, type_name) ?? display.clone()
+    }
+    if custom.len() > 0u64 && custom != display {
+        return format_two(tr("jade.customNameEntity", "%s (%s)"), custom, title) ?? title.clone()
+    }
+    title
+}
+priv fn equipment_label(stack: marrow.StackHandle) -> str needs { marrow.WorldRead } {
+    jade_strip_codes(item_name(stack.key.bits, (stack.aux_val & 0xFFFFFFFFu64).to_u32()), false)
+}
+test "item entity accessibility composes distinct names in upstream order" {
+    let sim: std.sync.Shared<std.sync.Mutex<marrow.SimState>> = marrow.sim_new()
+    defer { marrow.sim_close(move sim) }
+    provide { marrow.SimHost(sim) } {
+        assert dropped_title("Stone", "Loot", "Item", false) == "Loot"
+        assert dropped_title("Stone", "", "Item", false) == "Stone"
+        assert dropped_title("Stone", "Loot", "Item", true) == "Loot (Stone (Item))"
+        assert dropped_title("Stone", "Stone", "Item", true) == "Stone (Item)"
+        assert dropped_title("Item", "", "Item", true) == "Item"
+    }
+}
+test "formatted mod labels and armor stand color removal" {
+    assert jade_plain_label("§9§oMinecraft§r") == "Minecraft"
+    assert jade_strip_codes("§4§l世界", false) == "§l世界"
 }
 
 priv fn dropped_item(v: marrow.PlayerVitals) needs { marrow.Assets, marrow.WorldRead, marrow.Data, marrow.Ui, marrow.Save, marrow.Input, marrow.Core } {
@@ -1500,7 +1539,12 @@ priv fn dropped_item(v: marrow.PlayerVitals) needs { marrow.Assets, marrow.World
     let (fallback, owner) = name_parts(id)
     let meta: u32 = (stack.aux_val & 0xFFFFFFFFu64).to_u32()
     let name: str = item_name(stack.key.bits, meta)
-    let title: str = if name.len() > 0u64 { name.clone() } else { fallback.clone() }
+    let display: str = if name.len() > 0u64 { name.clone() } else { fallback.clone() }
+    let custom_buf: [u8; 512] = [0u8; 512]
+    let size: i64 = marrow.WorldRead.entity_custom_name(v.target_entity, mut custom_buf)
+    let custom: str = if size > 0i64 && size <= 512i64 { decode(custom_buf[0u64..size.to_u64()]) } else { "" }
+    let access: bool = enabled("accessibility.enableAccessibilityPlugin", "false") && enabled("plugin.jade_access.entity", "true")
+    let title: str = dropped_title(display, custom, if access { tr("entity.minecraft.item", "Item") } else { "" }, access)
     if title.len() == 0u64 { return }
     let buf: [u8; 32768] = [0u8; 32768]
     let n: i64 = if enabled("plugin.minecraft.item_tooltip", "true") { marrow.Ui.item_tooltip_lines(stack.key.bits, meta, mut buf) } else { 0i64 }
@@ -1516,7 +1560,7 @@ priv fn dropped_item(v: marrow.PlayerVitals) needs { marrow.Assets, marrow.World
             off = next
             if i == 0u64 { continue }
             let label: str = decode(raw[span.text_off..(span.text_off + span.text_len)])
-            if label == owner { continue }
+            if jade_plain_label(label) == owner { continue }
             let (shown, flags) = tooltip_text(label, span.style_flags)
             width = std.num.max(width, marrow.Ui.measure_text(shown, 0u8, 1.0f32, flags))
             height += line + 2.0f32
@@ -1534,7 +1578,7 @@ priv fn dropped_item(v: marrow.PlayerVitals) needs { marrow.Assets, marrow.World
             off = next
             if i == 0u64 { continue }
             let label: str = decode(raw[span.text_off..(span.text_off + span.text_len)])
-            if label == owner { continue }
+            if jade_plain_label(label) == owner { continue }
             let (shown, flags) = tooltip_text(label, span.style_flags)
             hud_text("jade.item.line.${i}", shown, tx, yy, 0xA0A0A0FFu32, flags, scale)
             yy += line + 2.0f32
@@ -1544,8 +1588,7 @@ priv fn dropped_item(v: marrow.PlayerVitals) needs { marrow.Assets, marrow.World
 
 // ArmorStandProvider visits equipment in vanilla slot order, omitting empty slots.
 // HeldItemProvider and the passenger part of EntityDetailsBodyProvider.
-// The supplied SDK lacks a LivingEntity flag; positive health is a conservative
-// eligibility check. Missing/unmirrored stacks are omitted, not invented.
+// Use the mirrored living flag. Missing or unmirrored stacks are omitted.
 priv fn access_entity_rows(v: marrow.PlayerVitals, living: bool, id: str) -> [str; 8] needs { marrow.Assets, marrow.WorldRead, marrow.Save, marrow.Input } {
     if !enabled("accessibility.enableAccessibilityPlugin", "false") { return ["", "", "", "", "", "", "", ""] }
     let main: str = ""
@@ -1582,7 +1625,7 @@ priv fn armor_stand(v: marrow.PlayerVitals, title: str, owner: str, extra_rows: 
     for i in 0u8..marrow.ENTITY_ITEM_SLOT_COUNT {
         let stack: marrow.StackHandle = marrow.WorldRead.entity_item(v.target_entity, i)
         if marrow.stack_handle_is_empty(stack) { continue }
-        let name: str = item_name(stack.key.bits, (stack.aux_val & 0xFFFFFFFFu64).to_u32())
+        let name: str = equipment_label(stack)
         if name.len() == 0u64 { continue }
         width = std.num.max(width, label_x + marrow.Ui.measure_text(name, 0u8, 1.0f32, marrow.GLYPH_FLAG_SHADOW))
         rows += 1u32
@@ -1598,7 +1641,7 @@ priv fn armor_stand(v: marrow.PlayerVitals, title: str, owner: str, extra_rows: 
     for i in 0u8..marrow.ENTITY_ITEM_SLOT_COUNT {
         let stack: marrow.StackHandle = marrow.WorldRead.entity_item(v.target_entity, i)
         if marrow.stack_handle_is_empty(stack) { continue }
-        let name: str = item_name(stack.key.bits, (stack.aux_val & 0xFFFFFFFFu64).to_u32())
+        let name: str = equipment_label(stack)
         if name.len() == 0u64 { continue }
         marrow.Ui.item_ex("jade.equipment.${i}", stack_view(stack), scaled_rect(tx + 1.0f32, yy, 8.0f32, 8.0f32, scale), 0xFFFFFFFFu32, marrow.UI_ITEM_FLAG_EXACT_SIZE | marrow.UI_ITEM_FLAG_NO_DECORATIONS)
         hud_text("jade.equipment.name.${i}", name, tx + label_x, yy, 0xA0A0A0FFu32, marrow.GLYPH_FLAG_SHADOW, scale)
@@ -1637,6 +1680,43 @@ priv fn draw_vitals(v: marrow.PlayerVitals, pv: marrow.PlayerVitals, has_vitals:
     }
 }
 
+// Mob.isSaddled checks slot validity as well as presence. Restrict to an
+// unpatched vanilla saddle because the SDK does not expose custom allowed holders.
+priv fn access_saddle(entity: ai.EntityId, kind: u64, flags: u32) -> bool needs { marrow.WorldRead, marrow.Data } {
+    if (flags & marrow.ENTITY_FLAG_MOB) == 0u32 { return false }
+    let stack: marrow.StackHandle = marrow.WorldRead.entity_item(entity, marrow.ENTITY_SADDLE)
+    if marrow.stack_handle_is_empty(stack) || stack.key.bits != prim.id_hash_full("minecraft:saddle") || (stack.aux_val & 0xFFFFFFFFu64) != 0u64 { return false }
+    let members: [u64; 64] = [0u64; 64]
+    let n: i64 = marrow.Data.tag_entries(marrow.TAG_KIND_ENTITY_TYPE, prim.id_hash_full("minecraft:can_equip_saddle"), mut members)
+    if n <= 0i64 || n > 64i64 { return false }
+    for i in 0u64..n.to_u64() { if members[i] == kind { return true } }
+    false
+}
+priv fn access_wither(id: str, health: f32, maximum: f32) -> bool {
+    id == "minecraft:wither" && maximum > 0.0f32 && health <= maximum / 2.0f32
+}
+test "wither power includes the exact half health boundary" {
+    assert access_wither("minecraft:wither", 150.0f32, 300.0f32)
+    assert !access_wither("minecraft:wither", 150.01f32, 300.0f32)
+    assert !access_wither("minecraft:wither_skeleton", 1.0f32, 20.0f32)
+}
+test "saddle title requires a compatible mob and the actual equipment slot" {
+    let sim: std.sync.Shared<std.sync.Mutex<marrow.SimState>> = marrow.sim_new()
+    defer { marrow.sim_close(move sim) }
+    let entity: ai.EntityId = marrow.sim_add_entity(sim, "minecraft:pig", 0i32, marrow.Vec3d { x: 2.0f64, y: 64.0f64, z: 0.0f64 }, 0.5f32, 1.0f32, 10.0f32)
+    let kind: u64 = prim.id_hash_full("minecraft:pig")
+    let stack: marrow.StackHandle = marrow.StackHandle { key: resource.key_from_bits(prim.id_hash_full("minecraft:saddle")), amount: 1i64, aux_val: 0u64 }
+    marrow.sim_add_tag(sim, prim.id_hash_full("minecraft:can_equip_saddle"), resource.key_from_bits(kind))
+    marrow.sim_set_entity_item(sim,entity,marrow.ENTITY_HAND_MAIN,stack)
+    provide { marrow.SimHost(sim) } { assert !access_saddle(entity, kind, marrow.ENTITY_FLAG_MOB) }
+    marrow.sim_set_entity_item(sim,entity,marrow.ENTITY_SADDLE,stack)
+    provide { marrow.SimHost(sim) } {
+        assert access_saddle(entity, kind, marrow.ENTITY_FLAG_MOB)
+        assert !access_saddle(entity, kind, marrow.ENTITY_FLAG_LIVING)
+        assert !access_saddle(entity, prim.id_hash_full("minecraft:sheep"), marrow.ENTITY_FLAG_MOB)
+    }
+}
+
 priv fn draw_entity(v: marrow.PlayerVitals) needs { marrow.Assets, marrow.WorldRead, marrow.Data, marrow.Ui, marrow.Save, marrow.Input, marrow.Core } {
     let .Some(info) = marrow.WorldRead.entity_get(v.target_entity) else { return }
     let id: str = registry_id(info.type_hash, "minecraft:entity_type")
@@ -1654,7 +1734,9 @@ priv fn draw_entity(v: marrow.PlayerVitals) needs { marrow.Assets, marrow.WorldR
             } else { title = custom }
         }
     }
-    if enabled("accessibility.enableAccessibilityPlugin", "false") && enabled("plugin.jade_access.entity", "true") {
+    let access_on: bool = enabled("accessibility.enableAccessibilityPlugin", "false") && enabled("plugin.jade_access.entity", "true")
+    let mob_data: Option<(marrow.PlayerVitals, u32, u32, str, u8)> = if id != "minecraft:player" && !(id == "minecraft:armor_stand" && enabled("plugin.minecraft.armor_stand", "true")) && !frame_type(id) && id != "minecraft:painting" { jade_mob_vitals(v) } else { .None }
+    if access_on {
         let (charged, baby) = access_entity_flags(id, info.flags)
         if charged { title = access_title_part(title, "jade.access.creeper.powered", "Charged {0}") }
         if id == "minecraft:slime" || id == "minecraft:magma_cube" || id == "minecraft:sulfur_cube" {
@@ -1663,9 +1745,20 @@ priv fn draw_entity(v: marrow.PlayerVitals) needs { marrow.Assets, marrow.WorldR
                 if cube_title(pattern, title, meta.size) is .Some(text) { title = text }
             }
         }
+        if mob_data is .Some((pv, _, _, _, _)) {
+            if access_wither(id, pv.health, pv.max_health) { title = access_title_part(title, "jade.access.wither.powered", "Powered {0}") }
+        }
+        let facts: u8 = if mob_data is .Some((_, _, _, _, bits)) { bits } else { 0u8 }
+        if (facts & 1u8) != 0u8 { title = access_title_part(title, "jade.access.bee.nectar", "Nectarean {0}") }
+        if (facts & 2u8) != 0u8 { title = access_title_part(title, "jade.access.entity.angry", "Angry {0}") }
         if baby { title = access_title_part(title, "jade.access.entity.baby", "Baby {0}") }
+        if facts == 4u8 { title = access_title_part(title, "jade.access.entity.sheared", "Sheared {0}") }
+        if facts == 8u8 { title = access_title_part(title, "jade.access.entity.shearable", "Shearable {0}") }
+        if access_saddle(v.target_entity, info.type_hash, info.flags) {
+            title = access_title_part(title, "jade.access.entity.saddled", "Saddled {0}")
+        }
     }
-    let extra_rows: [str; 8] = access_entity_rows(v, info.health > 0.0f32, id)
+    let extra_rows: [str; 8] = access_entity_rows(v, (info.flags & marrow.ENTITY_FLAG_LIVING) != 0u32, id)
     if id == "minecraft:painting" {
         let show: bool = enabled("plugin.minecraft.painting", "true")
         let special: bool = profile_get("plugin.jade.registry_name", "off") == "on" && enabled("plugin.jade.registry_name.special", "false")
@@ -1699,7 +1792,7 @@ priv fn draw_entity(v: marrow.PlayerVitals) needs { marrow.Assets, marrow.WorldR
             extra_rows[4u64] = jump
             extra_rows[5u64] = speed
         }
-        if jade_mob_vitals(v) is .Some((pv, phase, ticks, player_name)) {
+        if mob_data is .Some((pv, phase, ticks, player_name, _)) {
             if player_name.len() > 0u64 && enabled("plugin.minecraft.animal_owner", "true") {
                 extra_rows[7u64] = format_one(tr("jade.owner", "Owner: %s"), player_name)
             }
@@ -2296,16 +2389,20 @@ priv fn profile_wrap_point(raw: [u8], start: u64, limit: u64) -> u64 {
     }
     limit
 }
-priv fn profile_line_end(raw: [u8], start: u64, width: f32) -> u64 needs { marrow.Ui } {
+priv fn fitting_prefix(raw: [u8], start: u64, width: f32, glyph: u8) -> u64 needs { marrow.Ui } {
     let lo: u64 = start
     let hi: u64 = raw.len()
     while lo < hi {
         let mid: u64 = lo + (hi - lo + 1u64) / 2u64
         let cut: u64 = prim.utf8_clamp_boundary(raw, mid)
-        if marrow.Ui.measure_text(decode(raw[start..cut]), 0u8, 1.0f32, marrow.GLYPH_FLAG_SHADOW) <= width { lo = mid }
+        if marrow.Ui.measure_text(decode(raw[start..cut]), 0u8, 1.0f32, glyph) <= width { lo = mid }
         else { hi = mid - 1u64 }
     }
-    let end: u64 = prim.utf8_clamp_boundary(raw, lo)
+    prim.utf8_clamp_boundary(raw, lo)
+}
+priv fn profile_line_end(raw: [u8], start: u64, width: f32) -> u64 needs { marrow.Ui } {
+    let end: u64 = fitting_prefix(raw, start, width, marrow.GLYPH_FLAG_SHADOW)
+    let lo: u64 = end
     if end == start {
         while end == start && lo < raw.len() {
             lo += 1u64
@@ -2920,7 +3017,25 @@ pub fn jade_block_kind_enabled(kind: u32) -> bool needs { marrow.Save, marrow.In
     false
 }
 pub fn jade_mob_requests_enabled(hash: u64) -> bool needs { marrow.Save } {
-    enabled("general.displayTooltip", "true") && enabled("general.displayEntities", "true") && (enabled("plugin.minecraft.entity_health", "true") || enabled("plugin.minecraft.entity_armor", "true") || (pet_species(hash) && (pet_mode() != "off" || enabled("plugin.minecraft.animal_owner", "true"))) || enabled("plugin.minecraft.mob_growth", "true") || enabled("plugin.minecraft.mob_breeding", "true"))
+    enabled("general.displayTooltip", "true") && enabled("general.displayEntities", "true") && (enabled("plugin.minecraft.entity_health", "true") || enabled("plugin.minecraft.entity_armor", "true") || (pet_species(hash) && (pet_mode() != "off" || enabled("plugin.minecraft.animal_owner", "true"))) || enabled("plugin.minecraft.mob_growth", "true") || enabled("plugin.minecraft.mob_breeding", "true") || (jade_access_server_kind(hash) && enabled("accessibility.enableAccessibilityPlugin", "false") && enabled("plugin.jade_access.entity", "true")))
+}
+test "accessibility requests only relevant species with other providers off" {
+    let sim: std.sync.Shared<std.sync.Mutex<marrow.SimState>> = marrow.sim_new()
+    defer { marrow.sim_close(move sim) }
+    provide { marrow.SimHost(sim) } {
+        marrow.Save.cfg_set("plugin.minecraft.entity_health", "false")
+        marrow.Save.cfg_set("plugin.minecraft.entity_armor", "false")
+        marrow.Save.cfg_set("plugin.minecraft.mob_growth", "false")
+        marrow.Save.cfg_set("plugin.minecraft.mob_breeding", "false")
+        let bee: u64 = prim.id_hash_full("minecraft:bee")
+        assert !jade_mob_requests_enabled(bee)
+        marrow.Save.cfg_set("accessibility.enableAccessibilityPlugin", "true")
+        assert jade_mob_requests_enabled(bee)
+        assert jade_mob_requests_enabled(prim.id_hash_full("minecraft:wither"))
+        assert !jade_mob_requests_enabled(prim.id_hash_full("minecraft:bat"))
+        marrow.Save.cfg_set("plugin.jade_access.entity", "false")
+        assert !jade_mob_requests_enabled(bee)
+    }
 }
 
 // AccessorImpl.tickRate uses the client level's TickRateManager. The host

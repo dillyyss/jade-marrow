@@ -1,3 +1,7 @@
+# v0.0.30 behavior
+
+Enable `accessibility.enableAccessibilityPlugin` and `plugin.jade_access.entity` for the additional titles. Accessibility titles now cover nectar and anger for bees, powered withers, shearable copper golems and sheared sheep, mooshrooms, snow golems and bogged. Plain vanilla saddles use the mirrored slot and live eligibility tag. Dropped items distinguish custom, stack and type names. Armor stands strip legacy item colors. Server states require protocol v8.
+
 # v0.0.29 additions
 
 `plugin.minecraft.sulfur_cube` defaults to true per profile. Sulfur cubes show a small item icon and color-stripped name from the mirrored BODY slot. This works independently of the pet armor setting and requires no new server data.

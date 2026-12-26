@@ -502,3 +502,7 @@
 - **Server eligibility and data review** — BlockLootTableProvider, EntityLootTableProvider and CommandBlockProvider require their own upstream permission checks. MobSpawnerCooldownProvider needs trial state, spawn eligibility and cooldown end. ZombieVillagerProvider needs active conversion time. Never infer these from elapsed focus time.
 - **Client inspection review** — NpcDescriptionProvider requires mannequin description. BlockPropertiesProvider uses physics and fire properties. HarvestToolProvider needs tool suitability by gamemode and state. BlockDisplayProvider and FallingBlockProvider need rendered block state. ItemDisplayProvider needs the displayed stack. WaxedProvider checks signs and copper golems separately. ShelfProvider uses the exact hit slot. ItemBERProvider needs picked-stack components and block entity rendering.
 - **Integration work** — EnergyStorageProvider, FluidStorageProvider and ProgressProvider require group collection, extension registration, values, units and rendering. No synthetic values.
+
+## 0.0.30 client entity review
+
+The provider count remains 41/63. Existing EntityDetailsProvider, ObjectNameProvider, HeldItemProvider, ArmorStandProvider and ItemTooltipProvider paths were revised. Marrow 0.3.13 Mc264EntityExtras.readStacks covers living equipment, frames and dropped items only. [Marrow #1162](https://github.com/MarrowMC/marrow/issues/1162) requests the missing display and falling-block reads. ED_FLAG_SITTING reports an order to sit, so it cannot establish the actual sitting pose used by EntityDetailsBodyProvider.
