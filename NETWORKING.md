@@ -1,6 +1,6 @@
-# Private Marrow transport v5 (v0.0.22 through v0.0.25)
+# Private Marrow transport v6 (v0.0.26)
 
-Reference: upstream Jade commit c89c81074bc55a41ee8d31644d1f901c320d2f91, original Java protocol 9. This is not Java/Fabric/NeoForge wire compatible. Private v2 through v4 peers fall back to local-only HUD. Both endpoints must run matching protocol v5 builds for server data. Tested with Marrow 0.3.12.
+Reference: upstream Jade commit c89c81074bc55a41ee8d31644d1f901c320d2f91, original Java protocol 9. This is not Java/Fabric/NeoForge wire compatible. Private v2 through v5 peers fall back to local-only HUD. Both endpoints must run matching protocol v6 builds for server data. Tested with Marrow 0.3.13.
 
 Item frames and accessibility variants in 0.0.24 read local entity mirrors. Neither sends provider requests or changes the protocol.
 
@@ -8,11 +8,11 @@ Painting variants and cube sizes in 0.0.25 use client visual metadata. No packet
 
 ## Handshake
 
-32 bytes little endian; magic 0x31484A4D, private revision 5, upstream reference 9, kind 1/2, echoed nonzero u64 nonce, block catalog 10, entity catalog 1. Previous gate and channel names retained. 2s heartbeat; 10s acknowledgement expiry. The channel gate indicates peer capability, not authorization. World identity/dimension changes reset both provider caches, focus and damage state.
+32 bytes little endian; magic 0x31484A4D, private revision 6, upstream reference 9, kind 1/2, echoed nonzero u64 nonce, block catalog 10, entity catalog 3. Previous gate and channel names retained. 2s heartbeat; 10s acknowledgement expiry. The channel gate indicates peer capability, not authorization. World identity/dimension changes reset both provider caches, focus and damage state.
 
 ## Block request/reply
 
-44 bytes little endian; magic 0x3342484A, revision 5, nonce u64 at 8, dimension/x/y/z i32 at 16/20/24/28, kind u32 at 32, value u64 at 36. Request value all ones. Kind 1/2 = hive/nest (0–3 occupants); 3 = hopper (0/1 locked); 4 = brewing (fuel low 16, ticks next 16; vanilla limits 0–20 / 0–400); 5 = ordinary spawner (nonzero canonical entity type hash). Valid zero is distinguished from missing. For kinds 1–5 no text, NBT or item metadata is transmitted.
+44 bytes little endian; magic 0x3342484A, revision 6, nonce u64 at 8, dimension/x/y/z i32 at 16/20/24/28, kind u32 at 32, value u64 at 36. Request value all ones. Kind 1/2 = hive/nest (0–3 occupants); 3 = hopper (0/1 locked); 4 = brewing (fuel low 16, ticks next 16; vanilla limits 0–20 / 0–400); 5 = ordinary spawner (nonzero canonical entity type hash). Valid zero is distinguished from missing. For kinds 1–5 no text, NBT or item metadata is transmitted.
 
 Kinds 6 through 13 use 44-byte requests and 368-byte responses. Kinds 6, 7 and 8 select furnace, smoker and blast furnace. Low 32 bits hold cooking ticks spent and high 32 bits hold total cooking ticks. Kinds 9 through 13 select barrel, dispenser, dropper, single chest and single trapped chest. Status 0 allows plain slots, 1 means unopened loot and 2 means locked. Each of 27 records at offset 44 + 12*i stores a u64 item hash and u32 count. Unused slots and all slots for nonzero storage status must be zero. Reject counts over 99, missing IDs, invalid timers and out-of-range slots. Never send a metadata handle. Skip the group on any nonzero component patch ID.
 
@@ -24,9 +24,9 @@ Kinds 14 through 17 select calibrated sculk sensors facing north, south, west an
 
 ## Mob request/reply
 
-64 bytes little endian; magic 0x334D4A4D, revision 5, nonce u64 at 8, dimension i32 at 16, request/reply flag u32 at 20, UUID halves u64 at 24/32, canonical entity type hash u64 at 40, health/max health/absorption f32 at 48/52/56, armor u32 at 60. Requests have zero value fields; responses require finite bounded actual vitals. Target identity is UUID + dimension + type, never a client-provided server handle. The client does not request player, invisible, dead or nonliving targets. Players continue to use the prior mirrored player-vitals path. No owner UUIDs, effects, inventory or arbitrary NBT are transmitted.
+72 bytes little endian; magic 0x334D4A4D, revision 6, nonce u64 at 8, dimension i32 at 16, request/reply flag u32 at 20, UUID halves u64 at 24/32, canonical entity type hash u64 at 40, health/max health/absorption f32 at 48/52/56, armor u32 at 60. Phase and ticks are u32 at 64 and 68. Phase 0 is absent, 1 growing, 2 paused, 3 breeding cooldown and 4 in love. Only phases 1 and 3 permit nonzero ticks and require 1 through 2147483647. Raw age, owner and flags never leave the server. Horse base attributes are read locally. Requests have zero value fields; responses require finite bounded actual vitals. Target identity is UUID + dimension + type, never a client-provided server handle. The client does not request player, invisible, dead or nonliving targets. Players continue to use the prior mirrored player-vitals path. No owner UUIDs, effects, inventory or arbitrary NBT are transmitted.
 
-Pet Armor in 0.0.23 uses the current validated mob vitals response as its eligibility check. It reads only the target’s mirrored BODY slot locally. No new packet fields or capabilities were added. If both vitals toggles are off, only eligible pet types with Pet Armor enabled can trigger mob requests.
+Pet Armor in 0.0.23 uses the current validated mob vitals response as its eligibility check. It reads only the target’s mirrored BODY slot locally. No new packet fields or capabilities were added. Growth and breeding can request mob data even if both vitals toggles are off.
 
 ## Validation and lifetime
 

@@ -3,7 +3,7 @@ param([string]$Sdk = "$env:LOCALAPPDATA\marrow\sdk", [string]$Repository = 'dill
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
 $source = Join-Path $root 'jade_marrow'
-$out = Join-Path $root 'registry-prep-0.0.25'
+$out = Join-Path $root 'registry-prep-0.0.26'
 if ($Repository -notmatch '^[A-Za-z0-9-]+/[A-Za-z0-9_.-]+$' -or $Repository -match '^MarrowMC/') { throw 'Use a community-owned GitHub repository.' }
 if (Test-Path -LiteralPath $out) { throw "Move or remove the old $out folder first; refusing stale release artifacts." }
 & (Join-Path $root 'Build-Jade.ps1') -Sdk $Sdk
@@ -16,7 +16,7 @@ $probe = Join-Path $out 'no-export.clot'
 if ($LASTEXITCODE) { throw 'Registry CLI must support declarative keybinds (Marrow #1010).' }
 $inspection = (& marrow inspect $probe --json | ConvertFrom-Json)
 if (!$inspection.digest_ok -or $inspection.mcnt -ne 7) { throw 'Registry build did not preserve all seven native bindings.' }
-$direct = Join-Path $root 'build/Jade-Marrow-0.0.25-MC26.4.1.clot'
+$direct = Join-Path $root 'build/Jade-Marrow-0.0.26-MC26.4.1.clot'
 function Get-JadeContentBytes([string]$File) {
     $info = (& marrow inspect $File --json | ConvertFrom-Json)
     $section = $info.sections | Where-Object { $_.name -eq 'CONTENT_DEFS' }
@@ -25,10 +25,10 @@ function Get-JadeContentBytes([string]$File) {
 }
 if ((Get-JadeContentBytes $direct) -cne (Get-JadeContentBytes $probe)) { throw 'Native binding data differs between the two builds.' }
 $raw = & marrow pack $staged -o $layerDir --json
-if ($LASTEXITCODE -ne 0) { throw 'Source pack failed.' }
+if ($LASTEXITCODE -ne 0) { throw "Source pack failed. $raw" }
 $report = ($raw -join "`n") | ConvertFrom-Json
 if (!$report.ok -or @($report.layers).Count -ne 2) { throw 'Expected exactly one source code and one assets layer.' }
-$version = '0.0.25'
+$version = '0.0.26'
 $tag = "v$version"
 $layers = @()
 foreach ($layer in $report.layers) {
@@ -48,7 +48,7 @@ $entry = [ordered]@{
     permissions=@('Read nearby world','Multiplayer sync','Save mod data','On-screen UI','Keyboard & mouse input','Read mod assets')
     needs_pc_access=$false;
     versions=@([ordered]@{version=$version; mc='26.4.1'; released=[DateTime]::UtcNow.ToString('yyyy-MM-dd');
-        notes='See vanilla painting titles, artists and optional registry IDs. Accessibility adds localized size labels for slimes, magma cubes and sulfur cubes.';
+        notes='Requires Marrow 0.3.13. See horse jump and speed, plus growth and breeding information with matching v6 servers.';
         yanked=$false; caps=@('Hud','WorldRead','Input','Save','Assets','Net'); needs_pc_access=$false; layers=$layers})
 }
 # Keep every published version and registry-built platform layer unchanged.

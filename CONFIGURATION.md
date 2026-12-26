@@ -1,3 +1,7 @@
+# v0.0.26 additions
+
+`plugin.minecraft.mob_growth`, `plugin.minecraft.mob_breeding` and `plugin.minecraft.horse_stats` default to true per profile. Requires Marrow 0.3.13. Horse jump height and speed use base attributes. Hold Show Details for maxima. Matching protocol v6 servers provide growth, paused growth, breeding cooldowns and In Love status. Older servers retain the local HUD. Timers assume the standard 20 ticks per second. Llama strength and Allay duplication remain pending.
+
 # v0.0.25 additions
 
 `plugin.minecraft.painting` defaults to true per profile. The separate painting ID requires Registry Name and Special IDs. Cube sizes follow the existing accessibility plugin and entity details toggles.

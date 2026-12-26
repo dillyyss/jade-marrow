@@ -4,11 +4,11 @@ namespace jade_marrow
 // and ObjectDataCenter connection lifecycle (upstream protocol 9).
 // This is a PRIVATE Marrow wire format, NOT the Java/Fabric packet format.
 // Ten block providers and one entity provider. No arbitrary NBT or component data.
-// v5 deliberately rejects older peers rather than assuming provider compatibility.
+// v6 deliberately rejects older peers rather than assuming provider compatibility.
 // Separate direction channels and a peer subscription gate keep vanilla clients
 // and servers on the existing client-only behavior.
 priv const JN_MAGIC: u32 = 0x31484A4Du32 // MJH1, little endian
-priv const JN_WIRE: u32 = 5u32
+priv const JN_WIRE: u32 = 6u32
 priv const JN_UPSTREAM: u32 = 9u32
 priv const JN_HELLO: u32 = 1u32
 priv const JN_ACK: u32 = 2u32
@@ -25,14 +25,14 @@ priv fn jn_encode(kind: u32, nonce: u64) -> [u8; 32] {
     wire.put_u32_le(mut out, 12u64, kind)
     wire.put_u64_le(mut out, 16u64, nonce)
     wire.put_u32_le(mut out, 24u64, 10u32) // Includes jukebox, lectern and player head
-    wire.put_u32_le(mut out, 28u64, 1u32) // vitals
+    wire.put_u32_le(mut out, 28u64, 3u32) // vitals, growth, breeding
     out
 }
 priv fn jn_decode(src: [u8], kind: u32) -> Option<u64> {
     if src.len() != JN_SIZE { return .None }
     if kind != JN_HELLO && kind != JN_ACK { return .None }
     if wire.get_u32_le(src, 0u64) != JN_MAGIC || wire.get_u32_le(src, 4u64) != JN_WIRE || wire.get_u32_le(src, 8u64) != JN_UPSTREAM || wire.get_u32_le(src, 12u64) != kind { return .None }
-    if wire.get_u32_le(src, 24u64) != 10u32 || wire.get_u32_le(src, 28u64) != 1u32 { return .None }
+    if wire.get_u32_le(src, 24u64) != 10u32 || wire.get_u32_le(src, 28u64) != 3u32 { return .None }
     let nonce: u64 = wire.get_u64_le(src, 16u64)
     if nonce == 0u64 { .None } else { .Some(nonce) }
 }
@@ -264,12 +264,12 @@ test "jade handshake exact version and provider catalogs" {
     assert jn_decode(ack, JN_ACK) == .Some(12345u64)
     ack[4u64] = 1u8
     assert jn_decode(ack, JN_ACK) is .None
-    ack[4u64] = 4u8
+    ack[4u64] = 5u8
     assert jn_decode(ack, JN_ACK) is .None
     ack[4u64] = JN_WIRE.to_u8()
     ack[28u64] = 2u8
     assert jn_decode(ack, JN_ACK) is .None
-    ack[28u64] = 1u8
+    ack[28u64] = 3u8
     ack[24u64] = 0u8
     assert jn_decode(ack, JN_ACK) is .None
     assert jn_decode(jn_encode(JN_HELLO, 0u64), JN_HELLO) is .None
@@ -332,7 +332,7 @@ test "jade damage track holds previous values for five ticks" {
 // vanilla mayInteract, outline ray to block center, actual block type. This is
 // intentionally narrower than Jade's default reach + 21 block deviation.
 priv const JH_MAGIC: u32 = 0x3342484Au32 // JHB3
-priv const JH_WIRE: u32 = 5u32
+priv const JH_WIRE: u32 = 6u32
 priv const JH_SIZE: u64 = 44u64
 priv const JH_REQUEST: u64 = 0xFFFFFFFFFFFFFFFFu64
 priv const JH_INTERVAL_NS: u64 = 250000000u64

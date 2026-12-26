@@ -1,3 +1,7 @@
+# Jade for Marrow v0.0.26 development preview
+
+Requires Marrow 0.3.13. Horse jump height and speed use base attributes. Hold Show Details for maxima. Matching protocol v6 servers provide growth, paused growth, breeding cooldowns and In Love status. Older servers retain the local HUD. Timers assume the standard 20 ticks per second. Llama strength and Allay duplication remain pending. 89 automated tests passed. In-world comparisons are pending.
+
 # Jade for Marrow v0.0.25 development preview
 
 See localized titles for the 51 vanilla paintings and artist names for the 46 that have authors. Registry Name and Special IDs can show the painting ID independently. Accessibility adds localized size labels for slimes, magma cubes and sulfur cubes. Custom painting metadata and in-world comparisons are pending. 84 automated tests passed.

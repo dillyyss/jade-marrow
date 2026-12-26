@@ -1,3 +1,7 @@
+# Marrow 0.3.13
+
+Verified the published SDK and registry pin. Base attribute reads, age locks, tadpole ages and In Love flags from #1145 shipped and are used by Jade 0.0.26. Campfire timing and villager inspection remain separate gaps.
+
 # Marrow 0.3.12
 
 [Issue #1145](https://github.com/MarrowMC/marrow/issues/1145) requests base attributes, age locks, tadpole growth and breeding state. The released host uses effective values for horse speed and jump. Declarative keybindings are available in the released SDK.

@@ -1,3 +1,7 @@
+# v0.0.26 development checks
+
+89 tests passed with Marrow 0.3.13 and Blood 0.0.23. SimHost verified attribute reads and formatted maxima. Codec tests cover v5 rejection, bounded phase and ticks, and the age-state mapping. Prism reached the menus. In-world verification is reserved for the player. Check horses with speed modifiers, baby animals, age-locked mobs, tadpoles, feeding and cooldowns, then reconnect to an older peer and check that no stale rows remain.
+
 # v0.0.25 development checks
 
 Run `./Test-JadeCatalogs.ps1` from the repository root with Prism installed, or pass `-Jar` with the path to the 26.4.1 client JAR. It checks painting IDs, omitted artists, English keys, music disc mappings and seven data-driven species catalogs without extracting or redistributing Minecraft assets.

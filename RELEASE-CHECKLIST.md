@@ -1,9 +1,15 @@
+# v0.0.26 release checklist
+
+- [x] 89 tests, standalone inspection, native Controls comparison, registry layers and Prism startup.
+- [ ] Player verification in VALIDATION.md.
+- [ ] Confirm 0.0.26 in the live feed.
+
 # v0.0.25 release checklist
 
 - [x] 84 tests passed. Checked 51 vanilla painting definitions and their English translation keys.
 - [ ] Complete in-world comparisons in VALIDATION.md.
 - [x] Verified Prism startup, digest, seven keybinds, 45 assets, both source layers and all four public downloads. Submitted [registry PR #177](https://github.com/MarrowMC/registry/pull/177).
-- [ ] Confirm 0.0.25 in the live feed.
+- [x] Confirmed 0.0.25 in the live feed.
 
 # v0.0.24 release checklist
 

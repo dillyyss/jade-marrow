@@ -3,7 +3,7 @@ namespace jade_marrow
 // Unofficial partial Blood adaptation of Jade by Snownee and contributors.
 // Upstream commit c89c81074bc55a41ee8d31644d1f901c320d2f91; CC BY-NC-SA 4.0.
 // Layout: BoxStyle, BoxElementImpl, TextElementImpl, ItemStackElement, WailaConfig.
-// Minecraft 26.4.1 / Marrow 0.3.12+. No server commands or world mutation.
+// Minecraft 26.4.1 / Marrow 0.3.13+. No server commands or world mutation.
 // v0.0.8: staged position adjustment from PreviewOptionsScreen.
 // Still a partial port; rendering of config widgets and full GUI parity are unverified.
 priv fn decode(raw: [u8]) -> str {
@@ -467,6 +467,9 @@ priv fn profile_copy_settings(src: u32, dst: u32) needs { marrow.Save } {
     profile_copy_setting(src, dst, "plugin.minecraft.entity_armor", "true")
     profile_copy_setting(src, dst, "plugin.minecraft.armor_stand", "true")
     profile_copy_setting(src, dst, "plugin.minecraft.item_frame", "true")
+    profile_copy_setting(src, dst, "plugin.minecraft.mob_growth", "true")
+    profile_copy_setting(src, dst, "plugin.minecraft.mob_breeding", "true")
+    profile_copy_setting(src, dst, "plugin.minecraft.horse_stats", "true")
     profile_copy_setting(src, dst, "plugin.minecraft.painting", "true")
     profile_copy_setting(src, dst, "plugin.minecraft.pet_armor", "show_damageable")
     profile_copy_setting(src, dst, "plugin.minecraft.item_tooltip", "true")
@@ -872,20 +875,20 @@ priv fn access_block_body(cls: str, id: str, raw: str) -> (str, str) needs { mar
     let facing: str = access_direction(state_property(raw, "facing"))
     (rail, if facing.len() > 0u64 { format_one(tr("jade.access.block.facing", "Facing: %s"), facing) } else { "" })
 }
-priv fn access_block_rows(cls: str, id: str, raw: str) -> [str; 6] needs { marrow.Assets, marrow.Save, marrow.WorldRead } {
-    if !enabled("accessibility.enableAccessibilityPlugin", "false") { return ["", "", "", "", "", ""] }
+priv fn access_block_rows(cls: str, id: str, raw: str) -> [str; 7] needs { marrow.Assets, marrow.Save, marrow.WorldRead } {
+    if !enabled("accessibility.enableAccessibilityPlugin", "false") { return ["", "", "", "", "", "", ""] }
     let (body1, body2) = access_block_body(cls, id, raw)
-    if !enabled("plugin.jade_access.block", "true") { return [body1, body2, "", "", "", ""] }
+    if !enabled("plugin.jade_access.block", "true") { return [body1, body2, "", "", "", "", ""] }
     [body1, body2,
      access_number(access_amount(raw), "jade.access.block.amount", "Amount: {0}"),
      access_number(state_property(raw, "bites"), "jade.access.block.bites", "Bites: {0}"),
      access_number(state_property(raw, "layers"), "jade.access.block.layers", "Layers: {0}"),
-     access_number(access_cauldron_level(id, raw), "jade.access.block.level", "Level: {0}")]
+     access_number(access_cauldron_level(id, raw), "jade.access.block.level", "Level: {0}"), ""]
 }
 
 // The v0.0.4 panel's existing default dimensions are retained. Optional
 // head registry line and late coordinates/distance row follow Jade priorities.
-priv fn panel(v: marrow.PlayerVitals, registry: str, special_registry: str, original_title: str, owner: str, prefix: str, value: str, detail_color: u32, second_prefix: str, second_value: str, second_color: u32, icon: bool, heart_width: f32, heart_height: f32, debug_state: str, hidden_extra: bool, extra_rows: [str; 6]) -> (f32, f32, f32, f32, f32, f32, f32) needs { marrow.Assets, marrow.Ui, marrow.WorldRead, marrow.Save, marrow.Input, marrow.Core } {
+priv fn panel(v: marrow.PlayerVitals, registry: str, special_registry: str, original_title: str, owner: str, prefix: str, value: str, detail_color: u32, second_prefix: str, second_value: str, second_color: u32, icon: bool, heart_width: f32, heart_height: f32, debug_state: str, hidden_extra: bool, extra_rows: [str; 7]) -> (f32, f32, f32, f32, f32, f32, f32) needs { marrow.Assets, marrow.Ui, marrow.WorldRead, marrow.Save, marrow.Input, marrow.Core } {
     let collapsed: bool = lite_collapsed()
     let inline_icon: bool = icon && inline_mode(profile_get("overlay.iconMode", "top"))
     let root_icon: bool = icon && !inline_icon
@@ -943,7 +946,7 @@ priv fn panel(v: marrow.PlayerVitals, registry: str, special_registry: str, orig
     let extra_w: f32 = 0.0f32
     let extra_h: f32 = 0.0f32
     let extra_present: bool = false
-    for i in 0u64..6u64 {
+    for i in 0u64..7u64 {
         let row: str = extra_rows[i].clone()
         if row.len() == 0u64 { continue }
         extra_present = true
@@ -994,7 +997,7 @@ priv fn panel(v: marrow.PlayerVitals, registry: str, special_registry: str, orig
     if heart_height > 0.0f32 { owner_y = owner_y + heart_height + 2.0f32 }
     if !collapsed {
         let row_index: u32 = 0u32
-        for i in 0u64..6u64 {
+        for i in 0u64..7u64 {
             let row: str = extra_rows[i].clone()
             if row.len() == 0u64 { continue }
             hud_text("jade.access.row.${row_index}", row, tx, owner_y, 0xFFFFFFFFu32, shadow, scale)
@@ -1144,7 +1147,7 @@ priv fn draw_block(v: marrow.PlayerVitals) needs { marrow.Assets, marrow.Core, m
     }
     title = tr(description_key("block", id), title)
     // Vanilla property identities are known; arbitrary mod block properties can differ.
-    let extra_rows: [str; 6] = ["", "", "", "", "", ""]
+    let extra_rows: [str; 7] = ["", "", "", "", "", "", ""]
     if owner == "Minecraft" && enabled("accessibility.enableAccessibilityPlugin", "false") {
         let cls: str = access_class(state)
         title = access_block_title(cls, id, raw, title)
@@ -1485,7 +1488,7 @@ priv fn dropped_item(v: marrow.PlayerVitals) needs { marrow.Assets, marrow.World
         }
     }
     let collapsed: bool = lite_collapsed() && !lite_keeps(0i32)
-    let (x, y, _, h, tx, ty, scale) = panel(v, "minecraft:item", "", title, owner, "", "", 0xFFFFFFFFu32, "", "", 0xFFFFFFFFu32, show_icons(), if collapsed { 0.0f32 } else { width }, if !collapsed && height > 0.0f32 { height - 2.0f32 } else { 0.0f32 }, "", collapsed && height > 0.0f32, ["", "", "", "", "", ""])
+    let (x, y, _, h, tx, ty, scale) = panel(v, "minecraft:item", "", title, owner, "", "", 0xFFFFFFFFu32, "", "", 0xFFFFFFFFu32, show_icons(), if collapsed { 0.0f32 } else { width }, if !collapsed && height > 0.0f32 { height - 2.0f32 } else { 0.0f32 }, "", collapsed && height > 0.0f32, ["", "", "", "", "", "", ""])
     if show_icons() { target_icon("jade.dropped_item", stack_view(stack), x, y, h, scale) }
     if collapsed { return }
     if marrow.decode_tooltip_lines_header(raw) is .Some((count, _)) {
@@ -1508,8 +1511,8 @@ priv fn dropped_item(v: marrow.PlayerVitals) needs { marrow.Assets, marrow.World
 // HeldItemProvider and the passenger part of EntityDetailsBodyProvider.
 // The supplied SDK lacks a LivingEntity flag; positive health is a conservative
 // eligibility check. Missing/unmirrored stacks are omitted, not invented.
-priv fn access_entity_rows(v: marrow.PlayerVitals, living: bool, id: str) -> [str; 6] needs { marrow.Assets, marrow.WorldRead, marrow.Save, marrow.Input } {
-    if !enabled("accessibility.enableAccessibilityPlugin", "false") { return ["", "", "", "", "", ""] }
+priv fn access_entity_rows(v: marrow.PlayerVitals, living: bool, id: str) -> [str; 7] needs { marrow.Assets, marrow.WorldRead, marrow.Save, marrow.Input } {
+    if !enabled("accessibility.enableAccessibilityPlugin", "false") { return ["", "", "", "", "", "", ""] }
     let main: str = ""
     let off: str = ""
     let passengers: str = ""
@@ -1533,10 +1536,10 @@ priv fn access_entity_rows(v: marrow.PlayerVitals, living: bool, id: str) -> [st
     let variant: str = if living && enabled("plugin.jade_access.entity_variant", "true") {
         variant_row(v.target_entity, id, enabled("plugin.jade.registry_name.special", "false"), marrow.Input.keybind_down(prim.id_hash_full("jade:show_details")))
     } else { "" }
-    [variant, main, off, passengers, "", ""]
+    [variant, main, off, passengers, "", "", ""]
 }
 
-priv fn armor_stand(v: marrow.PlayerVitals, title: str, owner: str, extra_rows: [str; 6]) needs { marrow.Assets, marrow.WorldRead, marrow.Ui, marrow.Save, marrow.Input, marrow.Core } {
+priv fn armor_stand(v: marrow.PlayerVitals, title: str, owner: str, extra_rows: [str; 7]) needs { marrow.Assets, marrow.WorldRead, marrow.Ui, marrow.Save, marrow.Input, marrow.Core } {
     let width: f32 = 0.0f32
     let rows: u32 = 0u32
     let line: f32 = std.num.max(1.0f32, marrow.Ui.line_height(0u8, 1.0f32) - 1.0f32)
@@ -1568,7 +1571,7 @@ priv fn armor_stand(v: marrow.PlayerVitals, title: str, owner: str, extra_rows: 
     }
 }
 
-priv fn draw_vitals(v: marrow.PlayerVitals, pv: marrow.PlayerVitals, id: str, title: str, owner: str, extra_rows: [str; 6]) needs { marrow.Assets, marrow.WorldRead, marrow.Ui, marrow.Save, marrow.Input, marrow.Core } {
+priv fn draw_vitals(v: marrow.PlayerVitals, pv: marrow.PlayerVitals, id: str, title: str, owner: str, extra_rows: [str; 7]) needs { marrow.Assets, marrow.WorldRead, marrow.Ui, marrow.Save, marrow.Input, marrow.Core } {
     let options: VitalSettings = vital_settings()
     let health_on: bool = id != "minecraft:armor_stand" && id != "minecraft:creaking" && enabled("plugin.minecraft.entity_health", "true")
     let armor_on: bool = enabled("plugin.minecraft.entity_armor", "true")
@@ -1627,7 +1630,7 @@ priv fn draw_entity(v: marrow.PlayerVitals) needs { marrow.Assets, marrow.WorldR
         }
         if baby { title = access_title_part(title, "jade.access.entity.baby", "Baby {0}") }
     }
-    let extra_rows: [str; 6] = access_entity_rows(v, info.health > 0.0f32, id)
+    let extra_rows: [str; 7] = access_entity_rows(v, info.health > 0.0f32, id)
     if id == "minecraft:painting" {
         let show: bool = enabled("plugin.minecraft.painting", "true")
         let special: bool = profile_get("plugin.jade.registry_name", "off") == "on" && enabled("plugin.jade.registry_name.special", "false")
@@ -1656,7 +1659,17 @@ priv fn draw_entity(v: marrow.PlayerVitals) needs { marrow.Assets, marrow.WorldR
     }
     // For non-player living entities, use actual server values only. No guessed maxima.
     if id != "minecraft:player" {
-        if jade_mob_vitals(v) is .Some(pv) {
+        if horse_type(id) && enabled("plugin.minecraft.horse_stats", "true") {
+            let (jump, speed) = horse_rows(v.target_entity, marrow.Input.keybind_down(prim.id_hash_full("jade:show_details")))
+            extra_rows[4u64] = jump
+            extra_rows[5u64] = speed
+        }
+        if jade_mob_vitals(v) is .Some((pv, phase, ticks)) {
+            if (phase == 1u32 || phase == 2u32) && enabled("plugin.minecraft.mob_growth", "true") {
+                extra_rows[6u64] = mob_phase_text(phase, ticks)
+            } else if (phase == 3u32 || phase == 4u32) && enabled("plugin.minecraft.mob_breeding", "true") {
+                extra_rows[6u64] = mob_phase_text(phase, ticks)
+            }
             draw_vitals(v, pv, id, title, owner, extra_rows)
             return
         }
@@ -1736,6 +1749,9 @@ priv fn cfg_copy_page(page: str, commit: bool) needs { marrow.Save } {
         cfg_copy("plugin.minecraft.entity_armor", "true", commit)
         cfg_copy("plugin.minecraft.armor_stand", "true", commit)
         cfg_copy("plugin.minecraft.item_frame", "true", commit)
+        cfg_copy("plugin.minecraft.mob_growth", "true", commit)
+        cfg_copy("plugin.minecraft.mob_breeding", "true", commit)
+        cfg_copy("plugin.minecraft.horse_stats", "true", commit)
         cfg_copy("plugin.minecraft.painting", "true", commit)
         cfg_copy("plugin.minecraft.pet_armor", "show_damageable", commit)
         cfg_copy("plugin.minecraft.item_tooltip", "true", commit)
@@ -1880,6 +1896,9 @@ priv fn cfg_local_label(label: str) -> str needs { marrow.Assets } {
     else if label == "Show Fractions" { key = "config.jade.plugin_minecraft.entity_health.show_fractions" }
     else if label == "Armor Stand" { key = "config.jade.plugin_minecraft.armor_stand" }
     else if label == "Item Frame" { key = "config.jade.plugin_minecraft.item_frame" }
+    else if label == "Mob Growth" { key = "config.jade.plugin_minecraft.mob_growth" }
+    else if label == "Mob Breeding" { key = "config.jade.plugin_minecraft.mob_breeding" }
+    else if label == "Horse Stats" { key = "config.jade.plugin_minecraft.horse_stats" }
     else if label == "Painting" { key = "config.jade.plugin_minecraft.painting" }
     else if label == "Pet Armor" { key = "config.jade.plugin_minecraft.pet_armor" }
     else if label == "Item Description" { key = "config.jade.plugin_minecraft.item_tooltip" }
@@ -2137,6 +2156,9 @@ priv fn cfg_options(page: str, x: f32, y: f32, w: f32, query: str, draw: bool) -
         h += cfg_int_slider("plugin.minecraft.entity_armor.max_for_render", 20u32, 0u32, 200u32, "Max Armors for Render", x, y + h, w, query, draw)
         h += cfg_bool("plugin.minecraft.armor_stand", "true", "Armor Stand", x, y + h, w, query, draw)
         h += cfg_bool("plugin.minecraft.item_frame", "true", "Item Frame", x, y + h, w, query, draw)
+        h += cfg_bool("plugin.minecraft.mob_growth", "true", "Mob Growth", x, y + h, w, query, draw)
+        h += cfg_bool("plugin.minecraft.mob_breeding", "true", "Mob Breeding", x, y + h, w, query, draw)
+        h += cfg_bool("plugin.minecraft.horse_stats", "true", "Horse Stats", x, y + h, w, query, draw)
         h += cfg_bool("plugin.minecraft.painting", "true", "Painting", x, y + h, w, query, draw)
         {
             let choices: [str; 3] = ["off", "show_all", "show_damageable"]
@@ -2837,7 +2859,7 @@ pub fn jade_block_kind_enabled(kind: u32) -> bool needs { marrow.Save, marrow.In
     false
 }
 pub fn jade_mob_requests_enabled(hash: u64) -> bool needs { marrow.Save } {
-    enabled("general.displayTooltip", "true") && enabled("general.displayEntities", "true") && (enabled("plugin.minecraft.entity_health", "true") || enabled("plugin.minecraft.entity_armor", "true") || (pet_species(hash) && pet_mode() != "off"))
+    enabled("general.displayTooltip", "true") && enabled("general.displayEntities", "true") && (enabled("plugin.minecraft.entity_health", "true") || enabled("plugin.minecraft.entity_armor", "true") || (pet_species(hash) && pet_mode() != "off") || enabled("plugin.minecraft.mob_growth", "true") || enabled("plugin.minecraft.mob_breeding", "true"))
 }
 
 // ThemeHelper.seconds: floor ticks/tickRate. SDK does not expose the live
@@ -3275,8 +3297,8 @@ priv fn jade_sign_side(cls: str, raw: str, dx: f64, dz: f64) -> Option<bool> {
         -1.0f64, -0.9238795325112867f64, -0.7071067811865476f64, -0.3826834323650898f64]
     .Some(dz * sin[((rot + 4u32) % 16u32).to_u64()] >= dx * sin[rot.to_u64()])
 }
-priv fn jade_sign_rows(dim: i32, x: i32, y: i32, z: i32, front: bool, details: bool, facing: str) -> Option<[str; 6]> needs { marrow.WorldRead, marrow.Assets } {
-    let rows: [str; 6] = ["", "", "", "", "", facing.clone()]
+priv fn jade_sign_rows(dim: i32, x: i32, y: i32, z: i32, front: bool, details: bool, facing: str) -> Option<[str; 7]> needs { marrow.WorldRead, marrow.Assets } {
+    let rows: [str; 7] = ["", "", "", "", "", facing.clone(), ""]
     rows[0u64] = if front { tr("jade.access.sign.front", "Front:") } else { tr("jade.access.sign.back", "Back:") }
     let fallback: [str; 4] = ["First line: %s", "Second line: %s", "Third line: %s", "Fourth line: %s"]
     let buf: [u8; 512] = [0u8; 512]
@@ -3691,4 +3713,112 @@ test "cube labels preserve locale spacing and reject incomplete patterns" {
     assert cube_title("{1,choice,1#小|2≤中|4≤大|8≤巨型}{0}", "史莱姆", 2i32) == .Some("中史莱姆")
     assert cube_title("{1,choice,1#Small|2≤Medium}", "Cube", 2i32) is .None
     assert cube_title("{0}", "Cube", 2i32) is .None
+}
+
+priv fn time_pair(pattern: str, a: u32, b: u32) -> str {
+    let bytes: [u8] = pattern
+    let out: str = ""
+    let start: u64 = 0u64
+    let i: u64 = 0u64
+    let seen: u32 = 0u32
+    while i < bytes.len() {
+        if bytes[i] != '{' { i += 1u64; continue }
+        if i + 2u64 >= bytes.len() || bytes[i+2u64] != '}' { return "" }
+        let prefix: str = decode(bytes[start..i])
+        if bytes[i+1u64] == '0' { out = "${out}${prefix}${a}"; seen = seen | 1u32 }
+        else if bytes[i+1u64] == '1' { out = "${out}${prefix}${b}"; seen = seen | 2u32 }
+        else { return "" }
+        i += 3u64
+        start = i
+    }
+    if seen != 3u32 { return "" }
+    let suffix: str = decode(bytes[start..bytes.len()])
+    "${out}${suffix}"
+}
+priv fn mob_time(ticks: u32) -> str needs { marrow.Assets } {
+    let seconds: u32 = ticks / 20u32
+    if seconds < 60u32 { return brewing_time(ticks) }
+    let minutes: u32 = seconds / 60u32
+    if minutes < 60u32 {
+        if seconds % 60u32 == 0u32 { return access_format(tr("jade.minutes", "{0}m"), "${minutes}") ?? "" }
+        return time_pair(tr("jade.minutes_seconds", "{0}m {1}s"), minutes, seconds % 60u32)
+    }
+    let hours: u32 = minutes / 60u32
+    if minutes % 60u32 == 0u32 { return access_format(tr("jade.hours", "{0}h"), "${hours}") ?? "" }
+    time_pair(tr("jade.hours_minutes", "{0}h {1}m"), hours, minutes % 60u32)
+}
+priv fn mob_phase_text(phase: u32, ticks: u32) -> str needs { marrow.Assets } {
+    if phase == 4u32 { return tr("jade.mobbreeding.fed", "Breeding CD: In Love") }
+    if phase == 0u32 || phase > 4u32 { return "" }
+    let time: str = if phase == 2u32 { tr("jade.mobgrowth.paused", "Paused") } else { mob_time(ticks) }
+    if time.len() == 0u64 { return "" }
+    if phase == 3u32 { return format_one(tr("jade.mobbreeding.time", "Breeding CD: %s"), time) }
+    format_one(tr("jade.mobgrowth.time", "Growing time: %s"), time)
+}
+priv fn horse_type(id: str) -> bool {
+    id == "minecraft:horse" || id == "minecraft:donkey" || id == "minecraft:mule" || id == "minecraft:skeleton_horse" || id == "minecraft:zombie_horse"
+}
+// DisplayHelper.dfCommas uses 0.## and RoundingMode.DOWN.
+priv fn horse_decimal(value: f64) -> str {
+    if !std.f64.is_finite(value) || value > 1000000000.0f64 || value < -1000000000.0f64 { return "" }
+    let sign: str = if value < 0.0f64 { "-" } else { "" }
+    let hundredths: u64 = (std.f64.abs(value) * 100.0f64).to_u64()
+    let whole: u64 = hundredths / 100u64
+    let rem: u64 = hundredths % 100u64
+    if rem == 0u64 { return "${sign}${whole}" }
+    if rem < 10u64 { return "${sign}${whole}.0${rem}" }
+    if rem % 10u64 == 0u64 { let tenths: u64 = rem / 10u64; return "${sign}${whole}.${tenths}" }
+    "${sign}${whole}.${rem}"
+}
+priv fn horse_stat(base: f64, jump: bool) -> str {
+    if jump { horse_decimal(4.53680079f64 * base * base + 1.61431730f64 * base - 0.22656224f64) }
+    else { horse_decimal(base * 43.171815466666658f64 - 0.000000339999999f64) }
+}
+priv fn horse_line(entity: ai.EntityId, jump: bool, details: bool) -> str needs { marrow.Assets, marrow.WorldRead } {
+    let attr: str = if jump { "minecraft:jump_strength" } else { "minecraft:movement_speed" }
+    let .Some(base) = marrow.WorldRead.entity_attr_base_value(entity, prim.id_hash_full(attr)) else { return "" }
+    let value: str = horse_stat(base, jump)
+    if value.len() == 0u64 { return "" }
+    if details {
+        let maximum: f64 = if jump { 1.0f64 } else { 0.3375f32.to_f64() }
+        value = format_two(tr("jade.fraction", "%s / %s"), value, horse_stat(maximum, jump)) ?? ""
+    }
+    if jump { format_one(tr("jade.horseStat.jump", "Jump height: %s"), value) }
+    else { format_one(tr("jade.horseStat.speed", "Speed: %s"), value) }
+}
+priv fn horse_rows(entity: ai.EntityId, details: bool) -> (str, str) needs { marrow.Assets, marrow.WorldRead } {
+    (horse_line(entity, true, details), horse_line(entity, false, details))
+}
+test "Jade duration units, growth pause and breeding status" {
+    let sim: std.sync.Shared<std.sync.Mutex<marrow.SimState>> = marrow.sim_new()
+    defer { marrow.sim_close(move sim) }
+    provide { marrow.SimHost(sim) } {
+        assert mob_phase_text(1u32, 24000u32) == "Growing time: 20m"
+        assert mob_phase_text(2u32, 0u32) == "Growing time: Paused"
+        assert mob_phase_text(3u32, 5980u32) == "Breeding CD: 4m 59s"
+        assert mob_phase_text(4u32, 0u32) == "Breeding CD: In Love"
+        assert mob_time(19u32) == "0s"
+        assert mob_time(72000u32) == "1h"
+        assert mob_time(73220u32) == "1h 1m"
+    }
+    assert time_pair("{1}秒 {0}分", 3u32, 9u32) == "9秒 3分"
+}
+test "horse stats exclude camels and truncate to two fraction digits" {
+    assert horse_type("minecraft:mule") && !horse_type("minecraft:camel") && !horse_type("minecraft:llama")
+    assert horse_stat(1.0f64, true) == "5.92"
+    assert horse_stat(0.3375f64, false) == "14.57"
+    assert horse_decimal(1.059f64) == "1.05"
+    assert horse_decimal(-0.226f64) == "-0.22"
+}
+test "sim horse stats use synced base attributes and detail maxima" {
+    let sim: std.sync.Shared<std.sync.Mutex<marrow.SimState>> = marrow.sim_new()
+    defer { marrow.sim_close(move sim) }
+    let horse: ai.EntityId = marrow.sim_add_entity(sim, "minecraft:horse", 0i32, marrow.Vec3d { x: 2.0f64, y: 64.0f64, z: 0.0f64 }, 0.7f32, 1.6f32, 20.0f32)
+    marrow.sim_set_entity_attr_base(sim, horse, prim.id_hash_full("minecraft:movement_speed"), 0.2f64)
+    marrow.sim_set_entity_attr_base(sim, horse, prim.id_hash_full("minecraft:jump_strength"), 1.0f64)
+    provide { marrow.SimHost(sim) } {
+        let (jump, speed) = horse_rows(horse, true)
+        assert jump == "Jump height: 5.92 / 5.92"
+        assert speed == "Speed: 8.63 / 14.57"
+    }
 }

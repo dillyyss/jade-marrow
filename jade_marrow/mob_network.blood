@@ -1,9 +1,9 @@
 namespace jade_marrow
 
 // Actual living-mob health, max health, absorption and armor, using typed
-// server inspection. Private v5 transport; no arbitrary NBT or entity data.
+// server inspection. Private v6 transport; no arbitrary NBT or entity data.
 priv const JM_MAGIC: u32 = 0x334D4A4Du32
-priv const JM_SIZE: u32 = 64u32
+priv const JM_SIZE: u32 = 72u32
 @derive(Copy, Eq)
 priv struct JadeMobKey {
     pub dim: i32
@@ -17,17 +17,20 @@ priv struct JadeMobValues {
     pub maximum: f32
     pub absorption: f32
     pub armor: u32
+    pub phase: u32
+    pub ticks: u32
 }
 priv fn jm_key_empty() -> JadeMobKey { JadeMobKey { dim: 0i32, hi: 0u64, lo: 0u64, type_hash: 0u64 } }
-priv fn jm_values_empty() -> JadeMobValues { JadeMobValues { health: 0.0f32, maximum: 0.0f32, absorption: 0.0f32, armor: 0u32 } }
+priv fn jm_values_empty() -> JadeMobValues { JadeMobValues { health: 0.0f32, maximum: 0.0f32, absorption: 0.0f32, armor: 0u32, phase: 0u32, ticks: 0u32 } }
 priv fn jm_key_valid(key: JadeMobKey) -> bool { (key.hi != 0u64 || key.lo != 0u64) && key.type_hash != 0u64 }
 priv fn jm_valid(v: JadeMobValues) -> bool {
+    if v.phase > 4u32 || v.ticks > 2147483647u32 || ((v.phase == 1u32 || v.phase == 3u32) != (v.ticks > 0u32)) { return false }
     std.f32.is_finite(v.health) && std.f32.is_finite(v.maximum) && std.f32.is_finite(v.absorption) && v.maximum > 0.0f32 && v.maximum <= 1000000000.0f32 && v.health >= 0.0f32 && v.health <= v.maximum && v.absorption >= 0.0f32 && v.health + v.absorption <= 1000000000.0f32 && v.armor <= 1000000u32
 }
-priv fn jm_encode(key: JadeMobKey, nonce: u64, value: JadeMobValues, response: bool) -> [u8; 64] {
-    let out: [u8; 64] = [0u8; 64]
+priv fn jm_encode(key: JadeMobKey, nonce: u64, value: JadeMobValues, response: bool) -> [u8; 72] {
+    let out: [u8; 72] = [0u8; 72]
     wire.put_u32_le(mut out, 0u64, JM_MAGIC)
-    wire.put_u32_le(mut out, 4u64, 5u32)
+    wire.put_u32_le(mut out, 4u64, 6u32)
     wire.put_u64_le(mut out, 8u64, nonce)
     wire.put_i32_le(mut out, 16u64, key.dim)
     wire.put_u32_le(mut out, 20u64, if response { 1u32 } else { 0u32 })
@@ -38,14 +41,16 @@ priv fn jm_encode(key: JadeMobKey, nonce: u64, value: JadeMobValues, response: b
     wire.put_f32_le(mut out, 52u64, value.maximum)
     wire.put_f32_le(mut out, 56u64, value.absorption)
     wire.put_u32_le(mut out, 60u64, value.armor)
+    wire.put_u32_le(mut out, 64u64, value.phase)
+    wire.put_u32_le(mut out, 68u64, value.ticks)
     out
 }
 priv fn jm_decode(src: [u8], response: bool) -> Option<(JadeMobKey, u64, JadeMobValues)> {
-    if src.len() != 64u64 || wire.get_u32_le(src, 0u64) != JM_MAGIC || wire.get_u32_le(src, 4u64) != 5u32 || wire.get_u32_le(src, 20u64) != (if response { 1u32 } else { 0u32 }) { return .None }
+    if src.len() != 72u64 || wire.get_u32_le(src, 0u64) != JM_MAGIC || wire.get_u32_le(src, 4u64) != 6u32 || wire.get_u32_le(src, 20u64) != (if response { 1u32 } else { 0u32 }) { return .None }
     let nonce: u64 = wire.get_u64_le(src, 8u64)
     let key: JadeMobKey = JadeMobKey { dim: wire.get_i32_le(src, 16u64), hi: wire.get_u64_le(src, 24u64), lo: wire.get_u64_le(src, 32u64), type_hash: wire.get_u64_le(src, 40u64) }
     if nonce == 0u64 || !jm_key_valid(key) { return .None }
-    let value: JadeMobValues = JadeMobValues { health: wire.get_f32_le(src, 48u64), maximum: wire.get_f32_le(src, 52u64), absorption: wire.get_f32_le(src, 56u64), armor: wire.get_u32_le(src, 60u64) }
+    let value: JadeMobValues = JadeMobValues { health: wire.get_f32_le(src, 48u64), maximum: wire.get_f32_le(src, 52u64), absorption: wire.get_f32_le(src, 56u64), armor: wire.get_u32_le(src, 60u64), phase: wire.get_u32_le(src, 64u64), ticks: wire.get_u32_le(src, 68u64) }
     if response && !jm_valid(value) { return .None }
     if !response && value != jm_values_empty() { return .None }
     .Some((key, nonce, value))
@@ -88,7 +93,7 @@ priv fn jm_client_tick(initial: JadeMobClient, now: u64) -> JadeMobClient needs 
         if candidate.type_hash != 0u64 && jade_mob_requests_enabled(candidate.type_hash) { target = candidate }
     }
     if state.target != target { state = jm_client_empty(); state.target = target }
-    let buf: [u8; 64] = [0u8; 64]
+    let buf: [u8; 72] = [0u8; 72]
     for _i in 0u32..8u32 {
         let .Some((_sender, size)) = marrow.Net.recv(prim.id_hash_full("jade_marrow:mob_s2c"), mut buf) else { break }
         if size != JM_SIZE || !jm_key_valid(target) { continue }
@@ -148,7 +153,8 @@ priv fn jm_server_value(sender: u32, key: JadeMobKey) -> Option<JadeMobValues> n
         if marrow.WorldRead.raycast_shapes(key.dim, eye, dir, std.f64.sqrt(dist2).to_f32(), marrow.RAYCAST_OUTLINE) is .Some(_hit) { return .None }
         let .Some(d) = marrow.WorldRead.entity_details(entity) else { return .None }
         if (d.flags & marrow.ED_FLAG_LIVING) == 0u32 || (d.flags & (marrow.ED_FLAG_SPECTATOR | marrow.ED_FLAG_IS_PLAYER)) != 0u32 { return .None }
-        let value: JadeMobValues = JadeMobValues { health: d.health, maximum: d.max_health, absorption: d.absorption, armor: d.armor }
+        let (phase, ticks) = jm_lifecycle(key.type_hash, d.flags, d.age)
+        let value: JadeMobValues = JadeMobValues { health: d.health, maximum: d.max_health, absorption: d.absorption, armor: d.armor, phase: phase, ticks: ticks }
         if jm_valid(value) { return .Some(value) }
         return .None
     }
@@ -157,7 +163,7 @@ priv fn jm_server_value(sender: u32, key: JadeMobKey) -> Option<JadeMobValues> n
 priv fn jm_server_tick() needs { marrow.Core, marrow.WorldRead, marrow.Net } {
     let .Some(lease) = marrow.state_claim_server<JadeHiveServer>(|| hive_server_empty()) else { return }
     let now: u64 = marrow.Core.monotonic_ns()
-    let buf: [u8; 64] = [0u8; 64]
+    let buf: [u8; 72] = [0u8; 72]
     for _i in 0u32..16u32 {
         let .Some((sender, size)) = marrow.Net.recv(prim.id_hash_full("jade_marrow:mob_c2s"), mut buf) else { break }
         if sender == 0u32 || size != JM_SIZE || !marrow.Net.peer_has_channel(sender, JN_GATE) { continue }
@@ -171,7 +177,7 @@ priv fn jm_server_tick() needs { marrow.Core, marrow.WorldRead, marrow.Net } {
     }
     marrow.state_release<JadeHiveServer>(move lease)
 }
-pub fn jade_mob_vitals(v: marrow.PlayerVitals) -> Option<marrow.PlayerVitals> needs { marrow.Core, marrow.WorldRead } {
+pub fn jade_mob_vitals(v: marrow.PlayerVitals) -> Option<(marrow.PlayerVitals, u32, u32)> needs { marrow.Core, marrow.WorldRead } {
     let key: JadeMobKey = jm_target(v)
     if !jm_key_valid(key) { return .None }
     let .Some(lease) = marrow.state_claim_client<JadeNetState>(|| jn_empty()) else { return .None }
@@ -185,11 +191,11 @@ pub fn jade_mob_vitals(v: marrow.PlayerVitals) -> Option<marrow.PlayerVitals> ne
     pv.max_health = value.maximum
     pv.absorption = value.absorption
     pv.armor = value.armor
-    .Some(pv)
+    .Some((pv, value.phase, value.ticks))
 }
 test "mob codec round trip and rejection" {
     let key: JadeMobKey = JadeMobKey { dim: -1i32, hi: 17u64, lo: 23u64, type_hash: 42u64 }
-    let v: JadeMobValues = JadeMobValues { health: 15.0f32, maximum: 20.0f32, absorption: 2.0f32, armor: 3u32 }
+    let v: JadeMobValues = JadeMobValues { health: 15.0f32, maximum: 20.0f32, absorption: 2.0f32, armor: 3u32, phase: 0u32, ticks: 0u32 }
     assert jm_decode(jm_encode(key, 5u64, v, true), true) == .Some((key, 5u64, v))
     assert jm_decode(jm_encode(key, 5u64, v, true), false) is .None
     assert jm_decode(jm_encode(key, 5u64, jm_values_empty(), false), false) == .Some((key, 5u64, jm_values_empty()))
@@ -200,7 +206,7 @@ test "mob cache rejects stale and wrong entity" {
     let key: JadeMobKey = JadeMobKey { dim: 0i32, hi: 17u64, lo: 23u64, type_hash: 42u64 }
     let other: JadeMobKey = key
     other.lo = 24u64
-    let v: JadeMobValues = JadeMobValues { health: 15.0f32, maximum: 20.0f32, absorption: 2.0f32, armor: 3u32 }
+    let v: JadeMobValues = JadeMobValues { health: 15.0f32, maximum: 20.0f32, absorption: 2.0f32, armor: 3u32, phase: 0u32, ticks: 0u32 }
     let s: JadeMobClient = jm_client_empty()
     s.target = key
     s.pending = 9u64
@@ -212,4 +218,47 @@ test "mob cache rejects stale and wrong entity" {
     assert jm_cached(accepted, key, 12u64) == .Some(v)
     assert jm_cached(accepted, other, 12u64) is .None
     assert jm_cached(accepted, key, 11u64 + JH_TTL_NS) is .None
+}
+
+// Return only the provider's result, never the raw flags or age.
+priv fn jm_lifecycle(hash: u64, flags: u32, age: i32) -> (u32, u32) {
+    let tadpole: bool = hash == prim.id_hash_full("minecraft:tadpole")
+    let ageable: bool = (flags & marrow.ED_FLAG_AGEABLE) != 0u32
+    if tadpole || (ageable && (flags & marrow.ED_FLAG_BABY) != 0u32) {
+        if (flags & marrow.ED_FLAG_AGE_LOCKED) != 0u32 { return (2u32, 0u32) }
+        if age < 0i32 && age >= -2147483647i32 { return (1u32, (0i32 - age).to_u32()) }
+        return (0u32, 0u32)
+    }
+    let animal: bool = (flags & marrow.ED_FLAG_IS_ANIMAL) != 0u32
+    if animal && (flags & marrow.ED_FLAG_IN_LOVE) != 0u32 { return (4u32, 0u32) }
+    if age > 0i32 && ageable && (animal || hash == prim.id_hash_full("minecraft:villager")) { return (3u32, age.to_u32()) }
+    (0u32, 0u32)
+}
+test "mob phase classifies age lock, tadpoles, breeding and in love without leaking unrelated ages" {
+    let animal: u32 = marrow.ED_FLAG_IS_ANIMAL | marrow.ED_FLAG_AGEABLE
+    let baby: u32 = animal | marrow.ED_FLAG_BABY
+    let cow: u64 = prim.id_hash_full("minecraft:cow")
+    assert jm_lifecycle(cow, baby, -24000i32) == (1u32, 24000u32)
+    assert jm_lifecycle(cow, baby | marrow.ED_FLAG_AGE_LOCKED, -50i32) == (2u32, 0u32)
+    assert jm_lifecycle(prim.id_hash_full("minecraft:tadpole"), 0u32, -10i32) == (1u32, 10u32)
+    assert jm_lifecycle(cow, animal, 6000i32) == (3u32, 6000u32)
+    assert jm_lifecycle(cow, animal | marrow.ED_FLAG_IN_LOVE, 100i32) == (4u32, 0u32)
+    assert jm_lifecycle(prim.id_hash_full("minecraft:villager"), marrow.ED_FLAG_AGEABLE, 100i32) == (3u32, 100u32)
+    assert jm_lifecycle(prim.id_hash_full("minecraft:item"), 0u32, 500i32) == (0u32, 0u32)
+}
+test "v6 rejects v5 packets, hidden ticks and invalid phases" {
+    let key: JadeMobKey = JadeMobKey { dim: 0i32, hi: 1u64, lo: 2u64, type_hash: 3u64 }
+    let v: JadeMobValues = JadeMobValues { health: 4.0f32, maximum: 8.0f32, absorption: 0.0f32, armor: 0u32, phase: 1u32, ticks: 100u32 }
+    let packet: [u8; 72] = jm_encode(key, 1u64, v, true)
+    assert jm_decode(packet, true) == .Some((key, 1u64, v))
+    assert jm_decode(packet[0u64..64u64], true) is .None
+    packet[4u64] = 5u8
+    assert jm_decode(packet, true) is .None
+    v.phase = 2u32
+    assert !jm_valid(v)
+    v.phase = 5u32
+    v.ticks = 0u32
+    assert !jm_valid(v)
+    v.phase = 3u32
+    assert !jm_valid(v)
 }
