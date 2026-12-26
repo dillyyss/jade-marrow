@@ -162,3 +162,22 @@ test "v9 effect payload accepts the full catalog and rejects invalid final recor
     bytes[360u64] = 41u8
     assert je_unpack(bytes[0u64..369u64]) is .None
 }
+
+test "equal effect update times follow vanilla ambient infinite and duration cutoff ordering" {
+    let speed: marrow.EntityEffectEx = marrow.entity_effect_ex_new(prim.id_hash_full("minecraft:speed"),0i32,32148i32,0u8,marrow.ENTITY_EFFECT_FLAG_VISIBLE,100u64,50u64)
+    let poison: marrow.EntityEffectEx = marrow.entity_effect_ex_new(prim.id_hash_full("minecraft:poison"),0i32,32147i32,1u8,marrow.ENTITY_EFFECT_FLAG_VISIBLE,100u64,50u64)
+    assert je_before(poison,speed) && !je_before(speed,poison)
+    poison.duration_ticks = 32148i32
+    speed.duration_ticks = 32149i32
+    assert je_before(speed,poison) && !je_before(poison,speed)
+    speed.duration_ticks = -1i32
+    assert je_before(poison,speed) && !je_before(speed,poison)
+    poison.flags = poison.flags | marrow.ENTITY_EFFECT_FLAG_AMBIENT
+    assert je_before(speed,poison) && !je_before(poison,speed)
+    speed.flags = speed.flags | marrow.ENTITY_EFFECT_FLAG_AMBIENT
+    poison.duration_ticks = 1i32
+    assert je_before(speed,poison) && !je_before(poison,speed)
+    poison.updated_elapsed_ms = 49u64
+    assert je_before(poison,speed) && !je_before(speed,poison)
+    assert !je_before(speed,speed)
+}
