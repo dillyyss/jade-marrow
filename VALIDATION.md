@@ -1,3 +1,7 @@
+# v0.0.22 development checks
+
+Prism reached the Minecraft 26.4.1 render thread with the new standalone build. Inspection verified the digest, 45 assets and seven bindings. 73 tests passed, including simulated lectern display name and skull owner reads. In world, swap and remove discs and books, rotate between wall and standing heads and switch profiles. Check the HUD against Jade with translated songs, custom names, locked targets, dimension changes and mismatched v4 peers. Multiplayer and visual checks remain open.
+
 # v0.0.21 development checks
 
 Marrow 0.3.12 and Blood 0.0.23 passed 68 tests, including sign rotation, offset and simulated front/back text. Both build modes emitted the same seven bindings. Prism reached the Minecraft 26.4.1 render thread. Compare standing, wall and hanging signs from both sides with Shift and Lite, blank lines, long text, filtering, 16 rotations and a detached camera. Check icons at 0.75x, 1.5x and 2x and verify committed settings after restart.

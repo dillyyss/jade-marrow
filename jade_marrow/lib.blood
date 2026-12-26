@@ -450,6 +450,9 @@ priv fn profile_copy_settings(src: u32, dst: u32) needs { marrow.Save } {
     profile_copy_setting(src, dst, "plugin.minecraft.redstone", "true")
     profile_copy_setting(src, dst, "plugin.minecraft.brewing_stand", "true")
     profile_copy_setting(src, dst, "plugin.minecraft.furnace", "true")
+    profile_copy_setting(src, dst, "plugin.minecraft.jukebox", "true")
+    profile_copy_setting(src, dst, "plugin.minecraft.lectern", "true")
+    profile_copy_setting(src, dst, "plugin.minecraft.player_head", "true")
     profile_copy_setting(src, dst, "plugin.minecraft.item_storage", "true")
     profile_copy_setting(src, dst, "plugin.minecraft.item_storage.normal_amount", "9")
     profile_copy_setting(src, dst, "plugin.minecraft.item_storage.detailed_amount", "54")
@@ -1255,16 +1258,46 @@ priv fn draw_block(v: marrow.PlayerVitals) needs { marrow.Assets, marrow.Core, m
         }
     }
     let collapsed: bool = lite_collapsed()
+    let book_hash: u64 = 0u64
+    let book_name: str = ""
+    if id == "minecraft:jukebox" && jade_block_kind_enabled(18u32) {
+        if jade_block_data(v) is .Some(disc) {
+            if disc == 0u64 { value = tr("tooltip.jade.empty", "Empty") }
+            else {
+                let song: str = jade_song(disc)
+                let desc: str = tr("jukebox_song.minecraft.${song}", "")
+                if desc.len() > 0u64 { value = format_one(tr("record.nowPlaying", "Now Playing: %s"), desc) }
+            }
+        }
+    } else if id == "minecraft:lectern" && jade_block_kind_enabled(19u32) {
+        if jade_block_label(v, 19u32) is .Some((hash, label)) {
+            book_hash = hash
+            book_name = if label.len() > 0u64 { jade_plain_label(label) } else { item_name(hash, 0u32) }
+        }
+    } else if (id == "minecraft:player_head" || id == "minecraft:player_wall_head") && jade_block_kind_enabled(20u32) {
+        let skull: u32 = if id == "minecraft:player_head" { 20u32 } else { 21u32 }
+        if jade_block_label(v, skull) is .Some((_, name)) {
+            if name.trim().len() > 0u64 {
+                title = if jade_head_literal(name) { name.clone() } else { format_one(tr("block.minecraft.player_head.named", "%s's Head"), name) }
+            }
+        }
+    }
     let storage: u32 = ji_kind(id, raw)
     let inv: JadeInventory = ji_empty()
     if storage != 0u32 && jade_block_kind_enabled(storage) {
         let received: JadeInventory = jade_inventory(v)
         if received.kind == storage { inv = ji_group(received, enabled("plugin.minecraft.item_storage.sort", "false")) }
     }
-    let (iw, ih) = ji_layout(inv, 0.0f32, 0.0f32, 1.0f32, false)
+    let book_line: f32 = marrow.Ui.line_height(0u8, 1.0f32)
+    let (iw, ih) = if book_name.len() > 0u64 {
+        (book_line + 1.0f32 + marrow.Ui.measure_text(book_name, 0u8, 1.0f32, marrow.GLYPH_FLAG_SHADOW), book_line)
+    } else { ji_layout(inv, 0.0f32, 0.0f32, 1.0f32, false) }
     let (brew_w, brew_h) = if collapsed { (0.0f32, 0.0f32) } else if brew { brewing_size(fuel, ticks) } else { (iw, ih) }
     let (x, y, w, h, tx, ty, scale) = panel(v, id, fluid_registry, title, owner, prefix, value, detail_color, second_prefix, second_value, second_color, show_icon, brew_w, brew_h, if enabled("plugin.jade.block_states", "false") { raw.clone() } else { "" }, (brew || ih > 0.0f32) && collapsed, extra_rows)
-    if ih > 0.0f32 && !collapsed { let _ = ji_layout(inv, tx, ty, scale, true) }
+    if book_name.len() > 0u64 && !collapsed {
+        ji_icon(book_hash, 1u32, 0u64, tx, ty, scale, true)
+        hud_text("jade.lectern.title", book_name, tx + book_line + 1.0f32, ty, 0xFFFFFFFFu32, marrow.GLYPH_FLAG_SHADOW, scale)
+    } else if ih > 0.0f32 && !collapsed { let _ = ji_layout(inv, tx, ty, scale, true) }
     if brew && !collapsed { brewing_draw(fuel, ticks, tx, ty, scale) }
     if show_icon {
         let stack: marrow.ItemView = marrow.item_view_empty()
@@ -1646,6 +1679,9 @@ priv fn cfg_copy_page(page: str, commit: bool) needs { marrow.Save } {
         cfg_copy("plugin.minecraft.redstone", "true", commit)
         cfg_copy("plugin.minecraft.brewing_stand", "true", commit)
         cfg_copy("plugin.minecraft.furnace", "true", commit)
+        cfg_copy("plugin.minecraft.jukebox", "true", commit)
+        cfg_copy("plugin.minecraft.lectern", "true", commit)
+        cfg_copy("plugin.minecraft.player_head", "true", commit)
         cfg_copy("plugin.minecraft.item_storage", "true", commit)
         cfg_copy("plugin.minecraft.item_storage.normal_amount", "9", commit)
         cfg_copy("plugin.minecraft.item_storage.detailed_amount", "54", commit)
@@ -1778,6 +1814,9 @@ priv fn cfg_local_label(label: str) -> str needs { marrow.Assets } {
     else if label == "Redstone Info" { key = "config.jade.plugin_minecraft.redstone" }
     else if label == "Brewing Stand" { key = "config.jade.plugin_minecraft.brewing_stand" }
     else if label == "Furnace Contents" { key = "config.jade.plugin_minecraft.furnace" }
+    else if label == "Jukebox Record" { key = "config.jade.plugin_minecraft.jukebox" }
+    else if label == "Lectern" { key = "config.jade.plugin_minecraft.lectern" }
+    else if label == "Player Head" { key = "config.jade.plugin_minecraft.player_head" }
     else if label == "Item Storage" { key = "config.jade.plugin_minecraft.item_storage" }
     else if label == "Normal Amount" { key = "config.jade.plugin_minecraft.item_storage.normal_amount" }
     else if label == "Detailed Amount" { key = "config.jade.plugin_minecraft.item_storage.detailed_amount" }
@@ -2029,6 +2068,9 @@ priv fn cfg_options(page: str, x: f32, y: f32, w: f32, query: str, draw: bool) -
         h += cfg_bool("plugin.minecraft.redstone", "true", "Redstone Info", x, y + h, w, query, draw)
         h += cfg_bool("plugin.minecraft.brewing_stand", "true", "Brewing Stand", x, y + h, w, query, draw)
         h += cfg_bool("plugin.minecraft.furnace", "true", "Furnace Contents", x, y + h, w, query, draw)
+        h += cfg_bool("plugin.minecraft.jukebox", "true", "Jukebox Record", x, y + h, w, query, draw)
+        h += cfg_bool("plugin.minecraft.lectern", "true", "Lectern", x, y + h, w, query, draw)
+        h += cfg_bool("plugin.minecraft.player_head", "true", "Player Head", x, y + h, w, query, draw)
         h += cfg_bool("plugin.minecraft.item_storage", "true", "Item Storage", x, y + h, w, query, draw)
         h += cfg_int_slider("plugin.minecraft.item_storage.normal_amount", 9u32, 0u32, 54u32, "Normal Amount", x, y + h, w, query, draw)
         h += cfg_int_slider("plugin.minecraft.item_storage.detailed_amount", 54u32, 0u32, 54u32, "Detailed Amount", x, y + h, w, query, draw)
@@ -2733,6 +2775,9 @@ pub fn jade_block_kind_enabled(kind: u32) -> bool needs { marrow.Save, marrow.In
     if kind == 3u32 { return enabled("plugin.minecraft.redstone", "true") || (enabled("accessibility.enableAccessibilityPlugin", "false") && enabled("plugin.jade_access.block", "true")) }
     if kind == 4u32 { return enabled("plugin.minecraft.brewing_stand", "true") }
     if kind == 5u32 { return enabled("plugin.minecraft.mob_spawner", "true") }
+    if kind == 18u32 { return enabled("plugin.minecraft.jukebox", "true") }
+    if kind == 19u32 { return enabled("plugin.minecraft.lectern", "true") }
+    if kind == 20u32 || kind == 21u32 { return enabled("plugin.minecraft.player_head", "true") }
     if kind >= 14u32 && kind <= 17u32 { return enabled("plugin.minecraft.redstone", "true") }
     false
 }
@@ -3211,4 +3256,66 @@ test "SimHost sign reads only chosen side and labels empty lines in details" {
         assert b[1u64] == "First line: " && b[4u64] == "Fourth line: 世界"
         assert jade_sign_rows(0i32, 2i32, 64i32, 2i32, false, true, "") is .None
     }
+}
+
+// Vanilla 26.4.1 jukebox song identifiers. Modified song components need a typed lookup.
+pub fn jade_song(hash: u64) -> str {
+    if hash == prim.id_hash_full("minecraft:music_disc_11") { return "11" }
+    if hash == prim.id_hash_full("minecraft:music_disc_13") { return "13" }
+    if hash == prim.id_hash_full("minecraft:music_disc_5") { return "5" }
+    if hash == prim.id_hash_full("minecraft:music_disc_blocks") { return "blocks" }
+    if hash == prim.id_hash_full("minecraft:music_disc_bounce") { return "bounce" }
+    if hash == prim.id_hash_full("minecraft:music_disc_cat") { return "cat" }
+    if hash == prim.id_hash_full("minecraft:music_disc_chirp") { return "chirp" }
+    if hash == prim.id_hash_full("minecraft:music_disc_creator") { return "creator" }
+    if hash == prim.id_hash_full("minecraft:music_disc_creator_music_box") { return "creator_music_box" }
+    if hash == prim.id_hash_full("minecraft:music_disc_far") { return "far" }
+    if hash == prim.id_hash_full("minecraft:music_disc_flurry") { return "flurry" }
+    if hash == prim.id_hash_full("minecraft:music_disc_lava_chicken") { return "lava_chicken" }
+    if hash == prim.id_hash_full("minecraft:music_disc_mall") { return "mall" }
+    if hash == prim.id_hash_full("minecraft:music_disc_mellohi") { return "mellohi" }
+    if hash == prim.id_hash_full("minecraft:music_disc_otherside") { return "otherside" }
+    if hash == prim.id_hash_full("minecraft:music_disc_pigstep") { return "pigstep" }
+    if hash == prim.id_hash_full("minecraft:music_disc_precipice") { return "precipice" }
+    if hash == prim.id_hash_full("minecraft:music_disc_relic") { return "relic" }
+    if hash == prim.id_hash_full("minecraft:music_disc_stal") { return "stal" }
+    if hash == prim.id_hash_full("minecraft:music_disc_strad") { return "strad" }
+    if hash == prim.id_hash_full("minecraft:music_disc_tears") { return "tears" }
+    if hash == prim.id_hash_full("minecraft:music_disc_wait") { return "wait" }
+    if hash == prim.id_hash_full("minecraft:music_disc_ward") { return "ward" }
+    ""
+}
+priv fn jade_head_literal(name: str) -> bool {
+    let raw: [u8] = name
+    for i in 0u64..raw.len() {
+        if raw[i] == 32u8 || (raw[i] == 194u8 && i + 1u64 < raw.len() && raw[i+1u64] == 167u8) { return true }
+    }
+    false
+}
+priv fn jade_plain_label(name: str) -> str {
+    let raw: [u8] = name
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    let i: u64 = 0u64
+    while i < raw.len() {
+        if raw[i] == 194u8 && i + 2u64 < raw.len() && raw[i+1u64] == 167u8 {
+            let code: u8 = cfg_ascii_lower(raw[i+2u64])
+            if (code >= 48u8 && code <= 57u8) || (code >= 97u8 && code <= 102u8) || (code >= 107u8 && code <= 111u8) || code == 114u8 {
+                i += 3u64
+                continue
+            }
+        }
+        out.push_byte(raw[i])
+        i += 1u64
+    }
+    decode(out.view_of())
+}
+test "Jade book label and player head formatting" {
+    assert jade_plain_label("§6Title §r世界") == "Title 世界"
+    assert !jade_head_literal("Player_1")
+    assert jade_head_literal("Display Name") && jade_head_literal("§bName")
+}
+test "Jukebox recognizes vanilla discs and rejects other items" {
+    assert jade_song(prim.id_hash_full("minecraft:music_disc_creator_music_box")) == "creator_music_box"
+    assert jade_song(prim.id_hash_full("minecraft:music_disc_flurry")) == "flurry"
+    assert jade_song(prim.id_hash_full("minecraft:jukebox")) == ""
 }

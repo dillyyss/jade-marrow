@@ -108,8 +108,8 @@
 - [ ] [ItemDisplayProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/vanilla/ItemDisplayProvider.java)
 - [ ] [ItemFrameProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/vanilla/ItemFrameProvider.java)
 - [ ] [ItemTooltipProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/vanilla/ItemTooltipProvider.java) **Code present.**
-- [ ] [JukeboxProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/vanilla/JukeboxProvider.java)
-- [ ] [LecternProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/vanilla/LecternProvider.java)
+- [ ] [JukeboxProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/vanilla/JukeboxProvider.java) **Code present.** See PARITY.md for limitations.
+- [ ] [LecternProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/vanilla/LecternProvider.java) **Code present.** See PARITY.md for limitations.
 - [ ] [MobBreedingProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/vanilla/MobBreedingProvider.java)
 - [ ] [MobGrowthProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/vanilla/MobGrowthProvider.java)
 - [ ] [MobSpawnerCooldownProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/vanilla/MobSpawnerCooldownProvider.java)
@@ -119,7 +119,7 @@
 - [ ] [package-info](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/vanilla/package-info.java)
 - [ ] [PaintingProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/vanilla/PaintingProvider.java)
 - [ ] [PetArmorProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/vanilla/PetArmorProvider.java)
-- [ ] [PlayerHeadProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/vanilla/PlayerHeadProvider.java)
+- [ ] [PlayerHeadProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/vanilla/PlayerHeadProvider.java) **Code present.** See PARITY.md for limitations.
 - [ ] [RedstoneProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/vanilla/RedstoneProvider.java) Partial. Calibrated input added. Comparator stored output pending. **Code present.**
 - [ ] [ShelfProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/vanilla/ShelfProvider.java)
 - [ ] [StatusEffectsProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/vanilla/StatusEffectsProvider.java)

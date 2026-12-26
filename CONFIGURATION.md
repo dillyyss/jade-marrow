@@ -1,3 +1,7 @@
+# v0.0.22 additions
+
+`plugin.minecraft.jukebox`, `plugin.minecraft.lectern` and `plugin.minecraft.player_head` default to true per profile. Vanilla jukebox tracks, lectern book names and player head owners require matching v5 peers.
+
 # v0.0.21 additions
 
 Sign Content (plugin.jade_access.sign) defaults to true inside the optional accessibility plugin. It is profile-scoped. Hold Show Details to label all four lines. If the selected side is unavailable the provider omits its rows.

@@ -1,14 +1,17 @@
-# Current v0.0.21 parity status — protocol v4 development build
+# Current v0.0.22 parity status — protocol v5 development build
 
 Marrow 0.3.8 passed 53/53 tests on the extracted baseline. After the accessibility title changes, 55/55 passed with zero refusals. Both standalone builds passed fuse and inspect. Prism launched Minecraft 26.4.1 using the baseline path. In-world checks and the revised build remain unverified in game.
 
-**Provider coverage is 29/63 (46.0%).** Count each *Provider.java file under the pinned Jade addon directory once. Code present includes partial implementations. No entry earns a parity check until verified. This count excludes UI, integrations outside addon, networking and rendering infrastructure.
+**Provider coverage is 32/63 (50.8%).** Count each *Provider.java file under the pinned Jade addon directory once. Code present includes partial implementations. No entry earns a parity check until verified. This count excludes UI, integrations outside addon, networking and rendering infrastructure.
 
 [Source checklist](SOURCE-AUDIT.md) | [Registry keybind issue](https://github.com/MarrowMC/marrow/issues/1001)
 
 | Provider | Current status |
 |---|---|
-| Beehive | Prior hive occupancy and local honey; v4 protocol extended, re-test required. |
+| Beehive | Prior hive occupancy and local honey; v5 protocol extended, re-test required. |
+| Jukebox | Plain vanilla records only. Verify song translations and playback changes in game. |
+| Lectern | Plain display name and base icon only. Styled names and component icons remain pending. |
+| Player head | Profile names on standing and wall heads. Custom name precedence and UUID fallback remain pending. |
 | SignProvider | Front and back, four lines, Shift labels. Plain mirrored text only. Exact boundary angles and filtered messages need live comparison. |
 | HopperLockProvider | Server actual enabled state -> required title replacement when redstone or accessibility setting enabled. |
 | BrewingStandProvider | Server fuel / remaining ticks and original small blaze-powder and clock row; 20 TPS baseline, vanilla limits, style/layout comparison pending. |
@@ -18,7 +21,7 @@ Marrow 0.3.8 passed 53/53 tests on the extracted baseline. After the accessibili
 | FurnaceProvider | Furnace, smoker and blast furnace input, fuel, progress and output. SimHost tests pass for plain stacks. Verify original sprites in game. |
 | RedstoneProvider | Calibrated input with orientation-specific keys. Comparator stored output pending. |
 | EntityDetailsProvider | Baby and charged creeper titles. Other special states pending. |
-| Other server providers | Comparator, owner, age/breeding, effects, horse stats, jukebox, trial spawners, etc. pending. |
+| Other server providers | Comparator, owner, age/breeding, effects, horse stats, trial spawners, etc. pending. |
 | All other original Jade features | See historical inventory below; not all implemented, no full 1:1 claim. |
 | Native registry distribution | 0.0.20 accepted in registry PR #173. The 0.0.21 manifest declares seven native keybinds directly. |
 
@@ -37,7 +40,7 @@ Target published SDK v0.3.8, MC 26.4.1. All historical milestones below are sour
 | Beehive honey level | Implemented from actual `honey_level` state, translated fraction and full-honey success color; styling and runtime comparison pending. |
 | Beehive occupancy | First server-provider implementation; exact vanilla type, 0–3 occupants, matching transport, cache and rate/target checks. Custom capacity and exact upstream reach deviation not supported. |
 | Block request validation | Conservative live reach, outline ray to center, loaded chunk, mayInteract and current type. Not a general server validation API; may deny some otherwise valid Jade requests. |
-| Other server providers | Pending: mob vitals, effects, ownership/age, inventories, furnace, brewing, spawner, comparator/calibrated input, jukebox and more. Published SDK inspection exists but is not full provider parity. |
+| Other server providers | Pending: mob vitals, effects, ownership/age, inventories, furnace, brewing, spawner, comparator/calibrated input and more. Published SDK inspection exists but is not full provider parity. |
 | Native keybinds | Local content exporter preserved. Registry CI disables exporter for unofficial mods; do not submit until resolved. |
 | License | CC-BY-NC-SA-4.0 approved for community-hosted entries; root and code-layer notices preserved. |
 | GitHub release | Prepared source and scripts; nothing uploaded. Build and live tests required. |
@@ -63,7 +66,7 @@ Reference: original Jade 26.4-fabric commit `c89c81074bc55a41ee8d31644d1f901c320
 | HarvestToolProvider | Actual held tool check for breaking progress only. Arbitrary candidate ItemStack mining rules and default tier selection needed. Do not substitute inventory-dependent guesses. |
 | MobGrowth, MobBreeding, AnimalOwner, HorseStats, PetArmor, StatusEffects | Need server transport and newer inspection API; some specialized fields still missing |
 | VillagerProfession/Restock, ZombieVillager, NextEntityDrop, Painting, MobSpawner, SulfurCube, Waxed, ItemFrame, FallingBlock, BlockDisplay, ItemDisplay | Not implemented; audit client/server fields and pick result support |
-| BrewingStand, Furnace, Beehive, Jukebox, Lectern, Shelf, HopperLock, CommandBlock, Campfire, PlayerHead, ItemBER | Need server providers / typed data and associated UI; some main APIs exist |
+| Shelf, CommandBlock, Campfire, ItemBER | Need server providers / typed data and associated UI; some main APIs exist |
 | Universal ItemStorage/Progress/FluidStorage/EnergyStorage | Not implemented; needs transport and extension semantics |
 | Layout engine, themes, animation, overlay scaling/position settings, boss bar, keybinds, config, accessibility, localization | Partial: persistent settings and raw Numpad 1 toggle/hold; hide-tooltip boss mode; optional provider rows. Seven built-in theme sprites, original anchor/position config, root opacity, top/centered/hidden icons, smaller mod-name text, and boss-bar suppression in source. Partial GUI (home/general/plugin screens, search, scoped drafts, Save & Quit/Cancel), registered keys, exact push-down bounds, global scale, inline icons, custom theme discovery, animations and localization pending. |
 | Third-party Jade integration API | Not implemented; must design Blood equivalents and test integrations |
@@ -123,7 +126,7 @@ Ported the implemented original controls from `JadeClient` and `ClientProxy` usi
 
 - `BlockDetailsProvider`: vanilla closed/open (barrel excluded), waterlogged, lit, inverted, eye, ominous, hydrated, locked, extended, summonable, hatch and active trial-spawner/vault cases. Only simple original MessageFormat `{0}` strings are processed; grammatical/choice and styled text cases are pending. Modded property identity, stairs, powered rails/shelves, creaking-heart state and exact provider ordering still need audit. No invented status data.
 - `BlockAmountProvider`: original precedence of pickles/candles/eggs, bites, layers, and cauldron level (water and powder snow only). Optional body rows participate in width/height/auto scaling and Lite visibility. No changes to the default profile's overlay.
-- Original `accessibility.enableAccessibilityPlugin` and `jade_access:block` controls are profile-scoped and included in staged menu/save/overwrite paths. Existing profile #1 enables accessibility. `BlockDetailsBodyProvider`, entity details/held items, narration, sign text, always-list, grammar support and full accessibility UI remain pending.
+- Original `accessibility.enableAccessibilityPlugin` and `jade_access:block` controls are profile-scoped and included in staged menu/save/overwrite paths. Existing profile #1 enables accessibility. `BlockDetailsBodyProvider`, entity details/held items, narration, styled sign text, always-list, grammar support and full accessibility UI remain pending.
 - Three new Blood test declarations; no compiler or live Minecraft host available. Static checks only. No changed upstream assets, new SDK method calls or capabilities.
 
 

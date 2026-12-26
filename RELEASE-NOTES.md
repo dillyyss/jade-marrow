@@ -1,3 +1,7 @@
+# Jade for Marrow v0.0.22 development preview
+
+Vanilla jukebox tracks, lectern book names and player head owners require matching v5 peers. Older peers retain the local HUD. 73 automated tests passed. Visual checks remain pending.
+
 # Jade for Marrow v0.0.21 development preview
 
 Unofficial port of Jade by Snownee and contributors. Requires Marrow 0.3.12 on Minecraft 26.4.1.

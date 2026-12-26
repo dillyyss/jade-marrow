@@ -1,7 +1,7 @@
 namespace jade_marrow
 
 // Actual living-mob health, max health, absorption and armor, using typed
-// server inspection. Private v4 transport; no arbitrary NBT or entity data.
+// server inspection. Private v5 transport; no arbitrary NBT or entity data.
 priv const JM_MAGIC: u32 = 0x334D4A4Du32
 priv const JM_SIZE: u32 = 64u32
 @derive(Copy, Eq)
@@ -27,7 +27,7 @@ priv fn jm_valid(v: JadeMobValues) -> bool {
 priv fn jm_encode(key: JadeMobKey, nonce: u64, value: JadeMobValues, response: bool) -> [u8; 64] {
     let out: [u8; 64] = [0u8; 64]
     wire.put_u32_le(mut out, 0u64, JM_MAGIC)
-    wire.put_u32_le(mut out, 4u64, 4u32)
+    wire.put_u32_le(mut out, 4u64, 5u32)
     wire.put_u64_le(mut out, 8u64, nonce)
     wire.put_i32_le(mut out, 16u64, key.dim)
     wire.put_u32_le(mut out, 20u64, if response { 1u32 } else { 0u32 })
@@ -41,7 +41,7 @@ priv fn jm_encode(key: JadeMobKey, nonce: u64, value: JadeMobValues, response: b
     out
 }
 priv fn jm_decode(src: [u8], response: bool) -> Option<(JadeMobKey, u64, JadeMobValues)> {
-    if src.len() != 64u64 || wire.get_u32_le(src, 0u64) != JM_MAGIC || wire.get_u32_le(src, 4u64) != 4u32 || wire.get_u32_le(src, 20u64) != (if response { 1u32 } else { 0u32 }) { return .None }
+    if src.len() != 64u64 || wire.get_u32_le(src, 0u64) != JM_MAGIC || wire.get_u32_le(src, 4u64) != 5u32 || wire.get_u32_le(src, 20u64) != (if response { 1u32 } else { 0u32 }) { return .None }
     let nonce: u64 = wire.get_u64_le(src, 8u64)
     let key: JadeMobKey = JadeMobKey { dim: wire.get_i32_le(src, 16u64), hi: wire.get_u64_le(src, 24u64), lo: wire.get_u64_le(src, 32u64), type_hash: wire.get_u64_le(src, 40u64) }
     if nonce == 0u64 || !jm_key_valid(key) { return .None }
