@@ -1,3 +1,9 @@
+# v0.0.37 checks
+
+151 Blood tests passed. The static catalog verified 176 Jade translation keys. The standalone and registry builds preserve eight keybinds with the new ItemTooltip hook and unchanged capabilities. Both registry layers passed validation. Installed SHA-256 matched `1f5d004a8c05857c5b47e3c15459a85ac156fbb5db6e743e61c9cd15f6757f2a`. Prism reached atlas loading and closed normally.
+
+Check a vanilla item and a modded item in a survival inventory. Verify a single blue italic owner line with the overlay hidden. Check advanced tooltips, disabled settings, profile changes, Cancel and Save & Quit, and interactions with other tooltip mods. Compare an item display and falling block to the corresponding item and block names. Creative-tab insertion remains pending.
+
 # v0.0.36 checks
 
 145 tests passed using Marrow 0.3.14 and Blood 0.0.23. Both builds preserved the eight binding records. The registry validator accepted the two layers. Installed SHA-256 matched `2fb721b44bdefb9c7de4f38ed505ef01348495ba4a9914b01a02ffd8a6f532b4`. Prism reached atlas loading and closed normally.

@@ -1,5 +1,9 @@
 # Marrow 0.3.14
 
+- [#1207](https://github.com/MarrowMC/marrow/issues/1207) requests the stored ComparatorBlockEntity output. The existing analog and emitted signal operations represent different values.
+- [#1208](https://github.com/MarrowMC/marrow/issues/1208) requests destroy time, explosion resistance, jump and speed factors and state-specific fire odds for BlockPropertiesProvider.
+- [#1209](https://github.com/MarrowMC/marrow/issues/1209) requests the synced mannequin description and default handling for NpcDescriptionProvider.
+
 - [Marrow #1168](https://github.com/MarrowMC/marrow/issues/1168) was resolved by [#1169](https://github.com/MarrowMC/marrow/pull/1169) on main. The synced zombie villager curing flag and server-only remaining conversion ticks are scheduled for 0.3.15. Neither operation is in stable 0.3.14. Check the published SDK and registry before using them.
 - [Marrow #1170](https://github.com/MarrowMC/marrow/issues/1170) requests the loaded trial spawner's server cooldown gated by spawn eligibility. The block state alone does not indicate a remaining duration.
 - [Marrow #1171](https://github.com/MarrowMC/marrow/issues/1171) requests sign wax, synced copper golem weathering and server wax state. The existing shearable bit cannot identify wax.

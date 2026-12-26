@@ -1,4 +1,10 @@
-# Current v0.0.36 parity status — protocol v12 development preview
+# Current v0.0.37 parity status — protocol v12 development preview
+
+Mod Name on Item Tooltip now defaults on in Mod Settings. Ordinary item tooltips use Jade's blue italic label even when the target overlay is hidden. The HUD resolves runtime namespace display names for blocks, entities and dropped items. Item displays and falling blocks use the represented item or block. Registry lookup hashes the original bytes before decoding a match.
+
+Creative-flagged tooltips are skipped because the SDK lacks the tab names and insertion index Jade uses for duplicate detection. Custom stack identity overrides, external mod callbacks, word-aware shortening, custom formatting, oversized registries and in-world comparisons remain open. Private protocol v12 is unchanged.
+
+# v0.0.36 parity status — protocol v12 development preview
 
 Hoppers, brewing stands, crafters and decorated pots now support plain item previews with the existing Item Storage settings. A hopper can show its redstone lock alongside the inventory. Brewing fuel and time appear above the item rows. Component patches still suppress the whole inventory, including most potion stacks. The separate machine value can still appear.
 

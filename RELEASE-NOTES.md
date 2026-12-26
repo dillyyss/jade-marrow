@@ -1,3 +1,11 @@
+# Jade for Marrow v0.0.37 development preview
+
+Mod Name on Item Tooltip now defaults on in Mod Settings. Ordinary item tooltips use Jade's blue italic label even when the target overlay is hidden. The HUD resolves runtime namespace display names for blocks, entities and dropped items. Item displays and falling blocks use the represented item or block. Registry lookup hashes the original bytes before decoding a match.
+
+Creative-flagged tooltips are skipped because the SDK lacks the tab names and insertion index Jade uses for duplicate detection. Custom stack identity overrides, external mod callbacks, word-aware shortening, custom formatting, oversized registries and in-world comparisons remain open. Private protocol v12 is unchanged.
+
+All 151 automated tests passed on Marrow 0.3.14 and Blood 0.0.23. Both builds retained eight native bindings. Startup passed on Windows.
+
 # Jade for Marrow v0.0.36 development preview
 
 Hoppers, brewing stands, crafters and decorated pots now support plain item previews with the existing Item Storage settings. A hopper can show its redstone lock alongside the inventory. Brewing fuel and time appear above the item rows. Component patches still suppress the whole inventory, including most potion stacks. The separate machine value can still appear.

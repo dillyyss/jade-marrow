@@ -8,6 +8,7 @@ general.displayBosses = true
 # toggle, hold_key, lite (hold Left Shift for details)
 general.displayMode = toggle
 general.displayDelay = 0.0
+general.itemModNameTooltip = true
 general.builtinCamouflage = true
 general.bossBarOverlapMode = push_down
 plugin.jade.mod_name = on

@@ -1,13 +1,13 @@
 Mod {
     id: "jade-marrow"
     name: "Jade (Unofficial Marrow Edition)"
-    version: "0.0.36"
+    version: "0.0.37"
     sdk: "^0.3.14"
     side: .Both
     namespaces: ["jade"]
     mc: ["26.4.1"]
     caps: [.Hud, .WorldRead, .Input, .Save, .Assets, .Net]
-    hooks: [.ClientTick, .ServerTick, .Hud2d, .Shutdown]
+    hooks: [.ClientTick, .ServerTick, .Hud2d, .ItemTooltip, .Shutdown]
     keybinds: [
         Keybind { id: "jade:config", category: "jade:main", default_key: 320, context: .InGame },
         Keybind { id: "jade:show_overlay", category: "jade:main", default_key: 321, context: .InGame },

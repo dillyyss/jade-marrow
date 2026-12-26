@@ -1,4 +1,6 @@
-# v0.0.36 settings
+# v0.0.37 settings
+
+`general.itemModNameTooltip` defaults to true and follows the active profile. It is independent of Display Tooltip and the Mod Name overlay provider. The native tooltip hook skips hidden and creative-flagged contexts. Mod Settings stages the change until Save & Quit.
 
 Item Storage controls all four new inventories. Redstone and Brewing Stand retain independent controls. Normal Amount or Detailed Amount of zero suppresses just the inventory for that mode. Active Toggle narration bypasses built-in camouflage. Press mode leaves camouflage unchanged.
 
