@@ -1,4 +1,4 @@
-# Private Marrow transport v7 (v0.0.27)
+# Private Marrow transport v7 (v0.0.27–v0.0.28)
 
 Reference: upstream Jade commit c89c81074bc55a41ee8d31644d1f901c320d2f91, original Java protocol 9. This is not Java/Fabric/NeoForge wire compatible. Private v2 through v6 peers fall back to local-only HUD. Both endpoints must run matching protocol v7 builds for server data. Tested with Marrow 0.3.13.
 

@@ -1,4 +1,4 @@
-# Current v0.0.27 parity status — protocol v7 development build
+# Current v0.0.28 parity status — protocol v7 development build
 
 Marrow 0.3.8 passed 53/53 tests on the extracted baseline. After the accessibility title changes, 55/55 passed with zero refusals. Both standalone builds passed fuse and inspect. Prism launched Minecraft 26.4.1 using the baseline path. In-world checks and the revised build remain unverified in game.
 
@@ -8,6 +8,7 @@ Marrow 0.3.8 passed 53/53 tests on the extracted baseline. After the accessibili
 
 | Provider | Current status |
 |---|---|
+| Overlay geometry | The tooltip now follows Jade’s 75 ms box resize, including changes mid-transition. Flip Position with Main Hand mirrors horizontal position and anchor in the HUD and position editor. Appearance and disappearance fades remain pending. Live comparison pending. |
 | Beehive | Prior hive occupancy and local honey; v7 protocol extended, re-test required. |
 | PaintingProvider | 51 vanilla titles, 46 authors, independent special registry ID. Custom painting metadata and visual comparisons pending. |
 | ItemFrameProvider | Mirrored normal and glow frames, displayed stack name, legacy color removal. Rich component styling pending. |
@@ -27,7 +28,7 @@ Marrow 0.3.8 passed 53/53 tests on the extracted baseline. After the accessibili
 | EntityDetailsProvider | Baby and charged creeper titles, localized size choices for slimes, magma cubes and sulfur cubes. Other special states pending. |
 | Other server providers | Comparator, owner, age/breeding, effects, horse stats, trial spawners, etc. pending. |
 | All other original Jade features | See historical inventory below; not all implemented, no full 1:1 claim. |
-| Native registry distribution | 0.0.26 accepted in registry PR #180. The 0.0.21 manifest declares seven native keybinds directly. |
+| Native registry distribution | 0.0.27 accepted in registry PR #181. The 0.0.21 manifest declares seven native keybinds directly. |
 
 Previous v0.0.18 tests and reported working hotfix are the baseline, not a test of v0.0.19.
 

@@ -113,6 +113,73 @@ priv fn jh_tick(initial: JadeHealthTrack) -> JadeHealthTrack {
     state
 }
 
+// WailaTickHandler snapshots the displayed box when the unscaled layout changes.
+// BoxElementImpl.chase interpolates screen coordinates, independently per axis.
+@derive(Copy, Eq)
+priv struct JadeResize {
+    pub rect: [f32; 4]
+    pub origin: [f32; 4]
+    pub started: u64
+    pub width: f32
+    pub height: f32
+}
+priv fn jr_empty() -> JadeResize {
+    JadeResize { rect: [0.0f32; 4], origin: [0.0f32; 4], started: 0u64, width: 0.0f32, height: 0.0f32 }
+}
+priv fn jr_step(previous: JadeResize, goal: [f32; 4], w: f32, h: f32, now: u64, animate: bool) -> JadeResize {
+    let state: JadeResize = previous
+    if !animate || state.rect[2u64] == 0.0f32 || now < state.started {
+        return JadeResize { rect: goal, origin: goal, started: 0u64, width: w, height: h }
+    }
+    if state.width != w || state.height != h {
+        state.origin = state.rect
+        state.started = now
+        state.width = w
+        state.height = h
+    }
+    if state.started == 0u64 || now - state.started >= 75u64 {
+        state.rect = goal
+        state.started = 0u64
+        return state
+    }
+    let progress: f32 = (now - state.started).to_f32() / 75.0f32
+    for i in 0u64..4u64 {
+        if state.rect[i] != goal[i] {
+            state.rect[i] = state.origin[i] + progress * (goal[i] - state.origin[i])
+        }
+    }
+    state
+}
+pub fn jade_resize(goal: [f32; 4], w: f32, h: f32, animate: bool) -> [f32; 4] needs { marrow.Core } {
+    let .Some(lease) = marrow.state_claim_client<JadeNetState>(|| jn_empty()) else { return goal }
+    let next: JadeResize = jr_step(lease.value.resize, goal, w, h, marrow.Core.monotonic_ns() / 1000000u64, animate)
+    lease.value.resize = next
+    marrow.state_release<JadeNetState>(move lease)
+    next.rect
+}
+
+test "box chase retargets from visible rectangle and finishes at 75 ms" {
+    let a: [f32; 4] = [80.0f32, 0.0f32, 40.0f32, 20.0f32]
+    let b: [f32; 4] = [50.0f32, 3.0f32, 100.0f32, 50.0f32]
+    let s: JadeResize = jr_step(jr_empty(), a, 40.0f32, 20.0f32, 90u64, true)
+    assert s.rect[0u64] == 80.0f32
+    s = jr_step(s, b, 100.0f32, 50.0f32, 100u64, true)
+    assert s.rect[2u64] == 40.0f32
+    s = jr_step(s, b, 100.0f32, 50.0f32, 125u64, true)
+    assert s.rect[0u64] == 70.0f32 && s.rect[1u64] == 1.0f32 && s.rect[2u64] == 60.0f32 && s.rect[3u64] == 30.0f32
+    s = jr_step(s, a, 40.0f32, 20.0f32, 130u64, true)
+    assert s.rect[2u64] == 60.0f32
+    s = jr_step(s, a, 40.0f32, 20.0f32, 205u64, true)
+    assert s.rect[2u64] == 40.0f32 && s.started == 0u64
+}
+test "disabled animation and first frame snap to target" {
+    let a: [f32; 4] = [80.0f32, 0.0f32, 40.0f32, 20.0f32]
+    let b: [f32; 4] = [50.0f32, 3.0f32, 100.0f32, 50.0f32]
+    let s: JadeResize = jr_step(jr_empty(), a, 40.0f32, 20.0f32, 90u64, true)
+    s = jr_step(s, b, 100.0f32, 50.0f32, 100u64, false)
+    assert s.rect[2u64] == 100.0f32 && s.started == 0u64
+}
+
 @derive(Copy, Eq)
 priv struct JadeNetState {
     pub world: marrow.WorldIdentity
@@ -120,13 +187,14 @@ priv struct JadeNetState {
     pub sent_at: u64
     pub ack_at: u64
     pub connected: bool
+    pub resize: JadeResize
     pub focus: JadeFocusState
     pub health: JadeHealthTrack
     pub hive: JadeHiveClient
     pub mob: JadeMobClient
 }
 priv fn jn_empty() -> JadeNetState {
-    JadeNetState { world: marrow.world_identity_empty(), pending: 0u64, sent_at: 0u64, ack_at: 0u64, connected: false, focus: jf_empty(), health: jh_empty(), hive: hive_client_empty(), mob: jm_client_empty() }
+    JadeNetState { world: marrow.world_identity_empty(), pending: 0u64, sent_at: 0u64, ack_at: 0u64, connected: false, resize: jr_empty(), focus: jf_empty(), health: jh_empty(), hive: hive_client_empty(), mob: jm_client_empty() }
 }
 priv fn jn_same_world(a: marrow.WorldIdentity, b: marrow.WorldIdentity) -> bool {
     if a.world_epoch != b.world_epoch || a.dim_epoch != b.dim_epoch || a.dim != b.dim || a.source != b.source { return false }
@@ -144,6 +212,7 @@ priv fn jn_ack_matches(state: JadeNetState, nonce: u64, now: u64) -> bool {
 
 pub fn jade_focus_reset() needs { marrow.Core } {
     let .Some(lease) = marrow.state_claim_client<JadeNetState>(|| jn_empty()) else { return }
+    lease.value.resize = jr_empty()
     let (next, _) = jf_sample(lease.value.focus, jf_key_empty(), 0u64, 0u64)
     lease.value.focus = next
     marrow.state_release<JadeNetState>(move lease)
@@ -165,6 +234,7 @@ pub fn jade_focus_ready(v: marrow.PlayerVitals, delay_ms: u64) -> bool needs { m
     }
     let (next, ready) = jf_sample(lease.value.focus, key, marrow.Core.monotonic_ns() / 1000000u64, delay_ms)
     lease.value.focus = next
+    if !ready && delay_ms > 0u64 { lease.value.resize = jr_empty() }
     marrow.state_release<JadeNetState>(move lease)
     ready || delay_ms == 0u64
 }

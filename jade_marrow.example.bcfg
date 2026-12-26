@@ -45,6 +45,7 @@ overlay.overlayPosY = 1.0
 overlay.overlayAnchorX = 0.5
 overlay.overlayAnchorY = 0.0
 overlay.alpha = 0.7
+overlay.animation = true
 # top, centered, inline, hide
 overlay.iconMode = top
 plugin.jade.block_states = false
@@ -59,6 +60,7 @@ profileIndex = 0
 
 # Original accessibility toggle (off by default; on in Accessibility profile).
 accessibility.enableAccessibilityPlugin = false
+accessibility.flipMainHand = false
 plugin.jade_access.block = true
 plugin.jade_access.entity = true
 plugin.jade_access.held_item = true

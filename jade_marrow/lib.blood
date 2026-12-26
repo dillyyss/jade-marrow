@@ -477,6 +477,7 @@ priv fn profile_copy_settings(src: u32, dst: u32) needs { marrow.Save } {
     profile_copy_setting(src, dst, "general.builtinCamouflage", "true")
     profile_copy_setting(src, dst, "overlay.autoScaleThreshold", "0.4")
     profile_copy_setting(src, dst, "overlay.animation", "true")
+    profile_copy_setting(src, dst, "accessibility.flipMainHand", "false")
     profile_copy_setting(src, dst, "accessibility.enableAccessibilityPlugin", "false")
     profile_copy_setting(src, dst, "plugin.jade_access.block", "true")
     profile_copy_setting(src, dst, "plugin.jade_access.entity", "true")
@@ -557,6 +558,22 @@ priv fn background(x: f32, y: f32, w: f32, h: f32, scale: f32) needs { marrow.Ui
 }
 
 // BoxElementImpl.updateExpectedRect uses truncation toward zero, not rounding.
+priv fn flip_horizontal(value: f32, flip: bool) -> f32 {
+    if flip { 1.0f32 - value } else { value }
+}
+priv fn flip_hand(flags: u32, configured: bool) -> bool {
+    configured && (flags & marrow.PLAYER_FLAG_LEFT_HANDED) != 0u32
+}
+test "main hand mirrors both position and anchor only for enabled left hand" {
+    assert !flip_hand(0u32, true)
+    assert !flip_hand(marrow.PLAYER_FLAG_LEFT_HANDED, false)
+    let flip: bool = flip_hand(marrow.PLAYER_FLAG_LEFT_HANDED, true)
+    assert flip
+    assert anchored_pos(800.0f32, 100.0f32, flip_horizontal(0.25f32, flip), flip_horizontal(0.0f32, flip)) == 500.0f32
+    assert flip_horizontal(flip_horizontal(0.25f32, flip), flip) == 0.25f32
+    assert flip_horizontal(0.5f32, flip) == 0.5f32
+}
+
 priv fn anchored_pos(view: f32, size: f32, pos: f32, anchor: f32) -> f32 {
     let result: f32 = view * pos - size * anchor
     if result < 0.0f32 { std.f32.ceil(result) } else { std.f32.floor(result) }
@@ -961,8 +978,17 @@ priv fn panel(v: marrow.PlayerVitals, registry: str, special_registry: str, orig
     let text_h: f32 = line + extra_h + (if debug_h > 0.0f32 { debug_h + 2.0f32 } else { 0.0f32 }) + (if show_owner { owner_line + 2.0f32 } else { 0.0f32 }) + (if show_registry { line + 2.0f32 } else { 0.0f32 }) + (if show_special { line + 2.0f32 } else { 0.0f32 }) + (if has_coords { line + 2.0f32 } else { 0.0f32 }) + (if has_detail { line + 2.0f32 } else { 0.0f32 }) + (if has_second { line + 2.0f32 } else { 0.0f32 }) + (if heart_height > 0.0f32 { heart_height + 2.0f32 } else { 0.0f32 })
     let h: f32 = std.num.max(text_h, if root_icon { 18.0f32 } else { 0.0f32 }) + pad_top + pad_bottom
     let scale: f32 = effective_scale(profile_f32("overlay.overlayScale", 1.0f32), unit_config("overlay.autoScaleThreshold", 0.4f32), h, vh)
-    let x: f32 = anchored_pos(vw, std.f32.floor(width * scale), unit_config("overlay.overlayPosX", 0.5f32), unit_config("overlay.overlayAnchorX", 0.5f32)) / scale
+    let flip: bool = flip_hand(v.flags, enabled("accessibility.flipMainHand", "false"))
+    let x: f32 = anchored_pos(vw, std.f32.floor(width * scale), flip_horizontal(unit_config("overlay.overlayPosX", 0.5f32), flip), flip_horizontal(unit_config("overlay.overlayAnchorX", 0.5f32), flip)) / scale
     let y: f32 = anchored_pos(vh, std.f32.floor(h * scale), 1.0f32 - unit_config("overlay.overlayPosY", 1.0f32), unit_config("overlay.overlayAnchorY", 0.0f32)) / scale
+    if vw > 0.0f32 && vh > 0.0f32 {
+        let goal: [f32; 4] = [x * scale, y * scale, std.f32.floor(width * scale), std.f32.floor(h * scale)]
+        let box_rect: [f32; 4] = jade_resize(goal, width, h, enabled("overlay.animation", "true"))
+        x = box_rect[0u64] / scale
+        y = box_rect[1u64] / scale
+        if box_rect[2u64] != goal[2u64] { width = std.f32.floor(box_rect[2u64] / scale) }
+        if box_rect[3u64] != goal[3u64] { h = std.f32.floor(box_rect[3u64] / scale) }
+    }
     let tx: f32 = x + pad_left + (if root_icon { 21.0f32 } else { 0.0f32 })
     let ty: f32 = y + pad_top + (if root_icon && text_h < 18.0f32 { std.f32.floor((18.0f32 - text_h) * 0.5f32) } else { 0.0f32 })
     let next: f32 = ty + line + 2.0f32
@@ -1707,6 +1733,7 @@ priv fn cfg_copy(key: str, fallback: str, commit: bool) needs { marrow.Save } {
 }
 priv fn cfg_copy_page(page: str, commit: bool) needs { marrow.Save } {
     if page == "mod" {
+        cfg_copy("accessibility.flipMainHand", "false", commit)
         cfg_copy("accessibility.enableAccessibilityPlugin", "false", commit)
         cfg_copy("general.displayTooltip", "true", commit)
         cfg_copy("general.displayEntities", "true", commit)
@@ -1715,6 +1742,7 @@ priv fn cfg_copy_page(page: str, commit: bool) needs { marrow.Save } {
         cfg_copy("general.displayDelay", "0.0", commit)
         cfg_copy("general.bossBarOverlapMode", "push_down", commit)
         cfg_copy("overlay.activeTheme", "jade:dark", commit)
+        cfg_copy("overlay.animation", "true", commit)
         cfg_copy("overlay.alpha", "0.7", commit)
         cfg_copy("overlay.overlayScale", "1.0", commit)
         cfg_copy("overlay.iconMode", "top", commit)
@@ -1860,6 +1888,8 @@ priv fn cfg_local_label(label: str) -> str needs { marrow.Assets } {
     else if label == "Overlay Position" { key = "config.jade.overlay_pos" }
     else if label == "Adjust..." { key = "config.jade.overlay_pos.adjust" }
     else if label == "Display Scale" { key = "config.jade.overlay_scale" }
+    else if label == "Flip Position with Main Hand" { key = "config.jade.flip_main_hand" }
+    else if label == "Overlay Animation" { key = "config.jade.animation" }
     else if label == "Background Opacity" { key = "config.jade.overlay_alpha" }
     else if label == "Theme" { key = "config.jade.overlay_theme" }
     else if label == "Theme Style" { key = "config.jade.theme_style" }
@@ -2114,12 +2144,14 @@ priv fn cfg_options(page: str, x: f32, y: f32, w: f32, query: str, draw: bool) -
             h += 26.0f32
         }
         h += cfg_theme_rows(x, y + h, w, query, draw)
+        h += cfg_bool("overlay.animation", "true", "Overlay Animation", x, y + h, w, query, draw)
         h += cfg_slider("overlay.alpha", 0.7f32, "Background Opacity", x, y + h, w, query, draw)
         h += cfg_scale_slider(x, y + h, w, query, draw)
         let choices: [str; 4] = ["top", "centered", "inline", "hide"]
         let labels: [str; 4] = ["Top", "Centered", "In-line", "Hide"]
         h += cfg_cycle("overlay.iconMode", "top", "Icon Position", choices, labels, x, y + h, w, query, draw)
         h += cfg_heading("Accessibility", x, y + h, w, query, draw)
+        h += cfg_bool("accessibility.flipMainHand", "false", "Flip Position with Main Hand", x, y + h, w, query, draw)
         h += cfg_bool("accessibility.enableAccessibilityPlugin", "false", "Accessibility Plugin", x, y + h, w, query, draw)
     } else {
         h += cfg_heading("Core Features", x, y + h, w, query, draw)
@@ -2348,22 +2380,24 @@ priv fn adjust_values(cx: f32, cy: f32, vw: f32, vh: f32, w: f32, h: f32, snap: 
     let py: f32 = adjust_snap(1.0f32 - (cy + h * (ay - 0.5f32)) / vh, snap)
     (std.num.clamp(px, 0.0f32, 1.0f32), std.num.clamp(py, 0.0f32, 1.0f32), ax, ay)
 }
-priv fn adjust_store(px: f32, py: f32, ax: f32, ay: f32) needs { marrow.Save } {
+priv fn adjust_store(flip: bool, pos_x: f32, py: f32, anchor_x: f32, ay: f32) needs { marrow.Save } {
+    let px: f32 = flip_horizontal(pos_x, flip)
+    let ax: f32 = flip_horizontal(anchor_x, flip)
     cfg_draft_set("overlay.overlayPosX", "${px}")
     cfg_draft_set("overlay.overlayPosY", "${py}")
     cfg_draft_set("overlay.overlayAnchorX", "${ax}")
     cfg_draft_set("overlay.overlayAnchorY", "${ay}")
 }
-priv fn adjust_move(cx: f32, cy: f32, vw: f32, vh: f32, w: f32, h: f32, snap: bool) needs { marrow.Save } {
+priv fn adjust_move(flip: bool, cx: f32, cy: f32, vw: f32, vh: f32, w: f32, h: f32, snap: bool) needs { marrow.Save } {
     let (px, py, ax, ay) = adjust_values(cx, cy, vw, vh, w, h, snap)
-    adjust_store(px, py, ax, ay)
+    adjust_store(flip, px, py, ax, ay)
 }
 priv fn adjust_unit(key: str, fallback: f32) -> f32 needs { marrow.Save } {
     std.num.clamp(marrow.cfg_f32(cfg_draft_key(key), fallback), 0.0f32, 1.0f32)
 }
 // Original OverlayRenderer grass-block fallback, with the current draft theme and icon settings.
 // Unlike Java, this preview always uses the fallback, rather than the last live tooltip.
-priv fn adjust_preview(vw: f32, vh: f32) needs { marrow.Assets, marrow.Ui, marrow.Save, marrow.Input } {
+priv fn adjust_preview(vw: f32, vh: f32) needs { marrow.WorldRead, marrow.Assets, marrow.Ui, marrow.Save, marrow.Input } {
     let theme: str = cfg_draft("overlay.activeTheme", "jade:dark")
     let (pt, pb, pl, pr) = theme_padding(theme)
     let shadow: u8 = marrow.GLYPH_FLAG_SHADOW
@@ -2382,11 +2416,15 @@ priv fn adjust_preview(vw: f32, vh: f32) needs { marrow.Assets, marrow.Ui, marro
     let scale: f32 = effective_scale(marrow.cfg_f32(cfg_draft_key("overlay.overlayScale"), 1.0f32), unit_config("overlay.autoScaleThreshold", 0.4f32), logical_h, vh)
     let w: f32 = std.f32.floor(logical_w * scale)
     let h: f32 = std.f32.floor(logical_h * scale)
+    let flip: bool = false
+    if marrow.WorldRead.player_vitals(marrow.LOCAL_PLAYER_ID) is .Some(player) {
+        flip = flip_hand(player.flags, cfg_draft("accessibility.flipMainHand", "false") == "true")
+    }
     let px: f32 = adjust_unit("overlay.overlayPosX", 0.5f32)
     let py: f32 = adjust_unit("overlay.overlayPosY", 1.0f32)
     let ax: f32 = adjust_unit("overlay.overlayAnchorX", 0.5f32)
     let ay: f32 = adjust_unit("overlay.overlayAnchorY", 0.0f32)
-    let x: f32 = anchored_pos(vw, w, px, ax)
+    let x: f32 = anchored_pos(vw, w, flip_horizontal(px, flip), flip_horizontal(ax, flip))
     let y: f32 = anchored_pos(vh, h, 1.0f32 - py, ay)
     let (mx, my) = marrow.Input.mouse_pos()
     let held: bool = (marrow.Input.mouse_buttons() & 1u32) != 0u32
@@ -2409,7 +2447,7 @@ priv fn adjust_preview(vw: f32, vh: f32) needs { marrow.Assets, marrow.Ui, marro
                 marrow.Save.cfg_set("__jade_config.dragging", "false")
                 return
             }
-            adjust_store(ix / 2.0f32, 1.0f32 - iy / 2.0f32, ix / 2.0f32, iy / 2.0f32)
+            adjust_store(flip, ix / 2.0f32, 1.0f32 - iy / 2.0f32, ix / 2.0f32, iy / 2.0f32)
         }
     }
     if !held && dragging { marrow.Save.cfg_set("__jade_config.dragging", "false") }
@@ -2417,17 +2455,17 @@ priv fn adjust_preview(vw: f32, vh: f32) needs { marrow.Assets, marrow.Ui, marro
     if held && dragging {
         let dx: f32 = marrow.cfg_f32("__jade_config.dx", 0.0f32)
         let dy: f32 = marrow.cfg_f32("__jade_config.dy", 0.0f32)
-        adjust_move(mx - dx, my - dy, vw, vh, w, h, (mods & marrow.MOD_CTRL) == 0u8)
+        adjust_move(flip, mx - dx, my - dy, vw, vh, w, h, (mods & marrow.MOD_CTRL) == 0u8)
     } else {
         let step: f32 = if (mods & marrow.MOD_SHIFT) != 0u8 { 20.0f32 } else { 2.0f32 }
         let dx: f32 = (if marrow.Input.key_just_pressed(262u32) { step } else { 0.0f32 }) - (if marrow.Input.key_just_pressed(263u32) { step } else { 0.0f32 })
         let dy: f32 = (if marrow.Input.key_just_pressed(264u32) { step } else { 0.0f32 }) - (if marrow.Input.key_just_pressed(265u32) { step } else { 0.0f32 })
-        if dx != 0.0f32 || dy != 0.0f32 { adjust_move(x + w / 2.0f32 + dx, y + h / 2.0f32 + dy, vw, vh, w, h, false) }
+        if dx != 0.0f32 || dy != 0.0f32 { adjust_move(flip, x + w / 2.0f32 + dx, y + h / 2.0f32 + dy, vw, vh, w, h, false) }
     }
     // Read the newly staged location before drawing to avoid a one-frame drag lag.
     px = adjust_unit("overlay.overlayPosX", 0.5f32)
     py = adjust_unit("overlay.overlayPosY", 1.0f32)
-    x = anchored_pos(vw, w, px, adjust_unit("overlay.overlayAnchorX", 0.5f32))
+    x = anchored_pos(vw, w, flip_horizontal(px, flip), flip_horizontal(adjust_unit("overlay.overlayAnchorX", 0.5f32), flip))
     y = anchored_pos(vh, h, 1.0f32 - py, adjust_unit("overlay.overlayAnchorY", 0.0f32))
     plate(marrow.rect(0.0f32, 0.0f32, vw, vh), 0x80808080u32)
     let msg: str = "Click the center to exit"
@@ -2451,7 +2489,7 @@ priv fn adjust_preview(vw: f32, vh: f32) needs { marrow.Assets, marrow.Ui, marro
 
 }
 
-priv fn cfg_screen() needs { marrow.Assets, marrow.Ui, marrow.Save, marrow.Input } {
+priv fn cfg_screen() needs { marrow.WorldRead, marrow.Assets, marrow.Ui, marrow.Save, marrow.Input } {
     let (vw, vh) = marrow.Ui.viewport()
     if vw < 220.0f32 || vh < 100.0f32 { return }
     marrow.Ui.capture_mouse()

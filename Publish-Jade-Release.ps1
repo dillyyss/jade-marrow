@@ -4,7 +4,7 @@ $ErrorActionPreference = 'Stop'
 if (!$CreateDraft) { throw 'Explicitly supply -CreateDraft to upload a draft prerelease. Nothing is published without it.' }
 foreach ($cmd in @('git','gh','marrow')) { if (!(Get-Command $cmd -ErrorAction SilentlyContinue)) { throw "$cmd is not on PATH." } }
 $root = $PSScriptRoot
-$out = Join-Path $root 'registry-prep-0.0.27'
+$out = Join-Path $root 'registry-prep-0.0.28'
 $receiptPath = Join-Path $out 'pack-receipt.json'
 if (!(Test-Path $receiptPath)) { throw 'Run Prepare-Jade-Registry.ps1 first (tests and release compilation).' }
 Push-Location $root
@@ -39,8 +39,8 @@ try {
         $afterBuildStatus = & git status --porcelain
         if ($LASTEXITCODE -ne 0 -or @($afterBuildStatus).Count -ne 0) { throw 'Source changed during build; refusing to upload.' }
         if ($IncludeWindowsClot) {
-            $localClot = Join-Path $root 'build\Jade-Marrow-0.0.27-MC26.4.1.clot'
-            $binaryName = 'Jade-Marrow-0.0.27-MC26.4.1-windows-x86_64.clot'
+            $localClot = Join-Path $root 'build\Jade-Marrow-0.0.28-MC26.4.1.clot'
+            $binaryName = 'Jade-Marrow-0.0.28-MC26.4.1-windows-x86_64.clot'
             $binaryPath = Join-Path $checkDir $binaryName
             Copy-Item -LiteralPath $localClot -Destination $binaryPath
             $hash = (Get-FileHash -LiteralPath $binaryPath -Algorithm SHA256).Hash.ToLowerInvariant()
@@ -51,7 +51,7 @@ try {
         }
         # Direct GitHub attachments only; the registry draft keeps only source layers.
         # A draft tag is not a registry publication. Never overwrite an existing release.
-        & gh release create v0.0.27 @files --repo $Repository --target $sha --title 'Jade for Marrow v0.0.27 - development preview' --notes-file (Join-Path $root 'RELEASE-NOTES.md') --draft --prerelease
+        & gh release create v0.0.28 @files --repo $Repository --target $sha --title 'Jade for Marrow v0.0.28 - development preview' --notes-file (Join-Path $root 'RELEASE-NOTES.md') --draft --prerelease
         if ($LASTEXITCODE -ne 0) { throw 'Draft creation failed. Review GitHub CLI output.' }
         Write-Host "Draft created: https://github.com/$Repository/releases" -ForegroundColor Green
         Write-Host 'Review the draft and test the rebuilt clot before publishing. The broader parity checklist remains open. Do not submit registry draft yet.'

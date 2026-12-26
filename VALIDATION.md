@@ -1,3 +1,14 @@
+# v0.0.28 development checks
+
+96 tests passed with Marrow 0.3.13 and Blood 0.0.23. Both builds retained seven Controls bindings. Prism loaded texture atlases and exited normally. No world was entered.
+
+## Player comparisons pending
+
+1. Use the same GUI scale, theme and profile in Jade and Marrow. With Overlay Animation enabled, move between short and long block names without crossing empty space. Compare a slow-motion recording at first contact, 25 ms and 75 ms. Reverse direction before completion and check for a jump.
+2. Disable animation and check immediate resizing. Re-enable, look away, then reacquire a target. First placement should start at full size. Compare fractional scales and Show Details on a populated chest.
+3. With a left main hand and Flip Position with Main Hand enabled, choose a screen corner in Adjust Position. Save and reopen. Verify the same corner remains selected. Switching to the right hand should mirror the corner horizontally. Check drag, arrow nudges, center snapping and Cancel. Repeat with flipping disabled.
+4. Rebind Open Config and Show Overlay. Hide and restore the overlay and reopen settings while hidden.
+
 # v0.0.27 development checks
 
 93 tests passed on Marrow 0.3.13 and Blood 0.0.23 including self ownership, invalid names, locked and unopened loot suppression and timer formatting at 5 and 12.5 TPS. Prism loaded texture atlases and shut down normally. Player checks pending. Compare own, nearby and offline owners, renamed and locked containers, nonstandard tick rates and v6 fallback against the expected HUD.

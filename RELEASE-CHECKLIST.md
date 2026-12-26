@@ -1,3 +1,8 @@
+# v0.0.28 release checklist
+
+- [x] 96 tests, both build paths, seven native bindings, layer validation and Prism startup.
+- [ ] Registry publication and player comparisons.
+
 # v0.0.27 release checklist
 
 - [x] 93 tests, standalone inspection, seven native Controls bindings, registry layers and Prism startup.

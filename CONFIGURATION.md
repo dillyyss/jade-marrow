@@ -1,3 +1,7 @@
+# v0.0.28 additions
+
+`overlay.animation` controls resize interpolation and defaults to true, except for the accessibility preset. `accessibility.flipMainHand` defaults to false and operates independently of accessibility detail rows. The tooltip now follows Jade’s 75 ms box resize, including changes mid-transition. Flip Position with Main Hand mirrors horizontal position and anchor in the HUD and position editor. Appearance and disappearance fades remain pending.
+
 # v0.0.27 additions
 
 `plugin.minecraft.animal_owner` defaults to true per profile. Matching v7 servers can show the inspecting player's name or a nearby visible player's name as an animal owner. Offline owners and rich text remain unsupported. Supported furnaces and single containers show plain custom titles only after access checks. Growth, breeding and brewing timers use the reported level tick rate and fall back to 20 TPS.
