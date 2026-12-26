@@ -31,6 +31,7 @@ plugin.minecraft.entity_armor = true
 plugin.minecraft.entity_armor.max_for_render = 20
 plugin.minecraft.armor_stand = true
 plugin.minecraft.item_frame = true
+plugin.minecraft.animal_owner = true
 plugin.minecraft.mob_growth = true
 plugin.minecraft.mob_breeding = true
 plugin.minecraft.horse_stats = true

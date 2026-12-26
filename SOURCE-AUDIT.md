@@ -89,7 +89,7 @@
 
 ## src/main/java/snownee/jade/addon/vanilla
 
-- [ ] [AnimalOwnerProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/vanilla/AnimalOwnerProvider.java)
+- [ ] [AnimalOwnerProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/vanilla/AnimalOwnerProvider.java) **Code present.** See PARITY.md for limitations.
 - [ ] [ArmorStandProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/vanilla/ArmorStandProvider.java) **Code present.**
 - [ ] [BeehiveProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/vanilla/BeehiveProvider.java) **Code present.**
 - [ ] [BlockDisplayProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/vanilla/BlockDisplayProvider.java)

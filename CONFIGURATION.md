@@ -1,3 +1,7 @@
+# v0.0.27 additions
+
+`plugin.minecraft.animal_owner` defaults to true per profile. Matching v7 servers can show the inspecting player's name or a nearby visible player's name as an animal owner. Offline owners and rich text remain unsupported. Supported furnaces and single containers show plain custom titles only after access checks. Growth, breeding and brewing timers use the reported level tick rate and fall back to 20 TPS.
+
 # v0.0.26 additions
 
 `plugin.minecraft.mob_growth`, `plugin.minecraft.mob_breeding` and `plugin.minecraft.horse_stats` default to true per profile. Requires Marrow 0.3.13. Horse jump height and speed use base attributes. Hold Show Details for maxima. Matching protocol v6 servers provide growth, paused growth, breeding cooldowns and In Love status. Older servers retain the local HUD. Timers assume the standard 20 ticks per second. Llama strength and Allay duplication remain pending.

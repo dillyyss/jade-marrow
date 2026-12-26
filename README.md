@@ -8,7 +8,7 @@ Look at a block or mob to see its name, where it comes from and what it is doing
 
 | Minecraft | Marrow used for testing | Development build | License |
 |---|---|---|---|
-| 26.4.1 | 0.3.13 | 0.0.26 | [CC-BY-NC-SA-4.0](LICENSE) |
+| 26.4.1 | 0.3.13 | 0.0.27 | [CC-BY-NC-SA-4.0](LICENSE) |
 
 ## What you can see
 
@@ -32,9 +32,11 @@ Rebind these in Minecraft Controls. See [configuration](CONFIGURATION.md) for pr
 
 ## Install
 
-Check [GitHub Releases](https://github.com/dillyyss/jade-marrow/releases) for published builds. The [community registry entry](https://github.com/MarrowMC/registry/blob/main/mods/jade-marrow.json) includes [0.0.25](https://github.com/MarrowMC/registry/pull/177). The [live registry feed](https://marrowmc.com/registry/v1/mods/jade-marrow.json) shows which versions the launcher can see. If a Windows x86-64 release includes a standalone `.clot`, close Minecraft, verify the supplied SHA-256 checksum and mount that file once in your Marrow instance. The `.marrow` and assets ZIP are distribution layers.
+Check [GitHub Releases](https://github.com/dillyyss/jade-marrow/releases) for published builds. The [community registry entry](https://github.com/MarrowMC/registry/blob/main/mods/jade-marrow.json) includes [0.0.26](https://github.com/MarrowMC/registry/pull/180). The [live registry feed](https://marrowmc.com/registry/v1/mods/jade-marrow.json) shows which versions the launcher can see. If a Windows x86-64 release includes a standalone `.clot`, close Minecraft, verify the supplied SHA-256 checksum and mount that file once in your Marrow instance. The `.marrow` and assets ZIP are distribution layers.
 
-Install matching protocol v6 builds on both endpoints to enable server providers. Other servers get the local HUD only. Java Jade uses a different protocol. [Networking and privacy](NETWORKING.md)
+Matching v7 servers can show the inspecting player's name or a nearby visible player's name as an animal owner. Offline owners and rich text remain unsupported. Supported furnaces and single containers show plain custom titles only after access checks. Growth, breeding and brewing timers use the reported level tick rate and fall back to 20 TPS.
+
+Install matching protocol v7 builds on both endpoints to enable server providers. Other servers get the local HUD only. Java Jade uses a different protocol. [Networking and privacy](NETWORKING.md)
 
 ## Build from source
 
@@ -44,7 +46,7 @@ With Marrow 0.3.13, its SDK and Blood 0.0.23 installed on Windows, run the follo
 powershell -ExecutionPolicy Bypass -File .\Build-Jade.ps1
 ```
 
-The script tests, compiles and inspects `build/Jade-Marrow-0.0.26-MC26.4.1.clot`. The current build passed 89 automated tests, including Marrow simulations. In-world and multiplayer comparisons are pending. [Validation](VALIDATION.md) · [Registry and release process](RELEASE-GUIDE.md)
+The script tests, compiles and inspects `build/Jade-Marrow-0.0.27-MC26.4.1.clot`. The current build passed 93 automated tests, including Marrow simulations. In-world and multiplayer comparisons are pending. [Validation](VALIDATION.md) · [Registry and release process](RELEASE-GUIDE.md)
 
 ## Credits and licensing
 

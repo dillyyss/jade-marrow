@@ -1,14 +1,14 @@
-# Current v0.0.26 parity status — protocol v6 development build
+# Current v0.0.27 parity status — protocol v7 development build
 
 Marrow 0.3.8 passed 53/53 tests on the extracted baseline. After the accessibility title changes, 55/55 passed with zero refusals. Both standalone builds passed fuse and inspect. Prism launched Minecraft 26.4.1 using the baseline path. In-world checks and the revised build remain unverified in game.
 
-**Provider coverage is 39/63 (61.9%).** Count each *Provider.java file under the pinned Jade addon directory once. Code present includes partial implementations. No entry earns a parity check until verified. This count excludes UI, integrations outside addon, networking and rendering infrastructure.
+**Provider coverage is 40/63 (63.5%).** Count each *Provider.java file under the pinned Jade addon directory once. Code present includes partial implementations. No entry earns a parity check until verified. This count excludes UI, integrations outside addon, networking and rendering infrastructure.
 
 [Source checklist](SOURCE-AUDIT.md) | [Registry keybind issue](https://github.com/MarrowMC/marrow/issues/1001)
 
 | Provider | Current status |
 |---|---|
-| Beehive | Prior hive occupancy and local honey; v6 protocol extended, re-test required. |
+| Beehive | Prior hive occupancy and local honey; v7 protocol extended, re-test required. |
 | PaintingProvider | 51 vanilla titles, 46 authors, independent special registry ID. Custom painting metadata and visual comparisons pending. |
 | ItemFrameProvider | Mirrored normal and glow frames, displayed stack name, legacy color removal. Rich component styling pending. |
 | EntityVariantProvider | Vanilla variant keys and serialized enums from mirrored metadata, localized fallback and Special IDs. Missing horse markings and arbitrary data pack variants. |
@@ -18,7 +18,7 @@ Marrow 0.3.8 passed 53/53 tests on the extracted baseline. After the accessibili
 | Player head | Profile names on standing and wall heads. Custom name precedence and UUID fallback remain pending. |
 | SignProvider | Front and back, four lines, Shift labels. Plain mirrored text only. Exact boundary angles and filtered messages need live comparison. |
 | HopperLockProvider | Server actual enabled state -> required title replacement when redstone or accessibility setting enabled. |
-| BrewingStandProvider | Server fuel / remaining ticks and original small blaze-powder and clock row; 20 TPS baseline, vanilla limits, style/layout comparison pending. |
+| BrewingStandProvider | Server fuel / remaining ticks and original small blaze-powder and clock row; level tick rate with 20 TPS fallback, vanilla limits, style/layout comparison pending. |
 | MobSpawnerProvider | Ordinary spawner entity-type title from server typed inspection; custom display names, trial spawner, minecart and cooldown absent. |
 | EntityHealthAndArmorProvider | Server living non-player vitals -> existing renderer, UUID/type validation; client-only arbitrary mob maxima and frozen-heart status absent, exact eligibility/timing pending. |
 | ItemStorageProvider | Initial plain-stack grouping, sorting and display limits. Only supported single containers. Metadata, double containers and extensions remain pending. |
@@ -27,7 +27,7 @@ Marrow 0.3.8 passed 53/53 tests on the extracted baseline. After the accessibili
 | EntityDetailsProvider | Baby and charged creeper titles, localized size choices for slimes, magma cubes and sulfur cubes. Other special states pending. |
 | Other server providers | Comparator, owner, age/breeding, effects, horse stats, trial spawners, etc. pending. |
 | All other original Jade features | See historical inventory below; not all implemented, no full 1:1 claim. |
-| Native registry distribution | 0.0.25 accepted in registry PR #177. The 0.0.21 manifest declares seven native keybinds directly. |
+| Native registry distribution | 0.0.26 accepted in registry PR #180. The 0.0.21 manifest declares seven native keybinds directly. |
 
 Previous v0.0.18 tests and reported working hotfix are the baseline, not a test of v0.0.19.
 
@@ -68,9 +68,10 @@ Reference: original Jade 26.4-fabric commit `c89c81074bc55a41ee8d31644d1f901c320
 | JadeClient.builtInOverrides | Infested block and vanilla trapped chest camouflage; powder snow timer, brushable blocks, other mod chests pending |
 | DistanceProvider, BlockFaceProvider, RegistryNameProvider | Optional block-face and registry rows; absolute and Ctrl-relative XYZ, snapshot hit-point distance. Defaults off; live/formatting/partial-tick interpolation and advanced/special registry modes pending. Optional BlockStatesProvider now implemented in source using the original nested-box sprite and actual canonical state properties. BlockProperties and other debug providers missing. |
 | HarvestToolProvider | Actual held tool check for breaking progress only. Arbitrary candidate ItemStack mining rules and default tier selection needed. Do not substitute inventory-dependent guesses. |
-| MobGrowth, MobBreeding | Validated ageable and tadpole growth, age lock, animal love state and animal or villager cooldown. Standard tick rate only. Allay duplication remains pending. |
+| MobGrowth, MobBreeding | Validated ageable and tadpole growth, age lock, animal love state and animal or villager cooldown. Uses level tick rate when available. Allay duplication remains pending. |
 | HorseStats | Client base speed and jump, Show Details maxima, truncation to hundredths. Llama strength and locale-specific decimal separators pending. |
-| AnimalOwner, StatusEffects | Need server transport and newer inspection API; some specialized fields still missing |
+| AnimalOwner and container names | Matching v7 servers can show the inspecting player's name or a nearby visible player's name as an animal owner. Offline owners and rich text remain unsupported. Supported furnaces and single containers show plain custom titles only after access checks. Growth, breeding and brewing timers use the reported level tick rate and fall back to 20 TPS. |
+| StatusEffects | Need server transport and newer inspection API; some specialized fields still missing |
 | VillagerProfession/Restock, ZombieVillager, NextEntityDrop, Painting, MobSpawner, SulfurCube, Waxed, ItemFrame, FallingBlock, BlockDisplay, ItemDisplay | Not implemented; audit client/server fields and pick result support |
 | Shelf, CommandBlock, Campfire, ItemBER | Need server providers / typed data and associated UI; some main APIs exist |
 | Universal ItemStorage/Progress/FluidStorage/EnergyStorage | Not implemented; needs transport and extension semantics |

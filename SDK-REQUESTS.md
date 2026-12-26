@@ -67,3 +67,7 @@ Do not file requests for APIs already present on main. No issues were posted for
 - [Campfire slots and timers #1152](https://github.com/MarrowMC/marrow/issues/1152) requests four typed stacks plus progress and total ticks. Neither the published 0.3.12 nor main f374275 exposes these through WorldRead. Recipe matching alone cannot supply elapsed cooking time.
 
 - [Villager data #1154](https://github.com/MarrowMC/marrow/issues/1154) requests client-visible profession, work sound presence and merchant level, plus server-only restock timing and a used-offer flag. The biome variant and open merchant menu cannot provide these values for a targeted entity.
+
+## 0.0.27 review
+
+Campfire #1152 and villager #1154 changes are merged upstream but absent from stable 0.3.13. [Marrow #1159](https://github.com/MarrowMC/marrow/issues/1159) tracks effect categories and timing needed for sorting and fading.

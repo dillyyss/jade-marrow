@@ -1,3 +1,7 @@
+# v0.0.27 development checks
+
+93 tests passed on Marrow 0.3.13 and Blood 0.0.23 including self ownership, invalid names, locked and unopened loot suppression and timer formatting at 5 and 12.5 TPS. Prism loaded texture atlases and shut down normally. Player checks pending. Compare own, nearby and offline owners, renamed and locked containers, nonstandard tick rates and v6 fallback against the expected HUD.
+
 # v0.0.26 development checks
 
 89 tests passed with Marrow 0.3.13 and Blood 0.0.23. SimHost verified attribute reads and formatted maxima. Codec tests cover v5 rejection, bounded phase and ticks, and the age-state mapping. Prism reached the menus. In-world verification is reserved for the player. Check horses with speed modifiers, baby animals, age-locked mobs, tadpoles, feeding and cooldowns, then reconnect to an older peer and check that no stale rows remain.

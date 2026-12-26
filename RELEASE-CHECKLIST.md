@@ -1,8 +1,13 @@
+# v0.0.27 release checklist
+
+- [x] 93 tests, standalone inspection, seven native Controls bindings, registry layers and Prism startup.
+- [ ] Verify live registry feed and in-world behavior.
+
 # v0.0.26 release checklist
 
 - [x] 89 tests, standalone inspection, native Controls comparison, registry layers and Prism startup.
 - [ ] Player verification in VALIDATION.md.
-- [ ] Confirm 0.0.26 in the live feed.
+- [x] Confirm 0.0.26 in the live feed.
 
 # v0.0.25 release checklist
 
