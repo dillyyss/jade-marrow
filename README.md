@@ -8,12 +8,12 @@ Look at a block or mob to see its name, where it comes from and what it is doing
 
 | Minecraft | Marrow used for testing | Development build | License |
 |---|---|---|---|
-| 26.4.1 | 0.3.13 | 0.0.28 | [CC-BY-NC-SA-4.0](LICENSE) |
+| 26.4.1 | 0.3.13 | 0.0.29 | [CC-BY-NC-SA-4.0](LICENSE) |
 
 ## What you can see
 
 - **Blocks** · Crop maturity, honey, redstone states, note blocks and breaking progress.
-- **Entities** · Player health and armor, item tooltips, armor stand equipment, horse jump height and speed, framed item names, painting titles and artists, and accessibility labels for mob variants and cube sizes. Enable Sign Content to read the side of a sign facing you. Hold Show Details for numbered lines.
+- **Entities** · Player health and armor, item tooltips, armor stand equipment, horse jump height and speed, framed item names, sulfur cube contents, painting titles and artists, and accessibility labels for mob variants and cube sizes. Enable Sign Content to read the side of a sign facing you. Hold Show Details for numbered lines.
 - **With a matching server** · Mob health, growth and breeding timers, pet armor, hive occupants, hopper locks, brewing timers, ordinary spawners, calibrated sculk input, furnace progress, basic storage previews, vanilla jukebox tracks, lectern book names and player head owners.
 - **Customization** · Seven bundled themes, four profiles, scale, position, Lite mode and localized settings.
 
@@ -32,7 +32,7 @@ Rebind these in Minecraft Controls. See [configuration](CONFIGURATION.md) for pr
 
 ## Install
 
-Check [GitHub Releases](https://github.com/dillyyss/jade-marrow/releases) for published builds. The [community registry entry](https://github.com/MarrowMC/registry/blob/main/mods/jade-marrow.json) includes [0.0.27](https://github.com/MarrowMC/registry/pull/181). The [live registry feed](https://marrowmc.com/registry/v1/mods/jade-marrow.json) shows which versions the launcher can see. If a Windows x86-64 release includes a standalone `.clot`, close Minecraft, verify the supplied SHA-256 checksum and mount that file once in your Marrow instance. The `.marrow` and assets ZIP are distribution layers.
+Check [GitHub Releases](https://github.com/dillyyss/jade-marrow/releases) for published builds. The [community registry entry](https://github.com/MarrowMC/registry/blob/main/mods/jade-marrow.json) includes [0.0.28](https://github.com/MarrowMC/registry/pull/182). The [live registry feed](https://marrowmc.com/registry/v1/mods/jade-marrow.json) shows which versions the launcher can see. If a Windows x86-64 release includes a standalone `.clot`, close Minecraft, verify the supplied SHA-256 checksum and mount that file once in your Marrow instance. The `.marrow` and assets ZIP are distribution layers.
 
 The tooltip now follows Jade’s 75 ms box resize, including changes mid-transition. Flip Position with Main Hand mirrors horizontal position and anchor in the HUD and position editor. Appearance and disappearance fades remain pending.
 
@@ -48,7 +48,7 @@ With Marrow 0.3.13, its SDK and Blood 0.0.23 installed on Windows, run the follo
 powershell -ExecutionPolicy Bypass -File .\Build-Jade.ps1
 ```
 
-The script tests, compiles and inspects `build/Jade-Marrow-0.0.28-MC26.4.1.clot`. The current build passed 96 automated tests, including Marrow simulations. In-world and multiplayer comparisons are pending. [Validation](VALIDATION.md) · [Registry and release process](RELEASE-GUIDE.md)
+The script tests, compiles and inspects `build/Jade-Marrow-0.0.29-MC26.4.1.clot`. The current build passed 97 automated tests, including Marrow simulations. In-world and multiplayer comparisons are pending. [Validation](VALIDATION.md) · [Registry and release process](RELEASE-GUIDE.md)
 
 ## Credits and licensing
 

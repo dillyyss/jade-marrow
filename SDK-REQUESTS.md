@@ -71,3 +71,7 @@ Do not file requests for APIs already present on main. No issues were posted for
 ## 0.0.27 review
 
 Campfire #1152 and villager #1154 changes are merged upstream but absent from stable 0.3.13. [Marrow #1159](https://github.com/MarrowMC/marrow/issues/1159) tracks effect categories and timing needed for sorting and fading.
+
+## 0.0.29 review
+
+[Marrow #1160](https://github.com/MarrowMC/marrow/issues/1160) requests server-side chicken, armadillo and sniffer timers. The stable SDK and main at 2a66a130 lack these reads. Boss bar enumeration still lacks rendered extent.

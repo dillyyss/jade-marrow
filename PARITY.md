@@ -1,8 +1,8 @@
-# Current v0.0.28 parity status — protocol v7 development build
+# Current v0.0.29 parity status — protocol v7 development build
 
 Marrow 0.3.8 passed 53/53 tests on the extracted baseline. After the accessibility title changes, 55/55 passed with zero refusals. Both standalone builds passed fuse and inspect. Prism launched Minecraft 26.4.1 using the baseline path. In-world checks and the revised build remain unverified in game.
 
-**Provider coverage is 40/63 (63.5%).** Count each *Provider.java file under the pinned Jade addon directory once. Code present includes partial implementations. No entry earns a parity check until verified. This count excludes UI, integrations outside addon, networking and rendering infrastructure.
+**Provider coverage is 41/63 (65.1%).** Count each *Provider.java file under the pinned Jade addon directory once. Code present includes partial implementations. No entry earns a parity check until verified. This count excludes UI, integrations outside addon, networking and rendering infrastructure.
 
 [Source checklist](SOURCE-AUDIT.md) | [Registry keybind issue](https://github.com/MarrowMC/marrow/issues/1001)
 
@@ -13,6 +13,7 @@ Marrow 0.3.8 passed 53/53 tests on the extracted baseline. After the accessibili
 | PaintingProvider | 51 vanilla titles, 46 authors, independent special registry ID. Custom painting metadata and visual comparisons pending. |
 | ItemFrameProvider | Mirrored normal and glow frames, displayed stack name, legacy color removal. Rich component styling pending. |
 | EntityVariantProvider | Vanilla variant keys and serialized enums from mirrored metadata, localized fallback and Special IDs. Missing horse markings and arbitrary data pack variants. |
+| SulfurCubeProvider | Sulfur cubes show a small item icon and color-stripped name from the mirrored BODY slot. This works independently of the pet armor setting and requires no new server data. Rich styles and live sync pending. |
 | PetArmorProvider | Three modes, mirrored BODY slot, small icon and plain hover name. Durability narration, modded species, exact styling and live equipment sync remain unverified or pending. |
 | Jukebox | Plain vanilla records only. Verify song translations and playback changes in game. |
 | Lectern | Plain display name and base icon only. Styled names and component icons remain pending. |
@@ -28,7 +29,7 @@ Marrow 0.3.8 passed 53/53 tests on the extracted baseline. After the accessibili
 | EntityDetailsProvider | Baby and charged creeper titles, localized size choices for slimes, magma cubes and sulfur cubes. Other special states pending. |
 | Other server providers | Comparator, owner, age/breeding, effects, horse stats, trial spawners, etc. pending. |
 | All other original Jade features | See historical inventory below; not all implemented, no full 1:1 claim. |
-| Native registry distribution | 0.0.27 accepted in registry PR #181. The 0.0.21 manifest declares seven native keybinds directly. |
+| Native registry distribution | 0.0.28 accepted in registry PR #182. The 0.0.21 manifest declares seven native keybinds directly. |
 
 Previous v0.0.18 tests and reported working hotfix are the baseline, not a test of v0.0.19.
 

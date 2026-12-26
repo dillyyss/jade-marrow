@@ -1,3 +1,7 @@
+# v0.0.29 additions
+
+`plugin.minecraft.sulfur_cube` defaults to true per profile. Sulfur cubes show a small item icon and color-stripped name from the mirrored BODY slot. This works independently of the pet armor setting and requires no new server data.
+
 # v0.0.28 additions
 
 `overlay.animation` controls resize interpolation and defaults to true, except for the accessibility preset. `accessibility.flipMainHand` defaults to false and operates independently of accessibility detail rows. The tooltip now follows Jade’s 75 ms box resize, including changes mid-transition. Flip Position with Main Hand mirrors horizontal position and anchor in the HUD and position editor. Appearance and disappearance fades remain pending.

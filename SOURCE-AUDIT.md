@@ -123,7 +123,7 @@
 - [ ] [RedstoneProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/vanilla/RedstoneProvider.java) Partial. Calibrated input added. Comparator stored output pending. **Code present.**
 - [ ] [ShelfProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/vanilla/ShelfProvider.java)
 - [ ] [StatusEffectsProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/vanilla/StatusEffectsProvider.java)
-- [ ] [SulfurCubeProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/vanilla/SulfurCubeProvider.java)
+- [ ] [SulfurCubeProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/vanilla/SulfurCubeProvider.java) **Code present.** See PARITY.md for limitations.
 - [ ] [TNTStabilityProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/vanilla/TNTStabilityProvider.java) **Code present.**
 - [ ] [TotalEnchantmentPowerProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/vanilla/TotalEnchantmentPowerProvider.java) **Code present.**
 - [ ] [VanillaPlugin](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/vanilla/VanillaPlugin.java)
@@ -492,3 +492,13 @@
 - [ ] [ToFloatFunction](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/util/ToFloatFunction.java)
 - [ ] [WailaExceptionHandler](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/util/WailaExceptionHandler.java)
 - [ ] [WordCutter](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/util/WordCutter.java)
+
+## Remaining addon provider review for 0.0.29
+
+22 provider files still lack implementations. The categories below describe the next dependency to check. An unfinished integration does not by itself establish an SDK limitation.
+
+- **Merged upstream, absent in stable 0.3.13** — CampfireProvider, VillagerProfessionProvider and VillagerRestockProvider. Verify actual fields and permissions when released.
+- **Requested typed reads** — NextEntityDropProvider needs the three distinct server timers in Marrow #1160. StatusEffectsProvider needs effect category and update timing for exact sorting and fading in #1159.
+- **Server eligibility and data review** — BlockLootTableProvider, EntityLootTableProvider and CommandBlockProvider require their own upstream permission checks. MobSpawnerCooldownProvider needs trial state, spawn eligibility and cooldown end. ZombieVillagerProvider needs active conversion time. Never infer these from elapsed focus time.
+- **Client inspection review** — NpcDescriptionProvider requires mannequin description. BlockPropertiesProvider uses physics and fire properties. HarvestToolProvider needs tool suitability by gamemode and state. BlockDisplayProvider and FallingBlockProvider need rendered block state. ItemDisplayProvider needs the displayed stack. WaxedProvider checks signs and copper golems separately. ShelfProvider uses the exact hit slot. ItemBERProvider needs picked-stack components and block entity rendering.
+- **Integration work** — EnergyStorageProvider, FluidStorageProvider and ProgressProvider require group collection, extension registration, values, units and rendering. No synthetic values.

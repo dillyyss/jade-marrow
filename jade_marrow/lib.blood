@@ -472,6 +472,7 @@ priv fn profile_copy_settings(src: u32, dst: u32) needs { marrow.Save } {
     profile_copy_setting(src, dst, "plugin.minecraft.mob_breeding", "true")
     profile_copy_setting(src, dst, "plugin.minecraft.horse_stats", "true")
     profile_copy_setting(src, dst, "plugin.minecraft.painting", "true")
+    profile_copy_setting(src, dst, "plugin.minecraft.sulfur_cube", "true")
     profile_copy_setting(src, dst, "plugin.minecraft.pet_armor", "show_damageable")
     profile_copy_setting(src, dst, "plugin.minecraft.item_tooltip", "true")
     profile_copy_setting(src, dst, "general.builtinCamouflage", "true")
@@ -1605,17 +1606,17 @@ priv fn armor_stand(v: marrow.PlayerVitals, title: str, owner: str, extra_rows: 
     }
 }
 
-priv fn draw_vitals(v: marrow.PlayerVitals, pv: marrow.PlayerVitals, id: str, title: str, owner: str, extra_rows: [str; 8]) needs { marrow.Assets, marrow.WorldRead, marrow.Ui, marrow.Save, marrow.Input, marrow.Core } {
+priv fn draw_vitals(v: marrow.PlayerVitals, pv: marrow.PlayerVitals, has_vitals: bool, id: str, title: str, owner: str, extra_rows: [str; 8]) needs { marrow.Assets, marrow.WorldRead, marrow.Ui, marrow.Save, marrow.Input, marrow.Core } {
     let options: VitalSettings = vital_settings()
-    let health_on: bool = id != "minecraft:armor_stand" && id != "minecraft:creaking" && enabled("plugin.minecraft.entity_health", "true")
-    let armor_on: bool = enabled("plugin.minecraft.entity_armor", "true")
+    let health_on: bool = has_vitals && id != "minecraft:armor_stand" && id != "minecraft:creaking" && enabled("plugin.minecraft.entity_health", "true")
+    let armor_on: bool = has_vitals && enabled("plugin.minecraft.entity_armor", "true")
     let (hw, hh) = if health_on { player_health_size(pv, options) } else { (0.0f32, 0.0f32) }
     let (aw, ah) = if armor_on { armor_size(pv.armor, options) } else { (0.0f32, 0.0f32) }
     let joined: bool = health_on && armor_on && health_text_mode(pv, options) && pv.armor > options.armor_max && pv.armor > 0u32
     let width: f32 = if joined { hw + 4.0f32 + aw } else { std.num.max(hw, aw) }
     let height: f32 = if joined { std.num.max(hh, ah) } else { hh + (if ah > 0.0f32 { ah + (if hh > 0.0f32 { 2.0f32 } else { 0.0f32 }) } else { 0.0f32 }) }
     let mode: str = pet_mode()
-    let (body, name) = if mode != "off" && pet_species(prim.id_hash_full(id)) { pet_row(v.target_entity, mode) } else { (marrow.stack_handle_empty(), "") }
+    let (body, name) = if id == "minecraft:sulfur_cube" && enabled("plugin.minecraft.sulfur_cube", "true") { sulfur_row(v.target_entity) } else if mode != "off" && pet_species(prim.id_hash_full(id)) { pet_row(v.target_entity, mode) } else { (marrow.stack_handle_empty(), "") }
     let hidden: bool = name.len() > 0u64 && lite_collapsed() && !lite_keeps(0i32)
     let show: bool = name.len() > 0u64 && !hidden
     let line: f32 = marrow.Ui.line_height(0u8, 1.0f32)
@@ -1685,7 +1686,7 @@ priv fn draw_entity(v: marrow.PlayerVitals) needs { marrow.Assets, marrow.WorldR
             if profile.len() > 0u64 { title = profile }
             if marrow.WorldRead.player_vitals(pid) is .Some(pv) {
                 if std.f32.is_finite(pv.max_health) && std.f32.is_finite(pv.health) && std.f32.is_finite(pv.absorption) && pv.max_health > 0.0f32 && pv.health >= 0.0f32 && pv.absorption >= 0.0f32 && pv.max_health <= 1000000000.0f32 && pv.health + pv.absorption <= 1000000000.0f32 {
-                    draw_vitals(v, pv, id, title, owner, extra_rows)
+                    draw_vitals(v, pv, true, id, title, owner, extra_rows)
                     return
                 }
             }
@@ -1707,9 +1708,14 @@ priv fn draw_entity(v: marrow.PlayerVitals) needs { marrow.Assets, marrow.WorldR
             } else if (phase == 3u32 || phase == 4u32) && enabled("plugin.minecraft.mob_breeding", "true") {
                 extra_rows[6u64] = mob_phase_text(phase, ticks)
             }
-            draw_vitals(v, pv, id, title, owner, extra_rows)
+            draw_vitals(v, pv, true, id, title, owner, extra_rows)
             return
         }
+    }
+    // BODY is mirrored independently of any server vitals response.
+    if id == "minecraft:sulfur_cube" {
+        draw_vitals(v, marrow.player_vitals_empty(), false, id, title, owner, extra_rows)
+        return
     }
     let _ = panel(v, id, "", title, owner, "", "", 0xFFFFFFFFu32, "", "", 0xFFFFFFFFu32, false, 0.0f32, 0.0f32, "", false, extra_rows)
 }
@@ -1793,6 +1799,7 @@ priv fn cfg_copy_page(page: str, commit: bool) needs { marrow.Save } {
         cfg_copy("plugin.minecraft.mob_breeding", "true", commit)
         cfg_copy("plugin.minecraft.horse_stats", "true", commit)
         cfg_copy("plugin.minecraft.painting", "true", commit)
+        cfg_copy("plugin.minecraft.sulfur_cube", "true", commit)
         cfg_copy("plugin.minecraft.pet_armor", "show_damageable", commit)
         cfg_copy("plugin.minecraft.item_tooltip", "true", commit)
         cfg_copy("plugin.jade.registry_name.special", "false", commit)
@@ -1943,6 +1950,7 @@ priv fn cfg_local_label(label: str) -> str needs { marrow.Assets } {
     else if label == "Mob Breeding" { key = "config.jade.plugin_minecraft.mob_breeding" }
     else if label == "Horse Stats" { key = "config.jade.plugin_minecraft.horse_stats" }
     else if label == "Painting" { key = "config.jade.plugin_minecraft.painting" }
+    else if label == "Sulfur Cube" { key = "config.jade.plugin_minecraft.sulfur_cube" }
     else if label == "Pet Armor" { key = "config.jade.plugin_minecraft.pet_armor" }
     else if label == "Item Description" { key = "config.jade.plugin_minecraft.item_tooltip" }
     else if label == "Dark" { key = "jade.theme.jade.dark" }
@@ -2212,6 +2220,7 @@ priv fn cfg_options(page: str, x: f32, y: f32, w: f32, query: str, draw: bool) -
             h += cfg_cycle("plugin.minecraft.pet_armor", "show_damageable", "Pet Armor", choices, labels, x, y + h, w, query, draw)
         }
         h += cfg_bool("plugin.minecraft.item_tooltip", "true", "Item Description", x, y + h, w, query, draw)
+        h += cfg_bool("plugin.minecraft.sulfur_cube", "true", "Sulfur Cube", x, y + h, w, query, draw)
         if enabled("accessibility.enableAccessibilityPlugin", "false") {
             h += cfg_heading("Accessibility", x, y + h, w, query, draw)
             h += cfg_bool("plugin.jade_access.block", "true", "Block Details", x, y + h, w, query, draw)
@@ -3948,4 +3957,34 @@ test "container names are bounded UTF-8 and never accepted with a restricted sta
     assert ji_decode(packet, 9u32, 0u64) is .None
     let oversized: [u8; 497] = [0u8; 497]
     assert ji_decode(oversized, 9u32, 0u64) is .None
+}
+
+priv fn sulfur_row(entity: ai.EntityId) -> (marrow.StackHandle, str) needs { marrow.WorldRead } {
+    let stack: marrow.StackHandle = marrow.WorldRead.entity_item(entity, marrow.ENTITY_ARMOR_BODY)
+    if marrow.stack_handle_is_empty(stack) { return (stack, "") }
+    let text: str = item_name(stack.key.bits, (stack.aux_val & 0xFFFFFFFFu64).to_u32())
+    (stack, jade_strip_codes(text, false))
+}
+test "sulfur cube mirrors only BODY with no durability requirement and removes legacy colors" {
+    let sim: std.sync.Shared<std.sync.Mutex<marrow.SimState>> = marrow.sim_new()
+    defer { marrow.sim_close(move sim) }
+    let entity: ai.EntityId = marrow.sim_add_entity(sim, "minecraft:sulfur_cube", 0i32, marrow.Vec3d { x: 2.0f64, y: 64.0f64, z: 0.0f64 }, 0.5f32, 1.0f32, 10.0f32)
+    let hash: u64 = prim.id_hash_full("minecraft:stone")
+    let stack: marrow.StackHandle = marrow.StackHandle { key: resource.key_from_bits(hash), amount: 1i64, aux_val: 2u64 }
+    marrow.sim_set_item_details_for(sim,hash,2u32,marrow.sim_item_details_new(64u32,0u32,0u32,0u64,0u32,"§6Stone","§6Stone",[],[],"","",[]))
+    marrow.sim_set_entity_item(sim,entity,marrow.ENTITY_HAND_MAIN,stack)
+    provide { marrow.SimHost(sim) } {
+        let (_, absent) = sulfur_row(entity)
+        assert absent == ""
+    }
+    marrow.sim_set_entity_item(sim,entity,marrow.ENTITY_ARMOR_BODY,stack)
+    provide { marrow.SimHost(sim) } {
+        let (body, name) = sulfur_row(entity)
+        assert body.key.bits == hash && body.aux_val == 2u64 && name == "Stone"
+    }
+    marrow.sim_set_entity_item(sim,entity,marrow.ENTITY_ARMOR_BODY,marrow.stack_handle_empty())
+    provide { marrow.SimHost(sim) } {
+        let (_, gone) = sulfur_row(entity)
+        assert gone == ""
+    }
 }

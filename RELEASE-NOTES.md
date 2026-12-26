@@ -1,3 +1,7 @@
+# Jade for Marrow v0.0.29 development preview
+
+Sulfur cubes show a small item icon and color-stripped name from the mirrored BODY slot. This works independently of the pet armor setting and requires no new server data. Requires Marrow 0.3.13. Protocol v7 is unchanged. 97 automated tests passed. In-world checks pending.
+
 # Jade for Marrow v0.0.28 development preview
 
 The tooltip now follows Jade’s 75 ms box resize, including changes mid-transition. Flip Position with Main Hand mirrors horizontal position and anchor in the HUD and position editor. Appearance and disappearance fades remain pending. Requires Marrow 0.3.13. Compatible with 0.0.27 on protocol v7. 96 tests passed. In-world checks are pending.

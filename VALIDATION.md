@@ -1,3 +1,9 @@
+# v0.0.29 development checks
+
+97 tests passed with Marrow 0.3.13 and Blood 0.0.23. SimHost verified the BODY slot, custom name, legacy color removal, ignored hand slot and empty state. Prism loaded texture atlases and exited normally without entering a world.
+
+Player comparison pending. Compare empty and occupied sulfur cubes with the original using the same GUI scale. Check that the icon and name clear on removal. Repeat with Pet Armor off, then Sulfur Cube off. Check Lite mode with and without Show Details and verify no player hearts appear on a vanilla server.
+
 # v0.0.28 development checks
 
 96 tests passed with Marrow 0.3.13 and Blood 0.0.23. Both builds retained seven Controls bindings. Prism loaded texture atlases and exited normally. No world was entered.

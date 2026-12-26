@@ -37,6 +37,7 @@ plugin.minecraft.mob_breeding = true
 plugin.minecraft.horse_stats = true
 plugin.minecraft.painting = true
 plugin.minecraft.pet_armor = show_damageable
+plugin.minecraft.sulfur_cube = true
 plugin.minecraft.item_tooltip = true
 # Original Jade theme/anchor defaults. Use decimal values, 0 through 1.
 overlay.activeTheme = "jade:dark"
