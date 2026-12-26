@@ -62,7 +62,7 @@ Player comparison pending. Compare empty and occupied sulfur cubes with the orig
 
 # v0.0.25 development checks
 
-Run `./Test-JadeCatalogs.ps1` from the repository root with Prism installed, or pass `-Jar` with the path to the 26.4.1 client JAR. It checks painting IDs, omitted artists, English keys, music disc mappings and seven data-driven species catalogs without extracting or redistributing Minecraft assets.
+Run `./Test-JadeCatalogs.ps1` from the repository root with Prism installed, or pass `-Jar` with the path to the 26.4.1 client JAR. It checks static Jade translation references, vanilla boss layout constants, creaking heart states, effect IDs and colors, harvest item models, painting IDs, omitted artists, English keys, music disc mappings and seven data-driven species catalogs without extracting or redistributing Minecraft assets.
 
 84 tests passed, including simulated painting IDs and size thresholds. Checked the catalog and English translation keys against 51 Minecraft 26.4.1 painting definitions. Compare paintings with and without artists, disable Painting while Special IDs remains on, and try cube sizes 1, 2, 4 and 8 in multiple languages. Live comparisons remain pending.
 

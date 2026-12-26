@@ -34,7 +34,7 @@ Rebind these in Minecraft Controls. See [configuration](CONFIGURATION.md) for pr
 
 ## Install
 
-Check [GitHub Releases](https://github.com/dillyyss/jade-marrow/releases) for published builds. The [community registry entry](https://github.com/MarrowMC/registry/blob/main/mods/jade-marrow.json) includes [0.0.31](https://github.com/MarrowMC/registry/pull/189). The [live registry feed](https://marrowmc.com/registry/v1/mods/jade-marrow.json) shows which versions the launcher can see. If a Windows x86-64 release includes a standalone `.clot`, close Minecraft, verify the supplied SHA-256 checksum and mount that file once in your Marrow instance. The `.marrow` and assets ZIP are distribution layers.
+Check [GitHub Releases](https://github.com/dillyyss/jade-marrow/releases) for published builds. The [community registry entry](https://github.com/MarrowMC/registry/blob/main/mods/jade-marrow.json) includes [0.0.32](https://github.com/MarrowMC/registry/pull/190). The [live registry feed](https://marrowmc.com/registry/v1/mods/jade-marrow.json) shows which versions the launcher can see. If a Windows x86-64 release includes a standalone `.clot`, close Minecraft, verify the supplied SHA-256 checksum and mount that file once in your Marrow instance. The `.marrow` and assets ZIP are distribution layers.
 
 The tooltip now follows Jade’s 75 ms box resize, including changes mid-transition. Flip Position with Main Hand mirrors horizontal position and anchor in the HUD and position editor. Appearance and disappearance fades remain pending.
 

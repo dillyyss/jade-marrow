@@ -1,6 +1,9 @@
 # Marrow 0.3.14
 
-[Marrow #1168](https://github.com/MarrowMC/marrow/issues/1168) tracks the synced zombie villager curing flag and server-only remaining conversion ticks. The existing villager information does not expose either value. Curing can accelerate, so elapsed client time cannot reproduce this countdown.
+- [Marrow #1168](https://github.com/MarrowMC/marrow/issues/1168) was resolved by [#1169](https://github.com/MarrowMC/marrow/pull/1169) on main. The synced zombie villager curing flag and server-only remaining conversion ticks are scheduled for 0.3.15. Neither operation is in stable 0.3.14. Check the published SDK and registry before using them.
+- [Marrow #1170](https://github.com/MarrowMC/marrow/issues/1170) requests the loaded trial spawner's server cooldown gated by spawn eligibility. The block state alone does not indicate a remaining duration.
+- [Marrow #1171](https://github.com/MarrowMC/marrow/issues/1171) requests sign wax, synced copper golem weathering and server wax state. The existing shearable bit cannot identify wax.
+- [Marrow #1172](https://github.com/MarrowMC/marrow/issues/1172) requests visible entity posture. The 0.3.14 host test Mc264EntityInteractHookTest explicitly distinguishes ordered sitting from the pose used by EntityDetailsBodyProvider.
 
 Stable release and registry both pin Blood 0.0.23. The project now uses the released campfire, villager, entity drop timer, extended effect, displayed item and carried block APIs. Prior requests #1152, #1154, #1159, #1160 and #1162 are covered for these reads. The remaining gaps include the client Adventure block-action restriction, exact position-specific break progress, arbitrary tool rule order, and custom effect visibility and colors.
 

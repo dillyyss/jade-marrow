@@ -26,6 +26,25 @@ try {
     foreach ($id in $ids) { if (!$lang."effect.minecraft.$id") { throw "Missing effect name $id" } }
     $javap = "$env:APPDATA\PrismLauncher\java\java-runtime-epsilon\bin\javap.exe"
     if (!(Test-Path $javap)) { $javap = (Get-Command javap -ErrorAction Stop).Source }
+    $english = Get-Content -Encoding UTF8 -Raw -LiteralPath (Join-Path $PSScriptRoot 'jade_marrow/assets/jade/lang/en_us.json') | ConvertFrom-Json
+    $keyList = @([regex]::Matches($source,'(?:tr\(|key = )"((?:config\.jade|gui\.jade|jade)\.[^"$]+)"') | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique -CaseSensitive)
+    if ($keyList.Count -lt 100) { throw 'Jade localization key scan is incomplete' }
+    foreach ($key in $keyList) {
+        if ($english.PSObject.Properties.Name -cnotcontains $key) { throw "Missing original Jade translation $key" }
+    }
+    Write-Output "Verified $($keyList.Count) static Jade translation keys"
+    $bossCode = & $javap -classpath $Jar -c net.minecraft.client.gui.components.BossHealthOverlay
+    if ($LASTEXITCODE) { throw 'Could not inspect vanilla boss layout' }
+    $loop = $bossCode -join ' '
+    if ($loop -notmatch 'bipush\s+12\b.*?bipush\s+91\b.*?bipush\s+10\b.*?bipush\s+9\b.*?guiHeight:.*?iconst_3.*?idiv.*?if_icmplt') {
+        throw 'Inspect changed vanilla boss row offsets, width and cutoff before building'
+    }
+    $heart = & $javap -classpath $Jar -c net.minecraft.world.level.block.state.properties.CreakingHeartState
+    if ($LASTEXITCODE) { throw 'Could not inspect creaking heart states' }
+    $states = foreach ($line in $heart) {
+        if ($line -cmatch '// String ([a-z_]+)$') { $Matches[1] }
+    }
+    Test-JadeKeys 'Creaking heart states' @('awake','dormant','uprooted') $states
     $effectCode = & $javap -p -classpath $Jar -c net.minecraft.world.effect.MobEffects
     if ($LASTEXITCODE) { throw 'Could not inspect vanilla effect declarations' }
     $index = 0
