@@ -158,7 +158,13 @@ The existing HUD provider labels and supported configuration labels now follow M
 
 Open Minecraft Options > Controls > Key Binds > Jade. The three functional original bindings are Open Config (Numpad 0), Show Overlay (Numpad 1), and Show Details (Left Shift). The four Use Profile bindings start unbound; set one in Controls and enable profiles from the Jade configuration home screen. A profile hotkey is ignored when profiles are disabled. Bindings are global rather than copied between profiles. Rebind/reset/unbind through Minecraft's normal UI; there is no raw-key fallback that would override an unbound mapping.
 
-Current limitations: the native Controls category always contains the four profile entries, even while profiles are disabled; original Jade dynamically hides inactive mappings. Jade's own inline keybind editors, the liquid toggle, recipe/uses lookup and narration are still pending. The SDK registration mechanism requires normal `marrow fuse --compile` content export; a build with `--no-export-content` will not register these controls.
+Current limitations: the native Controls category always contains the four profile entries, even while profiles are disabled; original Jade dynamically hides inactive mappings. Jade's own inline keybind editors, the liquid toggle, and recipe/uses lookup are still pending. The manifest and local exporter now supply identical native Controls tables.
+
+Numpad 5 now triggers Narrate Target. Choose Toggle or Press in Accessibility. Narrate Key Binds optionally announces overlay changes and profile selection. Speech uses the visible title, ordinary detail rows, health, armor, effects, coordinates, distance and mod name. Enable Minecraft system narration to hear it.
+
+Marrow 0.3.14 limits speech to one message per second and 256 UTF-8 bytes. Oversized tooltips are skipped. Icon-only content, durability and specialized components remain incomplete. Press uses the next rendered frame with the same focus during the current tick. Audio, rebinding and in-world comparisons remain unverified.
+
+The profile defaults are `accessibility.ttsMode = toggle`, `accessibility.enableTextToSpeech = false` and `accessibility.narrateKeys = false`. The first-use hint is shared across profiles.
 
 
 ## v0.0.14 — Accessibility block details

@@ -1,7 +1,7 @@
 Mod {
     id: "jade-marrow"
     name: "Jade (Unofficial Marrow Edition)"
-    version: "0.0.33"
+    version: "0.0.34"
     sdk: "^0.3.14"
     side: .Both
     namespaces: ["jade"]
@@ -16,6 +16,7 @@ Mod {
         Keybind { id: "jade:profile.1", category: "jade:main", context: .InGame },
         Keybind { id: "jade:profile.2", category: "jade:main", context: .InGame },
         Keybind { id: "jade:profile.3", category: "jade:main", context: .InGame },
+        Keybind { id: "jade:narrate", category: "jade:main", default_key: 325, context: .InGame },
     ]
     deps: []
 }

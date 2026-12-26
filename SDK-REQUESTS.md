@@ -89,3 +89,7 @@ Campfire #1152 and villager #1154 changes are merged upstream but absent from st
 ## 0.0.30 review
 
 [Marrow #1162](https://github.com/MarrowMC/marrow/issues/1162) covers missing display stacks and displayed or falling block states. No guessed slot fallback. The current equipment summary exposes slot type without the complete allowed-holder predicate for custom saddles.
+
+## Narration update for 0.0.34
+
+Stable Ui.narrate supports short plain system messages. The remaining SDK differences are the one-second rate limit, 256-byte ceiling and rejection of line breaks. Jade uses a 500 ms element interval and multiline text. Keep the host limits intact.

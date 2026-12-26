@@ -5,7 +5,7 @@ namespace jade_marrow
 // keys, reset and unbound state. Keep the original language-key namespace:
 // Marrow maps jade:show_overlay to key.jade.show_overlay in Minecraft.
 // Only register actions with an implemented consumer. Fluid targeting,
-// recipe/uses lookup and narration are not exposed as nonfunctional controls.
+// and recipe/uses lookup are not exposed as nonfunctional controls.
 priv fn jade_key_def(code: u16) -> content.KeybindDef {
     content.KeybindDef {
         id_hash: 0u64,
@@ -28,6 +28,7 @@ pub fn register_content(mut pack: content.ContentPackBuilder) {
     for i in 0u32..4u32 {
         content.ContentPackBuilder.add_keybind(mut pack, "jade", "profile.${i}", "jade:main", jade_key_def(0u16))
     }
+    content.ContentPackBuilder.add_keybind(mut pack, "jade", "narrate", "jade:main", jade_key_def(325u16))
 }
 
 test "Jade supported native key defaults match upstream" {
@@ -50,7 +51,8 @@ test "Jade profile bindings start unbound and no inert controls are emitted" {
         assert def.default_key == 0u16 && def.mod_mask == 0u16
     }
     assert content.keybind_at(raw.view_of(), 6u32).is_some()
-    assert content.keybind_at(raw.view_of(), 7u32).is_none()
+    assert content.keybind_at(raw.view_of(), 8u32).is_none()
     assert content.find_keybind(raw.view_of(), prim.id_hash_full("jade:toggle_liquid")).is_none()
-    assert content.find_keybind(raw.view_of(), prim.id_hash_full("jade:narrate")).is_none()
+    let .Some(speech) = content.find_keybind(raw.view_of(), prim.id_hash_full("jade:narrate")) else { assert false; return }
+    assert speech.default_key == 325u16 && speech.context == content.KEYCTX_INGAME
 }

@@ -1,3 +1,11 @@
+# v0.0.34 development checks
+
+All 132 tests passed on Marrow 0.3.14 and Blood 0.0.23. Both builds retained eight native bindings and the registry validator accepted both source layers. The installed standalone file matched the build. Prism reached atlas loading and closed normally. Private protocol v10 is unchanged.
+
+1. With Minecraft system narration active, rebind Narrate Target and verify the first Toggle hint names the new key. Look away and back to test repeated speech.
+2. In Press mode verify silence until pressed. Test negative coordinates, health and effects, Lite with Shift, hidden HUD and rapid target changes. Disable Minecraft narration and confirm silence.
+3. Enable Narrate Key Binds, toggle the overlay twice and switch named profiles. Space actions more than one second apart. Recheck Show Overlay and Open Config after rebinding.
+
 # v0.0.33 development checks
 
 130 automated tests passed on Marrow 0.3.14 and Blood 0.0.23. The Minecraft catalog check covered 13 shelf materials and the Jade key scan covered 171 static references. The registry verifier accepted both layers. SimHost checks include aim, reach, permission denial, occlusion, unloaded chunks, slot transitions, invalid replies and restricted containers. The installed file matched the build. Prism reached texture loading and stopped normally. The Windows OSHI performance counter warning persisted.
@@ -109,7 +117,7 @@ Baseline: v0.0.18 49/49 Blood tests and successful fuse, then maintainer reporte
 
 ## Required tests
 
-1. `marrow test .\jade_marrow --all-errors` and `Build-Jade.ps1`. Inspect generated clot; verify seven native keybind registrations.
+1. `marrow test .\jade_marrow --all-errors` and `Build-Jade.ps1`. Inspect generated clot; verify eight native keybind registrations.
 2. Launch 26.4.1, verify existing v0.0.18 visuals and rebind Open Config, toggle overlay off/on, profiles and scale. Check settings survive restart. Verify vanilla server still displays local-only info and honey.
 3. With v0.0.19 both ends, test 0–3 bees, hopper enabled/locked with redstone on/off and accessibility on/off, idle and brewing stand (fuel 0–20 / 0–400 ticks), ordinary spawners with several types, nonliving and empty data fallback. Compare original Jade with matching settings, including Lite, Shift and owner label layout. Test with debug block-state rows enabled.
 4. Test zombies, animals, armor/absorption, high maximum health, numeric thresholds, multiple icons per row, rapid damage, change targets, player fallback, armor stands and creaking. Verify no fabricated health for missing server data and no stale values from another entity.

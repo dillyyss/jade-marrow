@@ -72,6 +72,9 @@ profileIndex = 0
 
 # Original accessibility toggle (off by default; on in Accessibility profile).
 accessibility.enableAccessibilityPlugin = false
+accessibility.ttsMode = toggle
+accessibility.enableTextToSpeech = false
+accessibility.narrateKeys = false
 accessibility.flipMainHand = false
 plugin.jade_access.block = true
 plugin.jade_access.entity = true

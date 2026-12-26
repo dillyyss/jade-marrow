@@ -2,7 +2,7 @@ import {readFileSync} from "node:fs";
 import {resolve} from "node:path";
 import {pathToFileURL} from "node:url";
 const v = await import(pathToFileURL(resolve(process.argv[2], "scripts/validate.ts")).href);
-const dir = "registry-prep-0.0.33";
+const dir = "registry-prep-0.0.34";
 const entry = JSON.parse(readFileSync(dir + "/jade-marrow.registry-draft.json", "utf8"));
 const errors = [], warnings = [];
 v.validateMod(entry, entry.id, errors, undefined, warnings);

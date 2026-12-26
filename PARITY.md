@@ -1,4 +1,10 @@
-# Current v0.0.33 parity status — protocol v10 development build
+# Current v0.0.34 parity status — protocol v10 development build
+
+Numpad 5 now triggers Narrate Target. Choose Toggle or Press in Accessibility. Narrate Key Binds optionally announces overlay changes and profile selection. Speech uses the visible title, ordinary detail rows, health, armor, effects, coordinates, distance and mod name. Enable Minecraft system narration to hear it.
+
+Marrow 0.3.14 limits speech to one message per second and 256 UTF-8 bytes. Oversized tooltips are skipped. Icon-only content, durability and specialized components remain incomplete. Press uses the next rendered frame with the same focus during the current tick. Audio, rebinding and in-world comparisons remain unverified.
+
+# v0.0.33 parity status — protocol v10 development build
 
 Aiming at an occupied front slot on any of the 13 vanilla shelf materials or a chiseled bookshelf can now show the plain item's name and icon. The server checks its own view ray and reads only the matching slot. Holding Show Details suppresses the focused preview. Stacks with component patches, including stored enchantments, are omitted. Distance and relative coordinates now use the local player pose and eye height. Tooltip labels, highlighted timers, horse stats, block faces and equipment names use the original palette and formatting where available.
 

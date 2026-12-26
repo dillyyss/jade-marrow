@@ -8,7 +8,7 @@ Look at a block or mob to see its name, where it comes from and what it is doing
 
 | Minecraft | Marrow used for testing | Development build | License |
 |---|---|---|---|
-| 26.4.1 | 0.3.14 | 0.0.33 | [CC-BY-NC-SA-4.0](LICENSE) |
+| 26.4.1 | 0.3.14 | 0.0.34 | [CC-BY-NC-SA-4.0](LICENSE) |
 
 ## What you can see
 
@@ -27,6 +27,7 @@ This is a development preview. Storage previews support plain stacks in single c
 
 | Default | Action |
 |---|---|
+| Numpad 5 | Narrate Target with Minecraft system narration enabled |
 | Numpad 0 | Open settings |
 | Numpad 1 | Toggle the overlay in Toggle mode |
 | Left Shift | Show details |
@@ -54,7 +55,7 @@ With Marrow 0.3.14, its SDK and Blood 0.0.23 installed on Windows, run the follo
 powershell -ExecutionPolicy Bypass -File .\Build-Jade.ps1
 ```
 
-The script tests, compiles and inspects `build/Jade-Marrow-0.0.33-MC26.4.1.clot`. The current build passed 130 automated tests, including Marrow simulations. In-world and multiplayer comparisons are pending. [Validation](VALIDATION.md) · [Registry and release process](RELEASE-GUIDE.md)
+The script tests, compiles and inspects `build/Jade-Marrow-0.0.34-MC26.4.1.clot`. The current build passed 132 automated tests, including Marrow simulations. In-world and multiplayer comparisons are pending. [Validation](VALIDATION.md) · [Registry and release process](RELEASE-GUIDE.md)
 
 ## Credits and licensing
 

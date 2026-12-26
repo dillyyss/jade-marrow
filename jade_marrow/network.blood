@@ -189,12 +189,15 @@ priv struct JadeNetState {
     pub connected: bool
     pub resize: JadeResize
     pub focus: JadeFocusState
+    pub speech_key: JadeFocusKey
+    pub spoken: u64
+    pub checked_ns: u64
     pub health: JadeHealthTrack
     pub hive: JadeHiveClient
     pub mob: JadeMobClient
 }
 priv fn jn_empty() -> JadeNetState {
-    JadeNetState { world: marrow.world_identity_empty(), pending: 0u64, sent_at: 0u64, ack_at: 0u64, connected: false, resize: jr_empty(), focus: jf_empty(), health: jh_empty(), hive: hive_client_empty(), mob: jm_client_empty() }
+    JadeNetState { world: marrow.world_identity_empty(), pending: 0u64, sent_at: 0u64, ack_at: 0u64, connected: false, resize: jr_empty(), focus: jf_empty(), speech_key: jf_key_empty(), spoken: 0u64, checked_ns: 0u64, health: jh_empty(), hive: hive_client_empty(), mob: jm_client_empty() }
 }
 priv fn jn_same_world(a: marrow.WorldIdentity, b: marrow.WorldIdentity) -> bool {
     if a.world_epoch != b.world_epoch || a.dim_epoch != b.dim_epoch || a.dim != b.dim || a.source != b.source { return false }
@@ -213,6 +216,8 @@ priv fn jn_ack_matches(state: JadeNetState, nonce: u64, now: u64) -> bool {
 pub fn jade_focus_reset() needs { marrow.Core } {
     let .Some(lease) = marrow.state_claim_client<JadeNetState>(|| jn_empty()) else { return }
     lease.value.resize = jr_empty()
+    lease.value.spoken = 0u64
+    lease.value.speech_key = jf_key_empty()
     let (next, _) = jf_sample(lease.value.focus, jf_key_empty(), 0u64, 0u64)
     lease.value.focus = next
     marrow.state_release<JadeNetState>(move lease)
@@ -248,8 +253,8 @@ pub fn jade_health_sample(entity: ai.EntityId, health: f32, absorption: f32) -> 
 
 // Explicit client/server state domains isolate the HUD from integrated-server rate limits.
 // The existing Hud2d path never depends on the handshake being successful.
-pub fn on_client_tick() needs { marrow.Data, marrow.Core, marrow.WorldRead, marrow.Net, marrow.Save, marrow.Input, marrow.Ui } {
-    jade_controls_tick()
+pub fn on_client_tick() needs { marrow.Data, marrow.Core, marrow.WorldRead, marrow.Net, marrow.Save, marrow.Input, marrow.Ui, marrow.Assets } {
+    let pressed: bool = jade_controls_tick()
     let .Some(lease) = marrow.state_claim_client<JadeNetState>(|| jn_empty()) else { return }
     let world: marrow.WorldIdentity = marrow.WorldRead.world_identity()
     if !marrow.world_identity_is_connected(world) {
@@ -261,6 +266,7 @@ pub fn on_client_tick() needs { marrow.Data, marrow.Core, marrow.WorldRead, marr
         lease.value = jn_empty()
         lease.value.world = world
     }
+    lease.value.speech_key = if pressed && !lease.value.focus.pending { lease.value.focus.focused } else { jf_key_empty() }
     lease.value.health = jh_tick(lease.value.health)
     // Subscription is idempotent in 0.3.8. Reassert it after reconnects.
     let subscribed: bool = marrow.Net.bulk_subscribe(JN_GATE, true)
@@ -1135,4 +1141,26 @@ test "shelf view vector obeys Minecraft yaw pitch and rejects invalid angles" {
     let .Some(north) = js_direction(180.0f32,0.0f32) else { assert false; return }
     assert east.x == 1.0f64 && west.x == -1.0f64 && up.y == 1.0f64 && north.z == -1.0f64
     assert js_direction(0.0f32,91.0f32) is .None
+}
+
+priv fn speech_ready(automatic: bool) -> bool needs { marrow.Core } {
+    let .Some(lease) = marrow.state_claim_client<JadeNetState>(|| jn_empty()) else { return false }
+    let now: u64 = marrow.Core.monotonic_ns()
+    let requested: bool = automatic || (lease.value.speech_key.kind != 0u8 && lease.value.speech_key == lease.value.focus.focused)
+    lease.value.speech_key = jf_key_empty()
+    let due: bool = requested && (lease.value.checked_ns == 0u64 || now >= lease.value.checked_ns + 500000000u64)
+    if due { lease.value.checked_ns = now }
+    marrow.state_release<JadeNetState>(move lease)
+    due
+}
+
+priv fn jade_speak(message: str, dedupe: bool) -> bool needs { marrow.Core, marrow.Ui } {
+    let plain: str = jade_plain_label(message)
+    if !marrow.narrate_text_bytes_valid(plain) { return false }
+    let hash: u64 = prim.id_hash_full(plain)
+    let .Some(lease) = marrow.state_claim_client<JadeNetState>(|| jn_empty()) else { return false }
+    let accepted: bool = (!dedupe || lease.value.spoken != hash) && marrow.Ui.narrate(plain, true)
+    if accepted { lease.value.spoken = hash }
+    marrow.state_release<JadeNetState>(move lease)
+    accepted
 }
