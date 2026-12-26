@@ -516,3 +516,9 @@ The provider count remains 41/63. Existing EntityDetailsProvider, ObjectNameProv
 - Extension integration pending for EnergyStorageProvider, FluidStorageProvider and ProgressProvider.
 
 Marrow #1152, #1154, #1159, #1160 and #1162 now have released SDK reads. See PARITY.md for the remaining limits. The addon count excludes core layout, configuration, third-party integration and in-world verification.
+
+## 0.0.32 review
+
+Compared EntityAccessorClientHandler and CommonProxy.isBoss with Fabric API 0.169.5+26.4.1. Checked BossHealthOverlayMixin, ClientProxy.getBossBarRect, Rect2f and BoxElementImpl against the 26.4.1 client row loop. Reviewed OptionsList.matches, SliderOptionValue.Unit and BlockDetailsProvider. Display Bosses now filters the wither, ender dragon and live c:bosses members from both the overlay and outgoing mob requests. Push Down Tooltip checks for overlap before resizing. Search combines translated titles and keyword lists. Slider units use the original translations. Accessibility recognizes both rooted creaking heart states and preserves ordinary apostrophes in French titles.
+
+Pending comparisons include custom HUD suppression, non-ASCII case folding, secondary option search and visual timing. No new provider file counted.

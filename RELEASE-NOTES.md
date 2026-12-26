@@ -1,3 +1,9 @@
+# Jade for Marrow v0.0.32 development preview
+
+Display Bosses now filters the wither, ender dragon and live c:bosses members from both the overlay and outgoing mob requests. Push Down Tooltip checks for overlap before resizing. Search combines translated titles and keyword lists. Slider units use the original translations. Accessibility recognizes both rooted creaking heart states and preserves ordinary apostrophes in French titles.
+
+Tested with Minecraft 26.4.1, Marrow 0.3.14 and Blood 0.0.23. All 122 automated tests passed. Seven native bindings survived both build paths. Private protocol v9 is unchanged. Prism startup passed. In-world layout and custom HUD compatibility remain unverified.
+
 # Jade for Marrow v0.0.31 development preview
 
 Adds harvest tool icons, item and block display icons, falling block icons, villager professions, optional restock times, campfire cooking times, egg, scute and sniff timers, and visible vanilla mob effects. Requires Marrow 0.3.14. Use matching private protocol v9 builds for server features. Older and vanilla peers retain the local HUD. 115 automated tests passed. Adventure tool eligibility, component-bearing campfire items, nonvanilla effects and player effects remain unsupported. Live gameplay comparisons are pending.

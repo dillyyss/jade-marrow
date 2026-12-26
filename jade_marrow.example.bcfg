@@ -4,6 +4,7 @@
 general.displayTooltip = true
 general.displayBlocks = true
 general.displayEntities = true
+general.displayBosses = true
 # toggle, hold_key, lite (hold Left Shift for details)
 general.displayMode = toggle
 general.displayDelay = 0.0

@@ -1,3 +1,14 @@
+# v0.0.32 development checks
+
+122 tests passed using Marrow 0.3.14 and Blood 0.0.23. Both build paths retained seven native bindings. The registry verifier accepted both layers. The installed standalone file matched the build. Prism reached texture atlas creation and shut down normally. No world was opened.
+
+## Manual comparisons still needed
+
+1. Compare the top-center tooltip under one and several vanilla bars. Move it fully left or right, then change GUI scale and test all four overlap modes.
+2. Toggle Display Bosses off with Display Entities on. Check the wither, dragon, an ordinary mob and a tagged custom boss. Switch profiles and reload.
+3. Search for “chest item” and “wait focus” in English. Check Chinese scale units and French upside-down stair titles.
+4. Enable accessibility and compare uprooted, dormant and awake creaking hearts. Only the latter two should have the active title.
+
 # v0.0.31 development checks
 
 115 tests passed on Marrow 0.3.14 and Blood 0.0.23. The local Minecraft jar matched 41 effect IDs and colors, 30 tool models, five merchant level translations, 51 paintings, 23 songs and the variant catalogs. Both builds retained identical native bindings. Prism reached texture loading and shut down normally. Gameplay remains unverified.

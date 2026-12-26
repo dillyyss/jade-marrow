@@ -248,7 +248,7 @@ pub fn jade_health_sample(entity: ai.EntityId, health: f32, absorption: f32) -> 
 
 // Explicit client/server state domains isolate the HUD from integrated-server rate limits.
 // The existing Hud2d path never depends on the handshake being successful.
-pub fn on_client_tick() needs { marrow.Core, marrow.WorldRead, marrow.Net, marrow.Save, marrow.Input, marrow.Ui } {
+pub fn on_client_tick() needs { marrow.Data, marrow.Core, marrow.WorldRead, marrow.Net, marrow.Save, marrow.Input, marrow.Ui } {
     jade_controls_tick()
     let .Some(lease) = marrow.state_claim_client<JadeNetState>(|| jn_empty()) else { return }
     let world: marrow.WorldIdentity = marrow.WorldRead.world_identity()

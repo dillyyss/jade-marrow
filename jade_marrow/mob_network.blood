@@ -106,7 +106,7 @@ priv fn jm_cached(state: JadeMobClient, key: JadeMobKey, now: u64) -> Option<Jad
     if !jm_key_valid(key) || !state.valid || key != state.target || jn_elapsed(now, state.received_at, JH_TTL_NS) { return .None }
     .Some(state.value)
 }
-priv fn jm_client_tick(initial: JadeMobClient, now: u64) -> JadeMobClient needs { marrow.WorldRead, marrow.Net, marrow.Save } {
+priv fn jm_client_tick(initial: JadeMobClient, now: u64) -> JadeMobClient needs { marrow.Data, marrow.WorldRead, marrow.Net, marrow.Save } {
     let state: JadeMobClient = initial
     let target: JadeMobKey = jm_key_empty()
     if marrow.WorldRead.player_vitals(marrow.LOCAL_PLAYER_ID) is .Some(v) {

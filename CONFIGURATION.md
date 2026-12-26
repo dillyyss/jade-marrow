@@ -1,3 +1,7 @@
+# v0.0.32 settings
+
+`general.displayBosses` defaults to true and follows the active profile. Turning it off hides the dragon, wither and members of the synced `c:bosses` entity type tag. Display Entities remains the master switch. Search accepts multiple words in any order, including localized keywords such as "chest" for Item Storage in English.
+
 # v0.0.31 settings
 
 All keys below are under `plugin.minecraft.` and follow the selected profile.
@@ -70,7 +74,7 @@ To enable optional providers, close Minecraft, open `.minecraft/config/jade_marr
 - `plugin.jade.mod_name = off`: hide mod name; `on` is default. `smaller` uses the original 0.75 text scale.
 - `general.displayMode = hold_key`: hold Numpad 1 to show Jade. Default is `toggle`; Lite mode is not implemented.
 - `general.displayTooltip = true`: master enable. If false, Numpad 1 in toggle mode restores the HUD.
-- `general.bossBarOverlapMode = hide_tooltip`: suppress HUD while a boss bar exists. Default `push_down` is retained as a config value but the push-down geometry is not implemented yet. `hide_boss_bar` uses the SDK suppression bit when an actual tooltip is drawn; restoration and timing need live testing.
+- `general.bossBarOverlapMode = hide_tooltip`: suppress HUD while a boss bar exists. Default `push_down` moves overlapping tooltips below the visible vanilla boss bar rows before resize interpolation. `hide_boss_bar` uses the SDK suppression bit when an actual tooltip is drawn; restoration and timing need live testing.
 - Existing provider switches are listed in the example. Turning off an armor-stand or crop provider may also affect icon treatment; this needs parity testing.
 
 The configuration GUI is partially ported (see below). Profile handling, rebindable keys, all translations, and full overlay themes are still missing. Config file keys reflect original names where possible; this is a Marrow-specific file rather than a byte-compatible Jade Java config.

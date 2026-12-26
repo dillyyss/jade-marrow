@@ -1,4 +1,8 @@
-# Current v0.0.31 parity status — protocol v9 development build
+# Current v0.0.32 parity status — protocol v9 development build
+
+Display Bosses now filters the wither, ender dragon and live c:bosses members from both the overlay and outgoing mob requests. Push Down Tooltip checks for overlap before resizing. Search combines translated titles and keyword lists. Slider units use the original translations. Accessibility recognizes both rooted creaking heart states and preserves ordinary apostrophes in French titles.
+
+The boss bar rectangle assumes vanilla spacing and uses tracked bars. Suppression or repositioning by another mod may change the actual rectangle. Search case folding remains ASCII-only and ICU quoting and grammar support remain partial. Provider count unchanged.
 
 Marrow 0.3.8 passed 53/53 tests on the extracted baseline. After the accessibility title changes, 55/55 passed with zero refusals. Both standalone builds passed fuse and inspect. Prism launched Minecraft 26.4.1 using the baseline path. In-world checks and the revised build remain unverified in game.
 
