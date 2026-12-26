@@ -1,3 +1,7 @@
+# v0.0.23 additions
+
+Pet Armor shows the body slot icon and display name on eligible vanilla pets with a matching protocol v5 server. Show Damageable is the default. Choose Show All to include non-damageable equipment, or Off to hide the row. The profile key `plugin.minecraft.pet_armor` accepts `show_damageable`, `show_all` or `off`.
+
 # v0.0.22 additions
 
 `plugin.minecraft.jukebox`, `plugin.minecraft.lectern` and `plugin.minecraft.player_head` default to true per profile. Vanilla jukebox tracks, lectern book names and player head owners require matching v5 peers.

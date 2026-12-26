@@ -466,6 +466,7 @@ priv fn profile_copy_settings(src: u32, dst: u32) needs { marrow.Save } {
     profile_copy_setting(src, dst, "plugin.minecraft.entity_health", "true")
     profile_copy_setting(src, dst, "plugin.minecraft.entity_armor", "true")
     profile_copy_setting(src, dst, "plugin.minecraft.armor_stand", "true")
+    profile_copy_setting(src, dst, "plugin.minecraft.pet_armor", "show_damageable")
     profile_copy_setting(src, dst, "plugin.minecraft.item_tooltip", "true")
     profile_copy_setting(src, dst, "general.builtinCamouflage", "true")
     profile_copy_setting(src, dst, "overlay.autoScaleThreshold", "0.4")
@@ -1570,7 +1571,21 @@ priv fn draw_vitals(v: marrow.PlayerVitals, pv: marrow.PlayerVitals, id: str, ti
     let joined: bool = health_on && armor_on && health_text_mode(pv, options) && pv.armor > options.armor_max && pv.armor > 0u32
     let width: f32 = if joined { hw + 4.0f32 + aw } else { std.num.max(hw, aw) }
     let height: f32 = if joined { std.num.max(hh, ah) } else { hh + (if ah > 0.0f32 { ah + (if hh > 0.0f32 { 2.0f32 } else { 0.0f32 }) } else { 0.0f32 }) }
-    let (_, _, _, _, tx, ty, scale) = panel(v, id, "", title, owner, "", "", 0xFFFFFFFFu32, "", "", 0xFFFFFFFFu32, false, width, height, "", false, extra_rows)
+    let mode: str = pet_mode()
+    let (body, name) = if mode != "off" && pet_species(prim.id_hash_full(id)) { pet_row(v.target_entity, mode) } else { (marrow.stack_handle_empty(), "") }
+    let hidden: bool = name.len() > 0u64 && lite_collapsed() && !lite_keeps(0i32)
+    let show: bool = name.len() > 0u64 && !hidden
+    let line: f32 = marrow.Ui.line_height(0u8, 1.0f32)
+    let offset: f32 = if height > 0.0f32 { height + 2.0f32 } else { 0.0f32 }
+    if show {
+        width = std.num.max(width, line + 1.0f32 + marrow.Ui.measure_text(name, 0u8, 1.0f32, marrow.GLYPH_FLAG_SHADOW))
+        height = offset + line - 1.0f32
+    }
+    let (_, _, _, _, tx, ty, scale) = panel(v, id, "", title, owner, "", "", 0xFFFFFFFFu32, "", "", 0xFFFFFFFFu32, false, width, height, "", hidden, extra_rows)
+    if show {
+        marrow.Ui.item_ex("jade.pet_armor", stack_view(body), scaled_rect(tx + 1.0f32, ty + offset, 8.0f32, 8.0f32, scale), 0xFFFFFFFFu32, marrow.UI_ITEM_FLAG_EXACT_SIZE | marrow.UI_ITEM_FLAG_NO_DECORATIONS)
+        hud_text("jade.pet_armor.name", name, tx + line + 1.0f32, ty + offset, 0xFFFFFFFFu32, marrow.GLYPH_FLAG_SHADOW, scale)
+    }
     if health_on { player_health_draw(v.target_entity, pv, options, tx, ty, scale) }
     if ah > 0.0f32 {
         if joined { armor_draw(pv.armor, options, tx + hw + 4.0f32, ty, scale) }
@@ -1695,6 +1710,7 @@ priv fn cfg_copy_page(page: str, commit: bool) needs { marrow.Save } {
         cfg_copy("plugin.minecraft.entity_health", "true", commit)
         cfg_copy("plugin.minecraft.entity_armor", "true", commit)
         cfg_copy("plugin.minecraft.armor_stand", "true", commit)
+        cfg_copy("plugin.minecraft.pet_armor", "show_damageable", commit)
         cfg_copy("plugin.minecraft.item_tooltip", "true", commit)
         cfg_copy("plugin.jade.registry_name.special", "false", commit)
         cfg_copy("plugin.minecraft.entity_health.max_for_render", "40", commit)
@@ -1835,6 +1851,7 @@ priv fn cfg_local_label(label: str) -> str needs { marrow.Assets } {
     else if label == "Icons per Line" { key = "config.jade.plugin_minecraft.entity_health.icons_per_line" }
     else if label == "Show Fractions" { key = "config.jade.plugin_minecraft.entity_health.show_fractions" }
     else if label == "Armor Stand" { key = "config.jade.plugin_minecraft.armor_stand" }
+    else if label == "Pet Armor" { key = "config.jade.plugin_minecraft.pet_armor" }
     else if label == "Item Description" { key = "config.jade.plugin_minecraft.item_tooltip" }
     else if label == "Dark" { key = "jade.theme.jade.dark" }
     else if label == "Classic" { key = "jade.theme.jade.waila" }
@@ -2089,6 +2106,11 @@ priv fn cfg_options(page: str, x: f32, y: f32, w: f32, query: str, draw: bool) -
         h += cfg_bool("plugin.minecraft.entity_armor", "true", "Entity Armor", x, y + h, w, query, draw)
         h += cfg_int_slider("plugin.minecraft.entity_armor.max_for_render", 20u32, 0u32, 200u32, "Max Armors for Render", x, y + h, w, query, draw)
         h += cfg_bool("plugin.minecraft.armor_stand", "true", "Armor Stand", x, y + h, w, query, draw)
+        {
+            let choices: [str; 3] = ["off", "show_all", "show_damageable"]
+            let labels: [str; 3] = [tr("tooltip.jade.state_off", "Off"), tr("config.jade.plugin_minecraft.pet_armor_show_all", "Show All"), tr("config.jade.plugin_minecraft.pet_armor_show_damageable", "Show Damageable")]
+            h += cfg_cycle("plugin.minecraft.pet_armor", "show_damageable", "Pet Armor", choices, labels, x, y + h, w, query, draw)
+        }
         h += cfg_bool("plugin.minecraft.item_tooltip", "true", "Item Description", x, y + h, w, query, draw)
         if enabled("accessibility.enableAccessibilityPlugin", "false") {
             h += cfg_heading("Accessibility", x, y + h, w, query, draw)
@@ -2781,8 +2803,8 @@ pub fn jade_block_kind_enabled(kind: u32) -> bool needs { marrow.Save, marrow.In
     if kind >= 14u32 && kind <= 17u32 { return enabled("plugin.minecraft.redstone", "true") }
     false
 }
-pub fn jade_mob_requests_enabled() -> bool needs { marrow.Save } {
-    enabled("general.displayTooltip", "true") && enabled("general.displayEntities", "true") && (enabled("plugin.minecraft.entity_health", "true") || enabled("plugin.minecraft.entity_armor", "true"))
+pub fn jade_mob_requests_enabled(hash: u64) -> bool needs { marrow.Save } {
+    enabled("general.displayTooltip", "true") && enabled("general.displayEntities", "true") && (enabled("plugin.minecraft.entity_health", "true") || enabled("plugin.minecraft.entity_armor", "true") || (pet_species(hash) && pet_mode() != "off"))
 }
 
 // ThemeHelper.seconds: floor ticks/tickRate. SDK does not expose the live
@@ -3318,4 +3340,89 @@ test "Jukebox recognizes vanilla discs and rejects other items" {
     assert jade_song(prim.id_hash_full("minecraft:music_disc_creator_music_box")) == "creator_music_box"
     assert jade_song(prim.id_hash_full("minecraft:music_disc_flurry")) == "flurry"
     assert jade_song(prim.id_hash_full("minecraft:jukebox")) == ""
+}
+
+priv fn pet_species(hash: u64) -> bool {
+    hash == prim.id_hash_full("minecraft:wolf") ||
+    hash == prim.id_hash_full("minecraft:horse") ||
+    hash == prim.id_hash_full("minecraft:donkey") ||
+    hash == prim.id_hash_full("minecraft:mule") ||
+    hash == prim.id_hash_full("minecraft:skeleton_horse") ||
+    hash == prim.id_hash_full("minecraft:zombie_horse") ||
+    hash == prim.id_hash_full("minecraft:camel") ||
+    hash == prim.id_hash_full("minecraft:camel_husk") ||
+    hash == prim.id_hash_full("minecraft:llama") ||
+    hash == prim.id_hash_full("minecraft:trader_llama") ||
+    hash == prim.id_hash_full("minecraft:nautilus") ||
+    hash == prim.id_hash_full("minecraft:zombie_nautilus") ||
+    hash == prim.id_hash_full("minecraft:happy_ghast") ||
+    hash == prim.id_hash_full("minecraft:cat") ||
+    hash == prim.id_hash_full("minecraft:parrot")
+}
+priv fn pet_mode() -> str needs { marrow.Save } {
+    profile_get("plugin.minecraft.pet_armor", "show_damageable")
+}
+priv fn pet_accept(mode: str, max_damage: u32, flags: u32) -> bool {
+    mode == "show_all" || (mode == "show_damageable" && max_damage > 0u32 && (flags & marrow.ITEM_FLAG_UNBREAKABLE) == 0u32)
+}
+// Called only while the matching server's validated mob reply is current.
+// BODY is mirrored by Minecraft. Never send stack handles across the wire.
+priv fn pet_row(entity: ai.EntityId, mode: str) -> (marrow.StackHandle, str) needs { marrow.WorldRead } {
+    let stack: marrow.StackHandle = marrow.WorldRead.entity_item(entity, marrow.ENTITY_ARMOR_BODY)
+    if marrow.stack_handle_is_empty(stack) { return (stack, "") }
+    let meta: u32 = (stack.aux_val & 0xFFFFFFFFu64).to_u32()
+    if mode != "show_all" {
+        let .Some(d) = marrow.WorldRead.item_details_for(stack.key.bits, meta) else { return (stack, "") }
+        if !pet_accept(mode, d.max_damage, d.flags) { return (stack, "") }
+    }
+    (stack, item_name(stack.key.bits, meta))
+}
+test "pet armor default filters non damageable and unbreakable items" {
+    assert pet_accept("show_damageable", 64u32, 0u32)
+    assert !pet_accept("show_damageable", 64u32, marrow.ITEM_FLAG_UNBREAKABLE)
+    assert !pet_accept("show_damageable", 0u32, 0u32)
+    assert pet_accept("show_all", 0u32, 0u32)
+    assert !pet_accept("off", 64u32, 0u32)
+    assert !pet_accept("unknown", 64u32, 0u32)
+}
+test "pet armor targets exclude arbitrary entities and include happy ghasts" {
+    assert pet_species(prim.id_hash_full("minecraft:wolf"))
+    assert pet_species(prim.id_hash_full("minecraft:nautilus"))
+    assert pet_species(prim.id_hash_full("minecraft:zombie_nautilus"))
+    assert pet_species(prim.id_hash_full("minecraft:happy_ghast"))
+    assert !pet_species(prim.id_hash_full("minecraft:ghast"))
+    assert !pet_species(prim.id_hash_full("minecraft:player"))
+    assert !pet_species(prim.id_hash_full("mod:wolf"))
+}
+
+test "sim pet armor reads only BODY and respects mode and custom display names" {
+    let sim: std.sync.Shared<std.sync.Mutex<marrow.SimState>> = marrow.sim_new()
+    defer { marrow.sim_close(move sim) }
+    let entity: ai.EntityId = marrow.sim_add_entity(sim, "minecraft:wolf", 0i32, marrow.Vec3d { x: 2.0f64, y: 64.0f64, z: 0.0f64 }, 0.3f32, 0.85f32, 40.0f32)
+    let wolf: marrow.EntityDetails = marrow.entity_details_empty()
+    wolf.flags = marrow.ED_FLAG_LIVING | marrow.ED_FLAG_TAMED
+    marrow.sim_set_entity_details(sim, entity, .Some(wolf))
+    let hash: u64 = prim.id_hash_full("minecraft:wolf_armor")
+    let stack: marrow.StackHandle = marrow.StackHandle { key: resource.key_from_bits(hash), amount: 1i64, aux_val: 1u64 }
+    marrow.sim_set_item_details_for(sim,hash,1u32,marrow.sim_item_details_new(1u32,3u32,64u32,0u64,0u32,"Scout","Scout",[],[],"","",[]))
+    marrow.sim_set_entity_item(sim,entity,marrow.ENTITY_ARMOR_CHEST,stack)
+    provide { marrow.SimHost(sim) } {
+        let (_, absent) = pet_row(entity,"show_all")
+        assert absent == ""
+    }
+    marrow.sim_set_entity_item(sim,entity,marrow.ENTITY_ARMOR_BODY,stack)
+    provide { marrow.SimHost(sim) } {
+        let (body, name) = pet_row(entity,"show_damageable")
+        assert body.key.bits == hash
+        assert name == "Scout"
+        let (_, hidden) = pet_row(entity,"off")
+        assert hidden == ""
+    }
+    marrow.sim_set_item_details_for(sim,hash,1u32,marrow.sim_item_details_new(1u32,0u32,64u32,0u64,marrow.ITEM_FLAG_UNBREAKABLE,"Scout","Scout",[],[],"","",[]))
+    provide { marrow.SimHost(sim) } {
+        let (_, hidden) = pet_row(entity,"show_damageable")
+        assert hidden == ""
+        let (_, shown) = pet_row(entity,"show_all")
+        assert shown == "Scout"
+    }
 }

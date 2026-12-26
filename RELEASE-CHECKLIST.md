@@ -1,3 +1,10 @@
+# v0.0.23 release checklist
+
+- [x] All 76 tests passed, including simulated wolf equipment changes.
+- [x] Verified both source layers, seven Controls entries and standalone digest. Installed in Prism and reached the render thread.
+- [ ] Complete in-world comparisons in VALIDATION.md.
+- [ ] Confirm the published version reaches the live feed.
+
 # v0.0.22 release checklist
 
 - [x] Prior version 0.0.20 published and accepted in registry PR #173.
@@ -6,4 +13,4 @@
 - [ ] Complete the in-world comparisons in VALIDATION.md.
 - [x] Verified the registry diff preserves all prior layers.
 - [x] Downloaded all four release files, matched the Windows checksum against Prism and verified both published layers. [Registry PR #174](https://github.com/MarrowMC/registry/pull/174) passed validation.
-- [ ] Confirm merge and 0.0.22 availability in the live feed.
+- [x] Confirmed merge and 0.0.22 availability in the live feed.

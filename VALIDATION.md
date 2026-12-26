@@ -1,3 +1,7 @@
+# v0.0.23 development checks
+
+76 tests passed on Marrow 0.3.12 with Blood 0.0.23. SimHost checks a spawned wolf, chest versus body equipment, custom names and unbreakable armor. Compare wolf armor, llama carpets, nautilus armor and happy ghast harnesses with Java Jade. Exercise all modes, Lite and Shift, remove armor while targeted, disable both vitals toggles and switch to a vanilla server. In-world checks remain pending.
+
 # v0.0.22 development checks
 
 Prism reached the Minecraft 26.4.1 render thread with the new standalone build. Inspection verified the digest, 45 assets and seven bindings. 73 tests passed, including simulated lectern display name and skull owner reads. In world, swap and remove discs and books, rotate between wall and standing heads and switch profiles. Check the HUD against Jade with translated songs, custom names, locked targets, dimension changes and mismatched v4 peers. Multiplayer and visual checks remain open.

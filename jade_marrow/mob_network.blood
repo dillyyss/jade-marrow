@@ -83,8 +83,9 @@ priv fn jm_cached(state: JadeMobClient, key: JadeMobKey, now: u64) -> Option<Jad
 priv fn jm_client_tick(initial: JadeMobClient, now: u64) -> JadeMobClient needs { marrow.WorldRead, marrow.Net, marrow.Save } {
     let state: JadeMobClient = initial
     let target: JadeMobKey = jm_key_empty()
-    if jade_mob_requests_enabled() {
-        if marrow.WorldRead.player_vitals(marrow.LOCAL_PLAYER_ID) is .Some(v) { target = jm_target(v) }
+    if marrow.WorldRead.player_vitals(marrow.LOCAL_PLAYER_ID) is .Some(v) {
+        let candidate: JadeMobKey = jm_target(v)
+        if candidate.type_hash != 0u64 && jade_mob_requests_enabled(candidate.type_hash) { target = candidate }
     }
     if state.target != target { state = jm_client_empty(); state.target = target }
     let buf: [u8; 64] = [0u8; 64]

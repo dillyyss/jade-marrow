@@ -118,7 +118,7 @@
 - [ ] [NoteBlockProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/vanilla/NoteBlockProvider.java) **Code present.**
 - [ ] [package-info](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/vanilla/package-info.java)
 - [ ] [PaintingProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/vanilla/PaintingProvider.java)
-- [ ] [PetArmorProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/vanilla/PetArmorProvider.java)
+- [ ] [PetArmorProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/vanilla/PetArmorProvider.java) **Code present.** See PARITY.md for limitations.
 - [ ] [PlayerHeadProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/vanilla/PlayerHeadProvider.java) **Code present.** See PARITY.md for limitations.
 - [ ] [RedstoneProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/vanilla/RedstoneProvider.java) Partial. Calibrated input added. Comparator stored output pending. **Code present.**
 - [ ] [ShelfProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/vanilla/ShelfProvider.java)

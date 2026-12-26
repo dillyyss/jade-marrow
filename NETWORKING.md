@@ -1,6 +1,6 @@
-# Private Marrow transport v5 (v0.0.22)
+# Private Marrow transport v5 (v0.0.22 and v0.0.23)
 
-Reference: upstream Jade commit c89c81074bc55a41ee8d31644d1f901c320d2f91, original Java protocol 9. This is not Java/Fabric/NeoForge wire compatible. Private v2 through v4 peers fall back to local-only HUD. Both endpoints must run v0.0.22 for server data. Tested with Marrow 0.3.12.
+Reference: upstream Jade commit c89c81074bc55a41ee8d31644d1f901c320d2f91, original Java protocol 9. This is not Java/Fabric/NeoForge wire compatible. Private v2 through v4 peers fall back to local-only HUD. Both endpoints must run matching protocol v5 builds for server data. Tested with Marrow 0.3.12.
 
 ## Handshake
 
@@ -21,6 +21,8 @@ Kinds 14 through 17 select calibrated sculk sensors facing north, south, west an
 ## Mob request/reply
 
 64 bytes little endian; magic 0x334D4A4D, revision 5, nonce u64 at 8, dimension i32 at 16, request/reply flag u32 at 20, UUID halves u64 at 24/32, canonical entity type hash u64 at 40, health/max health/absorption f32 at 48/52/56, armor u32 at 60. Requests have zero value fields; responses require finite bounded actual vitals. Target identity is UUID + dimension + type, never a client-provided server handle. The client does not request player, invisible, dead or nonliving targets. Players continue to use the prior mirrored player-vitals path. No owner UUIDs, effects, inventory or arbitrary NBT are transmitted.
+
+Pet Armor in 0.0.23 uses the current validated mob vitals response as its eligibility check. It reads only the target’s mirrored BODY slot locally. No new packet fields or capabilities were added. If both vitals toggles are off, only eligible pet types with Pet Armor enabled can trigger mob requests.
 
 ## Validation and lifetime
 

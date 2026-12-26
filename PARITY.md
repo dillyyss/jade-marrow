@@ -1,14 +1,15 @@
-# Current v0.0.22 parity status — protocol v5 development build
+# Current v0.0.23 parity status — protocol v5 development build
 
 Marrow 0.3.8 passed 53/53 tests on the extracted baseline. After the accessibility title changes, 55/55 passed with zero refusals. Both standalone builds passed fuse and inspect. Prism launched Minecraft 26.4.1 using the baseline path. In-world checks and the revised build remain unverified in game.
 
-**Provider coverage is 32/63 (50.8%).** Count each *Provider.java file under the pinned Jade addon directory once. Code present includes partial implementations. No entry earns a parity check until verified. This count excludes UI, integrations outside addon, networking and rendering infrastructure.
+**Provider coverage is 33/63 (52.4%).** Count each *Provider.java file under the pinned Jade addon directory once. Code present includes partial implementations. No entry earns a parity check until verified. This count excludes UI, integrations outside addon, networking and rendering infrastructure.
 
 [Source checklist](SOURCE-AUDIT.md) | [Registry keybind issue](https://github.com/MarrowMC/marrow/issues/1001)
 
 | Provider | Current status |
 |---|---|
 | Beehive | Prior hive occupancy and local honey; v5 protocol extended, re-test required. |
+| PetArmorProvider | Three modes, mirrored BODY slot, small icon and plain hover name. Durability narration, modded species, exact styling and live equipment sync remain unverified or pending. |
 | Jukebox | Plain vanilla records only. Verify song translations and playback changes in game. |
 | Lectern | Plain display name and base icon only. Styled names and component icons remain pending. |
 | Player head | Profile names on standing and wall heads. Custom name precedence and UUID fallback remain pending. |
@@ -23,7 +24,7 @@ Marrow 0.3.8 passed 53/53 tests on the extracted baseline. After the accessibili
 | EntityDetailsProvider | Baby and charged creeper titles. Other special states pending. |
 | Other server providers | Comparator, owner, age/breeding, effects, horse stats, trial spawners, etc. pending. |
 | All other original Jade features | See historical inventory below; not all implemented, no full 1:1 claim. |
-| Native registry distribution | 0.0.20 accepted in registry PR #173. The 0.0.21 manifest declares seven native keybinds directly. |
+| Native registry distribution | 0.0.22 accepted in registry PR #174. The 0.0.21 manifest declares seven native keybinds directly. |
 
 Previous v0.0.18 tests and reported working hotfix are the baseline, not a test of v0.0.19.
 

@@ -1,3 +1,7 @@
+# Jade for Marrow v0.0.23 development preview
+
+Pet Armor shows the body slot icon and display name on eligible vanilla pets with a matching protocol v5 server. Show Damageable is the default. Choose Show All to include non-damageable equipment, or Off to hide the row. This preview uses mirrored equipment and plain names. Durability narration and live comparisons remain pending. 76 automated tests passed.
+
 # Jade for Marrow v0.0.22 development preview
 
 Vanilla jukebox tracks, lectern book names and player head owners require matching v5 peers. Older peers retain the local HUD. 73 automated tests passed. Visual checks remain pending.

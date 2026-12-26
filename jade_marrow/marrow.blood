@@ -1,7 +1,7 @@
 Mod {
     id: "jade-marrow"
     name: "Jade (Unofficial Marrow Edition)"
-    version: "0.0.22"
+    version: "0.0.23"
     sdk: "^0.3.12"
     side: .Both
     mc: ["26.4.1"]
