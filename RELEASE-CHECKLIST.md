@@ -2,6 +2,7 @@
 
 - [x] 80 tests, standalone digest, seven Controls bindings, both registry layers and Prism installation verified.
 - [ ] Complete in-world comparisons in VALIDATION.md.
+- [x] Prism startup reached the render thread. All four public downloads matched the expected layers, standalone binary and checksum. Submitted [registry PR #176](https://github.com/MarrowMC/registry/pull/176).
 - [ ] Confirm 0.0.24 in the live feed.
 
 # v0.0.23 release checklist
