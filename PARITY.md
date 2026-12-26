@@ -1,4 +1,10 @@
-# Current v0.0.32 parity status — protocol v9 development build
+# Current v0.0.33 parity status — protocol v10 development build
+
+Aiming at an occupied front slot on any of the 13 vanilla shelf materials or a chiseled bookshelf can now show the plain item's name and icon. The server checks its own view ray and reads only the matching slot. Holding Show Details suppresses the focused preview. Stacks with component patches, including stored enchantments, are omitted. Distance and relative coordinates now use the local player pose and eye height. Tooltip labels, highlighted timers, horse stats, block faces and equipment names use the original palette and formatting where available.
+
+ShelfProvider remains partial. Full inventory on Show Details, stored enchantment lines, rich stack components and gameplay verification are outstanding. The server additionally requires an unobstructed center ray and matching current aim. Fast camera motion and edge hits may therefore produce no preview. Distance still uses snapshots without partial-tick interpolation.
+
+## Previous v0.0.32 changes
 
 Display Bosses now filters the wither, ender dragon and live c:bosses members from both the overlay and outgoing mob requests. Push Down Tooltip checks for overlap before resizing. Search combines translated titles and keyword lists. Slider units use the original translations. Accessibility recognizes both rooted creaking heart states and preserves ordinary apostrophes in French titles.
 
@@ -6,7 +12,7 @@ The boss bar rectangle assumes vanilla spacing and uses tracked bars. Suppressio
 
 Marrow 0.3.8 passed 53/53 tests on the extracted baseline. After the accessibility title changes, 55/55 passed with zero refusals. Both standalone builds passed fuse and inspect. Prism launched Minecraft 26.4.1 using the baseline path. In-world checks and the revised build remain unverified in game.
 
-**Provider coverage is 50/63 (79.4%).** Count each *Provider.java file under the pinned Jade addon directory once. Code present includes partial implementations. No entry earns a parity check until verified. This count excludes UI, integrations outside addon, networking and rendering infrastructure.
+**Provider coverage is 51/63 (81.0%).** Count each *Provider.java file under the pinned Jade addon directory once. Code present includes partial implementations. No entry earns a parity check until verified. This count excludes UI, integrations outside addon, networking and rendering infrastructure.
 
 [Source checklist](SOURCE-AUDIT.md) | [Registry keybind issue](https://github.com/MarrowMC/marrow/issues/1001)
 
@@ -20,7 +26,7 @@ Marrow 0.3.8 passed 53/53 tests on the extracted baseline. After the accessibili
 | NextEntityDropProvider | Nonbaby chickens and armadillos, positive sniff cooldowns. Values checked before narrowing. |
 | CampfireProvider | Standard and soul campfires, four ordered plain slots, remaining time as item amount. Nonempty metadata patches omitted as a group. |
 | StatusEffectsProvider | Visible effects for validated non-player targets. 41 vanilla types, elapsed-time order, vanilla tie rules, nested box and fade. Other players, foreign effects, custom hide rules, latency and visual comparison pending. |
-| Beehive | Prior hive occupancy and local honey; v9 protocol extended, re-test required. |
+| Beehive | Prior hive occupancy and local honey; v10 protocol extended, re-test required. |
 | PaintingProvider | 51 vanilla titles, 46 authors, independent special registry ID. Custom painting metadata and visual comparisons pending. |
 | ItemFrameProvider | Mirrored normal and glow frames, displayed stack name, legacy color removal. Rich component styling pending. |
 | EntityVariantProvider | Vanilla variant keys and serialized enums from mirrored metadata, localized fallback and Special IDs. Missing horse markings and arbitrary data pack variants. |
@@ -83,7 +89,7 @@ Reference: original Jade 26.4-fabric commit `c89c81074bc55a41ee8d31644d1f901c320
 | HarvestToolProvider | Actual held tool check for breaking progress only. Arbitrary candidate ItemStack mining rules and default tier selection needed. Do not substitute inventory-dependent guesses. |
 | MobGrowth, MobBreeding | Validated ageable and tadpole growth, age lock, animal love state and animal or villager cooldown. Uses level tick rate when available. Allay duplication remains pending. |
 | HorseStats | Client base speed and jump, Show Details maxima, truncation to hundredths. Llama strength and locale-specific decimal separators pending. |
-| AnimalOwner and container names | Matching v9 servers can show the inspecting player's name or a nearby visible player's name as an animal owner. Offline owners and rich text remain unsupported. Supported furnaces and single containers show plain custom titles only after access checks. Growth, breeding and brewing timers use the reported level tick rate and fall back to 20 TPS. |
+| AnimalOwner and container names | Matching v10 servers can show the inspecting player's name or a nearby visible player's name as an animal owner. Offline owners and rich text remain unsupported. Supported furnaces and single containers show plain custom titles only after access checks. Growth, breeding and brewing timers use the reported level tick rate and fall back to 20 TPS. |
 | StatusEffects | Need server transport and newer inspection API; some specialized fields still missing |
 | VillagerProfession/Restock, ZombieVillager, NextEntityDrop, Painting, MobSpawner, SulfurCube, Waxed, ItemFrame, FallingBlock, BlockDisplay, ItemDisplay | Not implemented; audit client/server fields and pick result support |
 | Shelf, CommandBlock, Campfire, ItemBER | Need server providers / typed data and associated UI; some main APIs exist |

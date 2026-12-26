@@ -1,3 +1,9 @@
+# Jade for Marrow v0.0.33 development preview
+
+Aiming at an occupied front slot on any of the 13 vanilla shelf materials or a chiseled bookshelf can now show the plain item's name and icon. The server checks its own view ray and reads only the matching slot. Holding Show Details suppresses the focused preview. Stacks with component patches, including stored enchantments, are omitted. Distance and relative coordinates now use the local player pose and eye height. Tooltip labels, highlighted timers, horse stats, block faces and equipment names use the original palette and formatting where available.
+
+Use Marrow 0.3.14 and matching Jade private protocol v10 builds on both endpoints. Older and vanilla peers retain the local overlay. All 130 automated tests passed. Both build paths retained seven native bindings. Prism startup passed. In-world and multiplayer comparisons are pending.
+
 # Jade for Marrow v0.0.32 development preview
 
 Display Bosses now filters the wither, ender dragon and live c:bosses members from both the overlay and outgoing mob requests. Push Down Tooltip checks for overlap before resizing. Search combines translated titles and keyword lists. Slider units use the original translations. Accessibility recognizes both rooted creaking heart states and preserves ordinary apostrophes in French titles.

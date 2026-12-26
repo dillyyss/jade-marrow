@@ -80,6 +80,7 @@ plugin.jade_access.entity_variant = true
 plugin.jade_access.sign = true
 plugin.minecraft.jukebox = true
 plugin.minecraft.lectern = true
+plugin.minecraft.shelf = true
 plugin.minecraft.player_head = true
 
 # v0.0.18: BeehiveProvider

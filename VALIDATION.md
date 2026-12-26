@@ -1,3 +1,14 @@
+# v0.0.33 development checks
+
+130 automated tests passed on Marrow 0.3.14 and Blood 0.0.23. The Minecraft catalog check covered 13 shelf materials and the Jade key scan covered 171 static references. The registry verifier accepted both layers. SimHost checks include aim, reach, permission denial, occlusion, unloaded chunks, slot transitions, invalid replies and restricted containers. The installed file matched the build. Prism reached texture loading and stopped normally. The Windows OSHI performance counter warning persisted.
+
+## Manual comparisons pending
+
+1. With v10 peers, place different plain stacks in each shelf slot. Sweep across the front from both sides, then check the back, top and sides. Repeat with six book positions including gaps. Compare the center row boundary and all four facings.
+2. Hold Show Details, disable Shelf, switch profiles, swap the target for another material and reconnect to an older or vanilla server. Check for stale icons. Patched and enchanted stacks should be omitted in this build.
+3. Check timer labels, horse fractions, block faces, item frames and armor stands against the original. Verify distance while crouching and Ctrl-relative coordinates at negative positions.
+4. Verify a denied interaction, obstructed line of sight and out-of-reach shelf in multiplayer. No preview should appear. Compare the exact shelf edges separately because center visibility is stricter here.
+
 # v0.0.32 development checks
 
 122 tests passed using Marrow 0.3.14 and Blood 0.0.23. Both build paths retained seven native bindings. The registry verifier accepted both layers. The installed standalone file matched the build. Prism reached texture atlas creation and shut down normally. No world was opened.

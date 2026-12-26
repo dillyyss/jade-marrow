@@ -19,6 +19,10 @@ function Get-JadeLiterals([string]$Body) {
 $zip = [IO.Compression.ZipFile]::OpenRead($Jar)
 try {
     $lang = Read-JadeJson ($zip.GetEntry('assets/minecraft/lang/en_us.json'))
+    $net = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'jade_marrow/network.blood')
+    $shelves = $zip.Entries | Where-Object FullName -like 'assets/minecraft/items/*_shelf.json'
+    $list = [regex]::Match($net,'let shelves: \[str; 13\] = \[([^\]]+)\]').Groups[1].Value
+    Test-JadeKeys 'Shelf materials' ($shelves.Name -creplace '\.json$','') (Get-JadeLiterals ($list.Replace('minecraft:','')))
     $fx = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'jade_marrow/effects.blood')
     $ids = @(Get-JadeLiterals ([regex]::Match($fx,'let paths: \[str; 41\] = \[([^\]]+)\]').Groups[1].Value))
     $colors = @([regex]::Matches(([regex]::Match($fx,'let colors: \[u32; 41\] = \[([^\]]+)\]').Groups[1].Value),'(\d+)u32') | ForEach-Object { [int]$_.Groups[1].Value })

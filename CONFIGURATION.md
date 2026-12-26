@@ -1,3 +1,7 @@
+# v0.0.33 settings
+
+`plugin.minecraft.shelf` defaults to true. The Shelf switch is profile-specific and independent of Item Storage. It requires matching private v10 peers. Show Details temporarily hides the selected slot. The separate full shelf inventory is still pending.
+
 # v0.0.32 settings
 
 `general.displayBosses` defaults to true and follows the active profile. Turning it off hides the dragon, wither and members of the synced `c:bosses` entity type tag. Display Entities remains the master switch. Search accepts multiple words in any order, including localized keywords such as "chest" for Item Storage in English.
