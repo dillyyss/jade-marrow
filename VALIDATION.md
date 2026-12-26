@@ -1,3 +1,18 @@
+# v0.0.31 development checks
+
+115 tests passed on Marrow 0.3.14 and Blood 0.0.23. The local Minecraft jar matched 41 effect IDs and colors, 30 tool models, five merchant level translations, 51 paintings, 23 songs and the variant catalogs. Both builds retained identical native bindings. Prism reached texture loading and shut down normally. Gameplay remains unverified.
+
+## Player comparison checklist
+
+Use identical GUI scale, language, theme and profile in the reference and port. Record target, build, server version and screenshots for differences.
+
+1. In Survival compare stone, diamond ore, obsidian, cobweb, tripwire and leaves. Switch between empty hand and qualifying tool. Check tool order, mark, new-line option, Creative visibility and unbreakable bedrock. Adventure is omitted.
+2. Check named item displays, empty displays, block displays and falling sand when targetable. Compare Top, In-line and Hide. Verify villager and zombie villager profession levels, including unemployed villagers.
+3. With matching v9 endpoints, enable Villager Restock. Compare untouched and used offers, restock delay and daily cap. Check adult versus baby chickens and armadillos, and a sniffer after digging. Repeat at changed tick rate.
+4. Place two identical foods at different times on each campfire type. Verify slot order, countdown labels, empty slots, Lite mode and Show Details. Recheck regular storage counts with three and four digits.
+5. Compare visible, particle-hidden, ambient, infinite and refreshed effects on a visible mob. Check three-effect scale, configured limit and animation off. Move behind an obstruction, switch worlds and reconnect to a v8 or vanilla peer. Confirm stale server data clears.
+6. Recheck Controls after rebinding, including opening settings while the overlay is hidden. Check locked chests and unopened loot remain private.
+
 # v0.0.30 development checks
 
 105 automated tests passed with Marrow 0.3.13 and Blood 0.0.23. Both build paths produced identical native bindings. Prism loaded texture atlases and exited normally. No manual gameplay checks were performed.

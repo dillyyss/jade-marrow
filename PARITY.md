@@ -1,15 +1,22 @@
-# Current v0.0.30 parity status — protocol v8 development build
+# Current v0.0.31 parity status — protocol v9 development build
 
 Marrow 0.3.8 passed 53/53 tests on the extracted baseline. After the accessibility title changes, 55/55 passed with zero refusals. Both standalone builds passed fuse and inspect. Prism launched Minecraft 26.4.1 using the baseline path. In-world checks and the revised build remain unverified in game.
 
-**Provider coverage is 41/63 (65.1%).** Count each *Provider.java file under the pinned Jade addon directory once. Code present includes partial implementations. No entry earns a parity check until verified. This count excludes UI, integrations outside addon, networking and rendering infrastructure.
+**Provider coverage is 50/63 (79.4%).** Count each *Provider.java file under the pinned Jade addon directory once. Code present includes partial implementations. No entry earns a parity check until verified. This count excludes UI, integrations outside addon, networking and rendering infrastructure.
 
 [Source checklist](SOURCE-AUDIT.md) | [Registry keybind issue](https://github.com/MarrowMC/marrow/issues/1001)
 
 | Provider | Current status |
 |---|---|
 | Overlay geometry | The tooltip now follows Jade’s 75 ms box resize, including changes mid-transition. Flip Position with Main Hand mirrors horizontal position and anchor in the HUD and position editor. Appearance and disappearance fades remain pending. Live comparison pending. |
-| Beehive | Prior hive occupancy and local honey; v8 protocol extended, re-test required. |
+| HarvestToolProvider | Six vanilla tool families, first correct tier, speed-only sword and shears, tripwire and negative hardness. No Adventure guesses, custom handlers, dynamic per-position destroy progress or server-supplied shearable list. Verify glyphs, offsets and performance in world. |
+| ItemDisplayProvider, BlockDisplayProvider, FallingBlockProvider | Typed 0.3.14 item or block reads. Mirrored metadata and blank states tested. Requires a target from the host. Display hit testing, rich titles and live fallback remain unverified. |
+| VillagerProfessionProvider | Villager and zombie villager work sound and level checks. Translation fallback uses the SDK plain name. |
+| VillagerRestockProvider | Disabled by default. Only used offers, no trade generation. Invalid future timestamps omitted. |
+| NextEntityDropProvider | Nonbaby chickens and armadillos, positive sniff cooldowns. Values checked before narrowing. |
+| CampfireProvider | Standard and soul campfires, four ordered plain slots, remaining time as item amount. Nonempty metadata patches omitted as a group. |
+| StatusEffectsProvider | Visible effects for validated non-player targets. 41 vanilla types, elapsed-time order, vanilla tie rules, nested box and fade. Other players, foreign effects, custom hide rules, latency and visual comparison pending. |
+| Beehive | Prior hive occupancy and local honey; v9 protocol extended, re-test required. |
 | PaintingProvider | 51 vanilla titles, 46 authors, independent special registry ID. Custom painting metadata and visual comparisons pending. |
 | ItemFrameProvider | Mirrored normal and glow frames, displayed stack name, legacy color removal. Rich component styling pending. |
 | EntityVariantProvider | Vanilla variant keys and serialized enums from mirrored metadata, localized fallback and Special IDs. Missing horse markings and arbitrary data pack variants. |
@@ -27,9 +34,9 @@ Marrow 0.3.8 passed 53/53 tests on the extracted baseline. After the accessibili
 | FurnaceProvider | Furnace, smoker and blast furnace input, fuel, progress and output. SimHost tests pass for plain stacks. Verify original sprites in game. |
 | RedstoneProvider | Calibrated input with orientation-specific keys. Comparator stored output pending. |
 | EntityDetailsProvider | Baby and charged creeper titles, localized size choices for slimes, magma cubes and sulfur cubes. Accessibility titles now cover nectar and anger for bees, powered withers, shearable copper golems and sheared sheep, mooshrooms, snow golems and bogged. Plain vanilla saddles use the mirrored slot and live eligibility tag. Dropped items distinguish custom, stack and type names. Armor stands strip legacy item colors. Goat horns, curing, copper weathering, colors and custom saddle eligibility pending. |
-| Other server providers | Comparator output, effects, trial spawners and other gaps remain. See SOURCE-AUDIT.md. |
+| Other server providers | Comparator output, trial spawners and other gaps remain. See SOURCE-AUDIT.md. |
 | All other original Jade features | See historical inventory below; not all implemented, no full 1:1 claim. |
-| Native registry distribution | 0.0.29 accepted in registry PR #183. The 0.0.21 manifest declares seven native keybinds directly. |
+| Native registry distribution | 0.0.30 accepted in registry PR #184. The 0.0.21 manifest declares seven native keybinds directly. |
 
 Previous v0.0.18 tests and reported working hotfix are the baseline, not a test of v0.0.19.
 
@@ -72,7 +79,7 @@ Reference: original Jade 26.4-fabric commit `c89c81074bc55a41ee8d31644d1f901c320
 | HarvestToolProvider | Actual held tool check for breaking progress only. Arbitrary candidate ItemStack mining rules and default tier selection needed. Do not substitute inventory-dependent guesses. |
 | MobGrowth, MobBreeding | Validated ageable and tadpole growth, age lock, animal love state and animal or villager cooldown. Uses level tick rate when available. Allay duplication remains pending. |
 | HorseStats | Client base speed and jump, Show Details maxima, truncation to hundredths. Llama strength and locale-specific decimal separators pending. |
-| AnimalOwner and container names | Matching v8 servers can show the inspecting player's name or a nearby visible player's name as an animal owner. Offline owners and rich text remain unsupported. Supported furnaces and single containers show plain custom titles only after access checks. Growth, breeding and brewing timers use the reported level tick rate and fall back to 20 TPS. |
+| AnimalOwner and container names | Matching v9 servers can show the inspecting player's name or a nearby visible player's name as an animal owner. Offline owners and rich text remain unsupported. Supported furnaces and single containers show plain custom titles only after access checks. Growth, breeding and brewing timers use the reported level tick rate and fall back to 20 TPS. |
 | StatusEffects | Need server transport and newer inspection API; some specialized fields still missing |
 | VillagerProfession/Restock, ZombieVillager, NextEntityDrop, Painting, MobSpawner, SulfurCube, Waxed, ItemFrame, FallingBlock, BlockDisplay, ItemDisplay | Not implemented; audit client/server fields and pick result support |
 | Shelf, CommandBlock, Campfire, ItemBER | Need server providers / typed data and associated UI; some main APIs exist |

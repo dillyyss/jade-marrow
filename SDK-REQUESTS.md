@@ -1,3 +1,7 @@
+# Marrow 0.3.14
+
+Stable release and registry both pin Blood 0.0.23. The project now uses the released campfire, villager, entity drop timer, extended effect, displayed item and carried block APIs. Prior requests #1152, #1154, #1159, #1160 and #1162 are covered for these reads. The remaining gaps include the client Adventure block-action restriction, exact position-specific break progress, arbitrary tool rule order, and custom effect visibility and colors.
+
 # Marrow 0.3.13
 
 Verified the published SDK and registry pin. Base attribute reads, age locks, tadpole ages and In Love flags from #1145 shipped and are used by Jade 0.0.26. Campfire timing and villager inspection remain separate gaps.

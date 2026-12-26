@@ -1,0 +1,112 @@
+namespace jade_marrow
+
+// Snownee/Jade c89c810, VanillaPlugin, HarvestToolProvider, SimpleToolType
+// and SimpleToolTier. The six built-in handlers retain registration order.
+@derive(Copy, Eq)
+pub struct JadeHarvest {
+    pub ids: [u64; 6]
+    pub count: u64
+    pub separate: bool
+    pub unbreakable: bool
+    pub mark: bool
+    pub correct: bool
+}
+pub fn harvest_empty() -> JadeHarvest {
+    JadeHarvest { ids: [0u64; 6], count: 0u64, separate: false, unbreakable: false, mark: false, correct: false }
+}
+
+priv fn harvest_tier(state: u32, family: str) -> Option<u64> needs { marrow.WorldRead } {
+    let materials: [str; 7] = ["wooden", "golden", "stone", "copper", "iron", "diamond", "netherite"]
+    for i in 0u64..7u64 {
+        let material: str = materials[i].clone()
+        let hash: u64 = prim.id_hash_full("minecraft:${material}_${family}")
+        let check: u32 = marrow.WorldRead.block_tool_check_for(hash, 0u32, state)
+        if (check & marrow.TOOL_CHECK_KNOWN) == 0u32 { return .None }
+        // Vanilla ToolMaterial has deniesDrops before minesAndDrops. Speed
+        // alone must never select a tier rejected by an explicit false rule.
+        if (check & marrow.TOOL_CHECK_ITEM_CORRECT) != 0u32 { return .Some(hash) }
+    }
+    .Some(0u64)
+}
+priv fn harvest_special(state: u32, hash: u64) -> bool needs { marrow.WorldRead } {
+    // Sword and shears also have speed-only rules, default mining speed 1.
+    let check: u32 = marrow.WorldRead.block_tool_check_for(hash, 0u32, state)
+    (check & marrow.TOOL_CHECK_KNOWN) != 0u32 && (check & (marrow.TOOL_CHECK_ITEM_CORRECT | marrow.TOOL_CHECK_FAST_TOOL)) != 0u32
+}
+pub fn harvest_read(state: u32, id: str, mode: u8, creative: bool, effective: bool, unbreakable: bool, separate: bool) -> JadeHarvest needs { marrow.WorldRead } {
+    let out: JadeHarvest = harvest_empty()
+    if mode != marrow.GAME_MODE_SURVIVAL && !(creative && (mode == marrow.GAME_MODE_CREATIVE || mode == marrow.GAME_MODE_SPECTATOR)) { return out }
+    let states: [u32; 1] = [state]
+    let facts: [marrow.BlockFacts; 1] = [marrow.block_facts_empty()]
+    if marrow.WorldRead.block_facts(states, mut facts) != 1u32 || (facts[0u64].flags & marrow.BLOCK_KNOWN) == 0u32 { return out }
+    let hardness: f32 = facts[0u64].hardness
+    if !std.f32.is_finite(hardness) { return out }
+    if hardness < 0.0f32 {
+        out.unbreakable = unbreakable
+        return out
+    }
+    let held: u32 = marrow.WorldRead.block_tool_check(marrow.LOCAL_PLAYER_ID, 0xFFFEu32, state)
+    if (held & marrow.TOOL_CHECK_KNOWN) == 0u32 { return out }
+    let needs_tool: bool = (held & marrow.TOOL_CHECK_NEEDS_TOOL) != 0u32
+    if !needs_tool && !effective { return out }
+    out.correct = (held & marrow.TOOL_CHECK_CAN_HARVEST) != 0u32
+    out.mark = needs_tool || !out.correct
+    out.separate = separate
+    if needs_tool || hardness != 0.0f32 {
+        let families: [str; 4] = ["pickaxe", "axe", "shovel", "hoe"]
+        for i in 0u64..4u64 {
+            let .Some(hash) = harvest_tier(state, families[i]) else { return harvest_empty() }
+            if hash != 0u64 { out.ids[out.count] = hash; out.count += 1u64 }
+        }
+        let sword: u64 = prim.id_hash_full("minecraft:wooden_sword")
+        if harvest_special(state, sword) { out.ids[out.count] = sword; out.count += 1u64 }
+    }
+    let shears: u64 = prim.id_hash_full("minecraft:shears")
+    if id == "minecraft:tripwire" || harvest_special(state, shears) {
+        out.ids[out.count] = shears
+        out.count += 1u64
+    }
+    out
+}
+
+test "harvest handler follows tier order and rejects fast but incorrect picks" {
+    let sim: std.sync.Shared<std.sync.Mutex<marrow.SimState>> = marrow.sim_new()
+    defer { marrow.sim_close(move sim) }
+    let f: marrow.BlockFacts = marrow.block_facts_empty()
+    f.flags = marrow.BLOCK_KNOWN
+    f.hardness = 3.0f32
+    marrow.sim_set_block_facts(sim, 13u32, f)
+    marrow.sim_set_block_tool_check(sim, marrow.LOCAL_PLAYER_ID, 0xFFFEu32, 13u32, marrow.TOOL_CHECK_KNOWN | marrow.TOOL_CHECK_NEEDS_TOOL)
+    let fast: u32 = marrow.TOOL_CHECK_KNOWN | marrow.TOOL_CHECK_FAST_TOOL
+    let iron: u64 = prim.id_hash_full("minecraft:iron_pickaxe")
+    marrow.sim_set_tool_check_for(sim, prim.id_hash_full("minecraft:wooden_pickaxe"), 13u32, fast)
+    marrow.sim_set_tool_check_for(sim, iron, 13u32, fast | marrow.TOOL_CHECK_ITEM_CORRECT)
+    marrow.sim_set_tool_check_for(sim, prim.id_hash_full("minecraft:diamond_pickaxe"), 13u32, fast | marrow.TOOL_CHECK_ITEM_CORRECT)
+    provide { marrow.SimHost(sim) } {
+        let row: JadeHarvest = harvest_read(13u32, "minecraft:diamond_ore", marrow.GAME_MODE_SURVIVAL, false, false, false, true)
+        assert row.count == 1u64 && row.ids[0u64] == iron && row.mark && !row.correct && row.separate
+        let hidden: JadeHarvest = harvest_read(13u32, "minecraft:diamond_ore", marrow.GAME_MODE_CREATIVE, false, true, true, false)
+        assert hidden.count == 0u64
+    }
+}
+test "instant tripwire allows only shears and unbreakable is opt in" {
+    let sim: std.sync.Shared<std.sync.Mutex<marrow.SimState>> = marrow.sim_new()
+    defer { marrow.sim_close(move sim) }
+    let f: marrow.BlockFacts = marrow.block_facts_empty()
+    f.flags = marrow.BLOCK_KNOWN
+    f.hardness = 0.0f32
+    marrow.sim_set_block_facts(sim, 8u32, f)
+    marrow.sim_set_block_tool_check(sim, marrow.LOCAL_PLAYER_ID, 0xFFFEu32, 8u32, marrow.TOOL_CHECK_KNOWN | marrow.TOOL_CHECK_CAN_HARVEST)
+    f.hardness = -1.0f32
+    marrow.sim_set_block_facts(sim, 9u32, f)
+    provide { marrow.SimHost(sim) } {
+        let trip: JadeHarvest = harvest_read(8u32, "minecraft:tripwire", marrow.GAME_MODE_SURVIVAL, false, true, false, false)
+        assert trip.count == 1u64 && trip.ids[0u64] == prim.id_hash_full("minecraft:shears") && !trip.mark
+        let off: JadeHarvest = harvest_read(8u32, "minecraft:tripwire", marrow.GAME_MODE_SURVIVAL, false, false, false, false)
+        assert off.count == 0u64
+        let shown: JadeHarvest = harvest_read(9u32, "minecraft:bedrock", marrow.GAME_MODE_CREATIVE, true, true, true, false)
+        assert shown.unbreakable && shown.count == 0u64
+        let hidden: JadeHarvest = harvest_read(9u32, "minecraft:bedrock", marrow.GAME_MODE_SURVIVAL, false, true, false, false)
+        assert !hidden.unbreakable
+    }
+}

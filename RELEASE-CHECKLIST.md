@@ -1,17 +1,25 @@
+# v0.0.31 release checklist
+
+- [x] 115 tests, vanilla catalog verification, both build paths, identical native bindings, registry layer verification and Prism startup.
+- [ ] Registry feed and player comparisons.
+
 # v0.0.30 release checklist
 
 - [x] 105 tests, vanilla catalogs, both build paths, identical native bindings, layer validation and Prism startup.
-- [ ] Registry publication and player comparisons.
+- [x] Registry PR merged.
+- [ ] Player comparisons.
 
 # v0.0.29 release checklist
 
 - [x] 97 tests, both build paths, seven native bindings, layer validation and Prism startup.
-- [ ] Registry publication and player comparisons.
+- [x] Registry PR merged.
+- [ ] Player comparisons.
 
 # v0.0.28 release checklist
 
 - [x] 96 tests, both build paths, seven native bindings, layer validation and Prism startup.
-- [ ] Registry publication and player comparisons.
+- [x] Registry PR merged.
+- [ ] Player comparisons.
 
 # v0.0.27 release checklist
 

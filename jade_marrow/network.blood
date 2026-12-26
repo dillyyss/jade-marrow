@@ -4,11 +4,11 @@ namespace jade_marrow
 // and ObjectDataCenter connection lifecycle (upstream protocol 9).
 // This is a PRIVATE Marrow wire format, NOT the Java/Fabric packet format.
 // Ten block providers and one entity provider. No arbitrary NBT or component data.
-// v8 deliberately rejects older peers rather than assuming provider compatibility.
+// v9 deliberately rejects older peers rather than assuming provider compatibility.
 // Separate direction channels and a peer subscription gate keep vanilla clients
 // and servers on the existing client-only behavior.
 priv const JN_MAGIC: u32 = 0x31484A4Du32 // MJH1, little endian
-priv const JN_WIRE: u32 = 8u32
+priv const JN_WIRE: u32 = 9u32
 priv const JN_UPSTREAM: u32 = 9u32
 priv const JN_HELLO: u32 = 1u32
 priv const JN_ACK: u32 = 2u32
@@ -24,15 +24,15 @@ priv fn jn_encode(kind: u32, nonce: u64) -> [u8; 32] {
     wire.put_u32_le(mut out, 8u64, JN_UPSTREAM)
     wire.put_u32_le(mut out, 12u64, kind)
     wire.put_u64_le(mut out, 16u64, nonce)
-    wire.put_u32_le(mut out, 24u64, 11u32) // Includes validated custom container names
-    wire.put_u32_le(mut out, 28u64, 5u32) // vitals, growth, breeding, owner, accessibility
+    wire.put_u32_le(mut out, 24u64, 12u32) // Includes campfire item timers
+    wire.put_u32_le(mut out, 28u64, 8u32) // Includes next drop, villager restock and effects
     out
 }
 priv fn jn_decode(src: [u8], kind: u32) -> Option<u64> {
     if src.len() != JN_SIZE { return .None }
     if kind != JN_HELLO && kind != JN_ACK { return .None }
     if wire.get_u32_le(src, 0u64) != JN_MAGIC || wire.get_u32_le(src, 4u64) != JN_WIRE || wire.get_u32_le(src, 8u64) != JN_UPSTREAM || wire.get_u32_le(src, 12u64) != kind { return .None }
-    if wire.get_u32_le(src, 24u64) != 11u32 || wire.get_u32_le(src, 28u64) != 5u32 { return .None }
+    if wire.get_u32_le(src, 24u64) != 12u32 || wire.get_u32_le(src, 28u64) != 8u32 { return .None }
     let nonce: u64 = wire.get_u64_le(src, 16u64)
     if nonce == 0u64 { .None } else { .Some(nonce) }
 }
@@ -334,12 +334,12 @@ test "jade handshake exact version and provider catalogs" {
     assert jn_decode(ack, JN_ACK) == .Some(12345u64)
     ack[4u64] = 1u8
     assert jn_decode(ack, JN_ACK) is .None
-    ack[4u64] = 7u8
+    ack[4u64] = 8u8
     assert jn_decode(ack, JN_ACK) is .None
     ack[4u64] = JN_WIRE.to_u8()
     ack[28u64] = 2u8
     assert jn_decode(ack, JN_ACK) is .None
-    ack[28u64] = 5u8
+    ack[28u64] = 8u8
     ack[24u64] = 0u8
     assert jn_decode(ack, JN_ACK) is .None
     assert jn_decode(jn_encode(JN_HELLO, 0u64), JN_HELLO) is .None
@@ -402,7 +402,7 @@ test "jade damage track holds previous values for five ticks" {
 // vanilla mayInteract, outline ray to block center, actual block type. This is
 // intentionally narrower than Jade's default reach + 21 block deviation.
 priv const JH_MAGIC: u32 = 0x3342484Au32 // JHB3
-priv const JH_WIRE: u32 = 8u32
+priv const JH_WIRE: u32 = 9u32
 priv const JH_SIZE: u64 = 44u64
 priv const JH_REQUEST: u64 = 0xFFFFFFFFFFFFFFFFu64
 priv const JH_INTERVAL_NS: u64 = 250000000u64
@@ -469,7 +469,7 @@ priv fn hive_decode(src: [u8], request: bool) -> Option<(JadeHiveKey, u64, u64)>
     let nonce: u64 = wire.get_u64_le(src, 8u64)
     let kind: u32 = wire.get_u32_le(src, 32u64)
     let count: u64 = wire.get_u64_le(src, 36u64)
-    if nonce == 0u64 || (kind == 0u32 || kind > 21u32) { return .None }
+    if nonce == 0u64 || (kind == 0u32 || kind > 23u32) { return .None }
     // Validate the typed response before caching it.
     if (request && count != JH_REQUEST) || (!request && !jb_value_valid(kind, count)) { return .None }
     let key: JadeHiveKey = JadeHiveKey { dim: wire.get_i32_le(src, 16u64), x: wire.get_i32_le(src, 20u64), y: wire.get_i32_le(src, 24u64), z: wire.get_i32_le(src, 28u64), kind: kind }
@@ -519,7 +519,7 @@ priv fn hive_client_tick(initial: JadeHiveClient, now: u64) -> JadeHiveClient ne
         if target.kind == 0u32 { continue }
         if target.kind >= 6u32 && target.kind <= 13u32 {
             if size < 368u32 || size > 496u32 { continue }
-        } else if size != (if target.kind >= 19u32 { 176u32 } else { 44u32 }) { continue }
+        } else if size != (if camp_kind(target.kind) { 92u32 } else if target.kind >= 19u32 { 176u32 } else { 44u32 }) { continue }
         let .Some((key, nonce, count)) = hive_decode(buf[0u64..44u64], false) else { continue }
         if key != target || nonce != state.pending { continue }
         let inv: JadeInventory = ji_empty()
@@ -528,7 +528,10 @@ priv fn hive_client_tick(initial: JadeHiveClient, now: u64) -> JadeHiveClient ne
             inv = parsed
         }
         let label: JadeLabel = jl_empty()
-        if key.kind >= 19u32 {
+        if camp_kind(key.kind) {
+            let .Some(fire) = camp_decode(buf[0u64..92u64],key.kind) else { continue }
+            inv = fire
+        } else if key.kind >= 19u32 {
             let .Some(parsed) = jl_decode(buf[0u64..176u64], key.kind, count) else { continue }
             label = parsed
         }
@@ -659,6 +662,12 @@ priv fn hive_server_tick() needs { marrow.Core, marrow.WorldRead, marrow.Net } {
         lease.value.rates[index] = JadeHiveRate { sender: sender, at: now }
         let .Some((key, nonce, _)) = hive_decode(buf, true) else { continue }
         let .Some(count) = hive_server_count(sender, key) else { continue }
+        if camp_kind(key.kind) {
+            let .Some(fire) = camp_read(key.kind,key.dim,key.x,key.y,key.z) else { continue }
+            let packet: [u8; 496] = ji_encode(hive_encode(key,nonce,0u64),fire)
+            let _: bool = marrow.Net.send_player(sender,prim.id_hash_full("jade_marrow:hive_s2c"),packet[0u64..92u64])
+            continue
+        }
         if key.kind >= 19u32 {
             let .Some((value, label)) = jl_read(key.kind, key.dim, key.x, key.y, key.z) else { continue }
             let reply: [u8; 176] = jl_encode(hive_encode(key, nonce, value), label)
@@ -734,6 +743,7 @@ priv fn jb_value_valid(kind: u32, value: u64) -> bool {
     if kind == 18u32 { return value == 0u64 || jade_song(value).len() > 0u64 }
     if kind == 19u32 { return value == prim.id_hash_full("minecraft:written_book") || value == prim.id_hash_full("minecraft:writable_book") }
     if kind == 20u32 || kind == 21u32 { return value == 1u64 }
+    if camp_kind(kind) { return value == 0u64 }
     if kind >= 6u32 { return ji_status_valid(kind, value) }
     kind == 5u32 && value != 0u64 && value != JH_REQUEST
 }
@@ -778,7 +788,7 @@ test "calibrated sensor reads the neighbor opposite facing with outward face" {
     assert calibrated_source(calibrated_kind("east")) == .Some((-1i32, 0i32, prim.FACE_EAST))
     assert calibrated_source(calibrated_kind("up")) is .None
     assert jb_value_valid(14u32, 0u64) && jb_value_valid(17u32, 15u64)
-    assert !jb_value_valid(17u32, 16u64) && !jb_value_valid(22u32, 0u64)
+    assert !jb_value_valid(17u32, 16u64) && !jb_value_valid(24u32, 0u64) && !jb_value_valid(22u32, 1u64) && jb_value_valid(23u32, 0u64)
 }
 
 // Book names and skull owner names are bounded separately from inventory data.

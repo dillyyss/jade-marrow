@@ -70,7 +70,7 @@
 
 ## src/main/java/snownee/jade/addon/harvest
 
-- [ ] [HarvestToolProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/harvest/HarvestToolProvider.java)
+- [ ] [HarvestToolProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/harvest/HarvestToolProvider.java) **Code present.** See PARITY.md for limitations.
 - [ ] [LootTableMineableCollector](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/harvest/LootTableMineableCollector.java)
 - [ ] [package-info](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/harvest/package-info.java)
 - [ ] [SimpleToolType](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/harvest/SimpleToolType.java)
@@ -92,20 +92,20 @@
 - [ ] [AnimalOwnerProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/vanilla/AnimalOwnerProvider.java) **Code present.** See PARITY.md for limitations.
 - [ ] [ArmorStandProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/vanilla/ArmorStandProvider.java) **Code present.**
 - [ ] [BeehiveProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/vanilla/BeehiveProvider.java) **Code present.**
-- [ ] [BlockDisplayProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/vanilla/BlockDisplayProvider.java)
+- [ ] [BlockDisplayProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/vanilla/BlockDisplayProvider.java) **Code present.** See PARITY.md for limitations.
 - [ ] [BreakingProgressProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/vanilla/BreakingProgressProvider.java) **Code present.**
 - [ ] [BrewingStandProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/vanilla/BrewingStandProvider.java) **Code present.**
-- [ ] [CampfireProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/vanilla/CampfireProvider.java)
+- [ ] [CampfireProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/vanilla/CampfireProvider.java) **Code present.** See PARITY.md for limitations.
 - [ ] [CommandBlockProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/vanilla/CommandBlockProvider.java)
 - [ ] [CropProgressProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/vanilla/CropProgressProvider.java) Partial. Check age bounds and mature icons in game. **Code present.**
 - [ ] [EnchantmentPowerProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/vanilla/EnchantmentPowerProvider.java) **Code present.**
 - [ ] [EntityHealthAndArmorProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/vanilla/EntityHealthAndArmorProvider.java) **Code present.**
-- [ ] [FallingBlockProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/vanilla/FallingBlockProvider.java)
+- [ ] [FallingBlockProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/vanilla/FallingBlockProvider.java) **Code present.** See PARITY.md for limitations.
 - [ ] [FurnaceProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/vanilla/FurnaceProvider.java) Partial. Three slots and cooking progress tested in SimHost. Component patches pending. **Code present.**
 - [ ] [HopperLockProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/vanilla/HopperLockProvider.java) **Code present.**
 - [ ] [HorseStatsProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/vanilla/HorseStatsProvider.java) **Code present.** See PARITY.md for limitations.
 - [ ] [ItemBERProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/vanilla/ItemBERProvider.java)
-- [ ] [ItemDisplayProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/vanilla/ItemDisplayProvider.java)
+- [ ] [ItemDisplayProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/vanilla/ItemDisplayProvider.java) **Code present.** See PARITY.md for limitations.
 - [ ] [ItemFrameProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/vanilla/ItemFrameProvider.java) **Code present.** See PARITY.md for limitations.
 - [ ] [ItemTooltipProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/vanilla/ItemTooltipProvider.java) **Code present.**
 - [ ] [JukeboxProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/vanilla/JukeboxProvider.java) **Code present.** See PARITY.md for limitations.
@@ -114,7 +114,7 @@
 - [ ] [MobGrowthProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/vanilla/MobGrowthProvider.java) **Code present.** See PARITY.md for limitations.
 - [ ] [MobSpawnerCooldownProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/vanilla/MobSpawnerCooldownProvider.java)
 - [ ] [MobSpawnerProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/vanilla/MobSpawnerProvider.java) **Code present.**
-- [ ] [NextEntityDropProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/vanilla/NextEntityDropProvider.java)
+- [ ] [NextEntityDropProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/vanilla/NextEntityDropProvider.java) **Code present.** See PARITY.md for limitations.
 - [ ] [NoteBlockProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/vanilla/NoteBlockProvider.java) **Code present.**
 - [ ] [package-info](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/vanilla/package-info.java)
 - [ ] [PaintingProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/vanilla/PaintingProvider.java) **Code present.** See PARITY.md for limitations.
@@ -122,13 +122,13 @@
 - [ ] [PlayerHeadProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/vanilla/PlayerHeadProvider.java) **Code present.** See PARITY.md for limitations.
 - [ ] [RedstoneProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/vanilla/RedstoneProvider.java) Partial. Calibrated input added. Comparator stored output pending. **Code present.**
 - [ ] [ShelfProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/vanilla/ShelfProvider.java)
-- [ ] [StatusEffectsProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/vanilla/StatusEffectsProvider.java)
+- [ ] [StatusEffectsProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/vanilla/StatusEffectsProvider.java) **Code present.** See PARITY.md for limitations.
 - [ ] [SulfurCubeProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/vanilla/SulfurCubeProvider.java) **Code present.** See PARITY.md for limitations.
 - [ ] [TNTStabilityProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/vanilla/TNTStabilityProvider.java) **Code present.**
 - [ ] [TotalEnchantmentPowerProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/vanilla/TotalEnchantmentPowerProvider.java) **Code present.**
 - [ ] [VanillaPlugin](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/vanilla/VanillaPlugin.java)
-- [ ] [VillagerProfessionProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/vanilla/VillagerProfessionProvider.java)
-- [ ] [VillagerRestockProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/vanilla/VillagerRestockProvider.java)
+- [ ] [VillagerProfessionProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/vanilla/VillagerProfessionProvider.java) **Code present.** See PARITY.md for limitations.
+- [ ] [VillagerRestockProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/vanilla/VillagerRestockProvider.java) **Code present.** See PARITY.md for limitations.
 - [ ] [WaxedProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/vanilla/WaxedProvider.java)
 - [ ] [ZombieVillagerProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/vanilla/ZombieVillagerProvider.java)
 
@@ -506,3 +506,13 @@
 ## 0.0.30 client entity review
 
 The provider count remains 41/63. Existing EntityDetailsProvider, ObjectNameProvider, HeldItemProvider, ArmorStandProvider and ItemTooltipProvider paths were revised. Marrow 0.3.13 Mc264EntityExtras.readStacks covers living equipment, frames and dropped items only. [Marrow #1162](https://github.com/MarrowMC/marrow/issues/1162) requests the missing display and falling-block reads. ED_FLAG_SITTING reports an order to sit, so it cannot establish the actual sitting pose used by EntityDetailsBodyProvider.
+
+## 0.0.31 review against Marrow 0.3.14
+
+50 of 63 addon provider files have code, including partial implementations. 13 still have no implementation. Earlier reviews describe previous releases.
+
+- Client and rendering reads pending for NpcDescriptionProvider, BlockPropertiesProvider, ItemBERProvider, ShelfProvider and WaxedProvider.
+- Server data and permission review pending for BlockLootTableProvider, EntityLootTableProvider, CommandBlockProvider, MobSpawnerCooldownProvider and ZombieVillagerProvider.
+- Extension integration pending for EnergyStorageProvider, FluidStorageProvider and ProgressProvider.
+
+Marrow #1152, #1154, #1159, #1160 and #1162 now have released SDK reads. See PARITY.md for the remaining limits. The addon count excludes core layout, configuration, third-party integration and in-world verification.

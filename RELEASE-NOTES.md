@@ -1,3 +1,7 @@
+# Jade for Marrow v0.0.31 development preview
+
+Adds harvest tool icons, item and block display icons, falling block icons, villager professions, optional restock times, campfire cooking times, egg, scute and sniff timers, and visible vanilla mob effects. Requires Marrow 0.3.14. Use matching private protocol v9 builds for server features. Older and vanilla peers retain the local HUD. 115 automated tests passed. Adventure tool eligibility, component-bearing campfire items, nonvanilla effects and player effects remain unsupported. Live gameplay comparisons are pending.
+
 # Jade for Marrow v0.0.30 development preview
 
 Accessibility titles now cover nectar and anger for bees, powered withers, shearable copper golems and sheared sheep, mooshrooms, snow golems and bogged. Plain vanilla saddles use the mirrored slot and live eligibility tag. Dropped items distinguish custom, stack and type names. Armor stands strip legacy item colors. Long lines use the styled width before truncation. Install protocol v8 on both sides for server features. v7 and vanilla peers retain local HUD behavior. 105 automated tests passed on Marrow 0.3.13. Manual comparison pending.

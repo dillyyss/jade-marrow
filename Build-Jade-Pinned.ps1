@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param([string]$ToolRoot)
-if (!$ToolRoot) { $ToolRoot = Join-Path $PSScriptRoot "build\tools313" }
+if (!$ToolRoot) { $ToolRoot = Join-Path $PSScriptRoot "build\tools314" }
 $ErrorActionPreference = 'Stop'
 $oldPath = $env:Path
 $oldSdk = $env:MARROW_SDK
@@ -15,7 +15,7 @@ try {
     $mv = & marrow --version
     $bv = & blood --version
     Write-Host "$mv / $bv"
-    if ($mv -ne 'marrow 0.3.13' -or $bv -notlike 'blood 0.0.23 *') { throw 'Unexpected compiler or CLI version' }
+    if ($mv -ne 'marrow 0.3.14' -or $bv -notlike 'blood 0.0.23 *') { throw 'Unexpected compiler or CLI version' }
     & (Join-Path $PSScriptRoot 'Build-Jade.ps1') -Sdk $sdk
 } finally {
     $env:Path = $oldPath

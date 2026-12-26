@@ -1,3 +1,11 @@
+# v0.0.31 settings
+
+All keys below are under `plugin.minecraft.` and follow the selected profile.
+
+- `harvest_tool` and `harvest_tool.effective_tool` default on. `harvest_tool.new_line`, `harvest_tool.show_unbreakable` and `harvest_tool.creative` default off. The existing preset override still applies.
+- `villager_profession`, `next_entity_drop` and `potion_effects` default on. `villager_restock` defaults off. `potion_effects.limit` defaults to 7 and accepts 1–99. Only the 41 vanilla types can be shown.
+- Campfires follow Item Storage limits. Display and falling block icons follow the existing icon mode.
+
 # v0.0.30 behavior
 
 Enable `accessibility.enableAccessibilityPlugin` and `plugin.jade_access.entity` for the additional titles. Accessibility titles now cover nectar and anger for bees, powered withers, shearable copper golems and sheared sheep, mooshrooms, snow golems and bogged. Plain vanilla saddles use the mirrored slot and live eligibility tag. Dropped items distinguish custom, stack and type names. Armor stands strip legacy item colors. Server states require protocol v8.

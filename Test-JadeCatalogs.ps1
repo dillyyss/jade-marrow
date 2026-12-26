@@ -19,6 +19,32 @@ function Get-JadeLiterals([string]$Body) {
 $zip = [IO.Compression.ZipFile]::OpenRead($Jar)
 try {
     $lang = Read-JadeJson ($zip.GetEntry('assets/minecraft/lang/en_us.json'))
+    $fx = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'jade_marrow/effects.blood')
+    $ids = @(Get-JadeLiterals ([regex]::Match($fx,'let paths: \[str; 41\] = \[([^\]]+)\]').Groups[1].Value))
+    $colors = @([regex]::Matches(([regex]::Match($fx,'let colors: \[u32; 41\] = \[([^\]]+)\]').Groups[1].Value),'(\d+)u32') | ForEach-Object { [int]$_.Groups[1].Value })
+    if ($ids.Count -ne 41 -or $colors.Count -ne 41) { throw 'Incomplete vanilla effect table' }
+    foreach ($id in $ids) { if (!$lang."effect.minecraft.$id") { throw "Missing effect name $id" } }
+    $javap = "$env:APPDATA\PrismLauncher\java\java-runtime-epsilon\bin\javap.exe"
+    if (!(Test-Path $javap)) { $javap = (Get-Command javap -ErrorAction Stop).Source }
+    $effectCode = & $javap -p -classpath $Jar -c net.minecraft.world.effect.MobEffects
+    if ($LASTEXITCODE) { throw 'Could not inspect vanilla effect declarations' }
+    $index = 0
+    for ($i=0; $i -lt $effectCode.Count; $i++) {
+        if ($effectCode[$i] -notmatch 'MobEffectIds\.(\w+):') { continue }
+        $id = $Matches[1].ToLowerInvariant()
+        $line = $effectCode[($i+1)..($i+10)] | Where-Object { $_ -match '// int ' } | Select-Object -First 1
+        if ($id -cne $ids[$index] -or $line -notmatch '// int (\d+)' -or [int]$Matches[1] -ne $colors[$index]) { throw "Effect color or order mismatch for $id" }
+        $index++
+    }
+    if ($index -ne $ids.Count) { throw 'Effect count mismatch' }
+    Write-Output "Effect names, order and colors matched $index entries"
+    foreach ($level in 1..5) { if (!$lang."merchant.level.$level") { throw "Missing merchant rank $level" } }
+    $tools = @('shears','wooden_sword')
+    foreach ($family in 'pickaxe','axe','shovel','hoe') {
+        foreach ($tier in 'wooden','golden','stone','copper','iron','diamond','netherite') { $tools += "${tier}_$family" }
+    }
+    foreach ($tool in $tools) { if (!$zip.GetEntry("assets/minecraft/items/$tool.json")) { throw "Missing vanilla tool $tool" } }
+    Write-Output "Harvest tools matched $($tools.Count) item models"
     $works = $zip.Entries | Where-Object FullName -like 'data/minecraft/painting_variant/*.json'
     $noAuthor = foreach ($entry in $works) {
         $id = $entry.Name.Replace('.json','')
