@@ -27,7 +27,7 @@ Marrow 0.3.8 passed 53/53 tests on the extracted baseline. After the accessibili
 | EntityDetailsProvider | Baby and charged creeper titles, localized size choices for slimes, magma cubes and sulfur cubes. Other special states pending. |
 | Other server providers | Comparator, owner, age/breeding, effects, horse stats, trial spawners, etc. pending. |
 | All other original Jade features | See historical inventory below; not all implemented, no full 1:1 claim. |
-| Native registry distribution | 0.0.23 accepted in registry PR #175. The 0.0.21 manifest declares seven native keybinds directly. |
+| Native registry distribution | 0.0.24 accepted in registry PR #176. The 0.0.21 manifest declares seven native keybinds directly. |
 
 Previous v0.0.18 tests and reported working hotfix are the baseline, not a test of v0.0.19.
 
