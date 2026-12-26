@@ -1,5 +1,7 @@
 # Jade source audit
 
+v0.0.36 extends ItemStorageProvider, HopperLockProvider, BrewingStandProvider and JadeClient.builtInOverrides. The 26.4.1 classes confirm slot counts of nine for crafters, one for decorated pots and five for both machines. Patched stacks, full styled components, external accessibility mod detection and in-world comparison remain open. Coverage stays at 51/63 including partials.
+
 v0.0.35 expands ShelfProvider and ItemStorageProvider. The audit also covered ItemStackElement, JadeUIInternal.smallItem, TextElementImpl, ItemTooltipProvider, ArmorStandProvider, FurnaceProvider, BrewingStandProvider and LecternProvider. See PARITY.md for supported stacks and unresolved cases. Provider coverage remains 51/63 including partials.
 
 v0.0.34 partially ports JadeClient, WailaTickHandler, Tooltip, HealthElement, ArmorElement and WailaConfigScreen narration. Keep their checks open pending custom elements and in-world validation.

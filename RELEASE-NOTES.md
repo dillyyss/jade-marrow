@@ -1,3 +1,11 @@
+# Jade for Marrow v0.0.36 development preview
+
+Hoppers, brewing stands, crafters and decorated pots now support plain item previews with the existing Item Storage settings. A hopper can show its redstone lock alongside the inventory. Brewing fuel and time appear above the item rows. Component patches still suppress the whole inventory, including most potion stacks. The separate machine value can still appear.
+
+A camouflaged single trapped chest keeps its real inventory identity. Active Toggle narration disables built-in camouflage as in Jade. Detection of external accessibility mods remains open.
+
+Use matching private protocol v12 peers for server features. Vanilla and older peers retain the local overlay. All 145 automated tests passed. Startup passed on Windows. In-world comparisons are pending.
+
 # Jade for Marrow v0.0.35 development preview
 
 Show Details now requests the grouped plain inventory of a chiseled bookshelf or any of the 13 shelf materials. Release it to return to the selected front slot. Item Storage also supports 17 shulker box variants and eight single copper chest variants. The server verifies its own aim and the exact material before reading the bounded inventory. Matching private v11 peers are required.

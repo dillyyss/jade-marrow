@@ -1,4 +1,12 @@
-# Current v0.0.35 parity status — protocol v11 development preview
+# Current v0.0.36 parity status — protocol v12 development preview
+
+Hoppers, brewing stands, crafters and decorated pots now support plain item previews with the existing Item Storage settings. A hopper can show its redstone lock alongside the inventory. Brewing fuel and time appear above the item rows. Component patches still suppress the whole inventory, including most potion stacks. The separate machine value can still appear.
+
+A camouflaged single trapped chest keeps its real inventory identity. Active Toggle narration disables built-in camouflage as in Jade. Detection of external accessibility mods remains open.
+
+Use matching private protocol v12 peers for server features. Vanilla and older peers retain the local overlay. All 145 automated tests passed. Startup passed on Windows. In-world comparisons are pending.
+
+# v0.0.35 parity status — protocol v11 development preview
 
 Show Details now requests the grouped plain inventory of a chiseled bookshelf or any of the 13 shelf materials. Release it to return to the selected front slot. Item Storage also supports 17 shulker box variants and eight single copper chest variants. The server verifies its own aim and the exact material before reading the bounded inventory. Matching private v11 peers are required.
 
@@ -60,7 +68,7 @@ Marrow 0.3.8 passed 53/53 tests on the extracted baseline. After the accessibili
 | EntityDetailsProvider | Baby and charged creeper titles, localized size choices for slimes, magma cubes and sulfur cubes. Accessibility titles now cover nectar and anger for bees, powered withers, shearable copper golems and sheared sheep, mooshrooms, snow golems and bogged. Plain vanilla saddles use the mirrored slot and live eligibility tag. Dropped items distinguish custom, stack and type names. Armor stands strip legacy item colors. Goat horns, curing, copper weathering, colors and custom saddle eligibility pending. |
 | Other server providers | Comparator output, trial spawners and other gaps remain. See SOURCE-AUDIT.md. |
 | All other original Jade features | See historical inventory below; not all implemented, no full 1:1 claim. |
-| Native registry distribution | 0.0.34 listed after [#194](https://github.com/MarrowMC/registry/pull/194). Local 0.0.35 draft validated with eight declarative bindings. |
+| Native registry distribution | 0.0.34 listed after [#194](https://github.com/MarrowMC/registry/pull/194). 0.0.35 listed after [#196](https://github.com/MarrowMC/registry/pull/196) with eight declarative bindings. |
 
 Previous v0.0.18 tests and reported working hotfix are the baseline, not a test of v0.0.19.
 

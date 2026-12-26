@@ -1,3 +1,9 @@
+# v0.0.36 checks
+
+145 tests passed using Marrow 0.3.14 and Blood 0.0.23. Both builds preserved the eight binding records. The registry validator accepted the two layers. Installed SHA-256 matched `2fb721b44bdefb9c7de4f38ed505ef01348495ba4a9914b01a02ffd8a6f532b4`. Prism reached atlas loading and closed normally.
+
+For manual verification use matching v12 peers. Compare hopper contents with and without power. Check a crafter, decorated pot and single trapped chest in Survival. Compare Toggle narration and Press mode. In a brewing stand compare plain ingredients against a patched potion. Confirm the countdown remains while patched contents disappear. Disable each provider separately and test zero amount, Lite mode and target changes. Recheck fallback against a vanilla server.
+
 # v0.0.35 local checks
 
 139 tests passed on Marrow 0.3.14 with Blood 0.0.23. The 26.4.1 catalog check covers 25 shulker box and copper chest variants, 13 shelf materials and 175 static translation keys. Simulation covers independent aim, material swaps, obstruction, restricted access, slot bounds, grouping and v10 rejection. Both builds produced the same eight native binding records. The registry validator matched the current main branch and accepted both source layers without errors or warnings. The draft preserves all 14 previous versions. Standalone SHA-256 is `93324bc86cc6a732e7c0fa5df4268abac110713724a83b06f1578fc64ae4ed24`. Installed hash matched. Prism reached texture atlas loading and closed normally without entering a world.

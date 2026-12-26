@@ -4,7 +4,7 @@ $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
 $source = Join-Path $root 'jade_marrow'
 $out = Join-Path $root 'build'
-$clot = Join-Path $out 'Jade-Marrow-0.0.35-MC26.4.1.clot'
+$clot = Join-Path $out 'Jade-Marrow-0.0.36-MC26.4.1.clot'
 foreach ($cmd in @('marrow','blood')) {
     if (!(Get-Command $cmd -ErrorAction SilentlyContinue)) { throw "$cmd is not on PATH." }
 }
@@ -21,7 +21,7 @@ New-Item -ItemType Directory -Path $out -Force | Out-Null
 $stageRoot = Join-Path $out ('.stage-' + [Guid]::NewGuid().ToString('N'))
 $stage = Join-Path $stageRoot 'jade_marrow'
 $assetRoot = Join-Path $stageRoot 'vfs'
-$tempClot = Join-Path $out 'Jade-Marrow-0.0.35-MC26.4.1.pending.clot'
+$tempClot = Join-Path $out 'Jade-Marrow-0.0.36-MC26.4.1.pending.clot'
 Push-Location $root
 try {
     & marrow test $source --all-errors

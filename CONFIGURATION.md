@@ -1,6 +1,8 @@
-# v0.0.35 settings
+# v0.0.36 settings
 
-`plugin.minecraft.shelf` defaults to true. The Shelf switch is profile-specific and independent of Item Storage. It requires matching private v11 peers. Show Details temporarily hides the selected slot and uses Item Storage with its Detailed Amount, sorting, name threshold and column settings. Set Detailed Amount to zero to suppress this request. The Shelf setting controls only the focused preview. A stack with component patches prevents the group from being sent.
+Item Storage controls all four new inventories. Redstone and Brewing Stand retain independent controls. Normal Amount or Detailed Amount of zero suppresses just the inventory for that mode. Active Toggle narration bypasses built-in camouflage. Press mode leaves camouflage unchanged.
+
+`plugin.minecraft.shelf` defaults to true. The Shelf switch is profile-specific and independent of Item Storage. It requires matching private v12 peers. Show Details temporarily hides the selected slot and uses Item Storage with its Detailed Amount, sorting, name threshold and column settings. Set Detailed Amount to zero to suppress this request. The Shelf setting controls only the focused preview. A stack with component patches prevents the group from being sent.
 
 # v0.0.32 settings
 

@@ -4,11 +4,11 @@ namespace jade_marrow
 // and ObjectDataCenter connection lifecycle (upstream protocol 9).
 // This is a PRIVATE Marrow wire format, NOT the Java/Fabric packet format.
 // Thirteen block catalog entries and eight entity entries. No arbitrary NBT or component data.
-// v11 deliberately rejects older peers rather than assuming provider compatibility.
+// v12 deliberately rejects older peers rather than assuming provider compatibility.
 // Separate direction channels and a peer subscription gate keep vanilla clients
 // and servers on the existing client-only behavior.
 priv const JN_MAGIC: u32 = 0x31484A4Du32 // MJH1, little endian
-priv const JN_WIRE: u32 = 11u32
+priv const JN_WIRE: u32 = 12u32
 priv const JN_UPSTREAM: u32 = 9u32
 priv const JN_HELLO: u32 = 1u32
 priv const JN_ACK: u32 = 2u32
@@ -340,7 +340,7 @@ test "jade handshake exact version and provider catalogs" {
     assert jn_decode(ack, JN_ACK) == .Some(12345u64)
     ack[4u64] = 1u8
     assert jn_decode(ack, JN_ACK) is .None
-    ack[4u64] = 10u8
+    ack[4u64] = 11u8
     assert jn_decode(ack, JN_ACK) is .None
     ack[4u64] = JN_WIRE.to_u8()
     ack[28u64] = 2u8
@@ -408,7 +408,7 @@ test "jade damage track holds previous values for five ticks" {
 // vanilla mayInteract, outline ray to block center, actual block type. This is
 // intentionally narrower than Jade's default reach + 21 block deviation.
 priv const JH_MAGIC: u32 = 0x3342484Au32 // JHB3
-priv const JH_WIRE: u32 = 11u32
+priv const JH_WIRE: u32 = 12u32
 priv const JH_SIZE: u64 = 44u64
 priv const JH_REQUEST: u64 = 0xFFFFFFFFFFFFFFFFu64
 priv const JH_INTERVAL_NS: u64 = 250000000u64
@@ -458,10 +458,18 @@ pub fn js_inventory_kind(base: u32) -> u32 {
     if base < 48u32 || base >= 204u32 || (base - 48u32) % 12u32 != 0u32 { return 0u32 }
     205u32 + (base - 48u32) / 12u32
 }
-priv fn hive_target(v: marrow.PlayerVitals, dim: i32) -> JadeHiveKey needs { marrow.WorldRead, marrow.Input } {
+priv fn combined_kind(k: u32) -> bool { k == 247u32 || k == 248u32 }
+priv fn ji_machine(k: u32) -> u32 {
+    if k == 245u32 || k == 247u32 { 3u32 } else if k == 246u32 || k == 248u32 { 4u32 } else { k }
+}
+pub fn machine_request(k: u32) -> u32 needs { marrow.Save, marrow.Input } {
+    if (k != 3u32 && k != 4u32) || !jade_block_kind_enabled(245u32) { return k }
+    if jade_block_kind_enabled(k) { k + 244u32 } else { k + 242u32 }
+}
+priv fn hive_target(v: marrow.PlayerVitals, dim: i32) -> JadeHiveKey needs { marrow.WorldRead, marrow.Input, marrow.Save } {
     if v.target_kind != marrow.TARGET_BLOCK { return hive_key_empty() }
     let state: u32 = marrow.WorldRead.get_block(dim,v.target_bx,v.target_by,v.target_bz)
-    let kind: u32 = hive_kind(state)
+    let kind: u32 = machine_request(hive_kind(state))
     if js_kind(kind) && marrow.Input.keybind_down(prim.id_hash_full("jade:show_details")) {
         kind = js_inventory_kind(kind)
     } else if js_kind(kind) {
@@ -488,7 +496,7 @@ priv fn hive_decode(src: [u8], request: bool) -> Option<(JadeHiveKey, u64, u64)>
     let nonce: u64 = wire.get_u64_le(src, 8u64)
     let kind: u32 = wire.get_u32_le(src, 32u64)
     let count: u64 = wire.get_u64_le(src, 36u64)
-    if nonce == 0u64 || (kind == 0u32 || kind > 242u32) { return .None }
+    if nonce == 0u64 || (kind == 0u32 || kind > 248u32) { return .None }
     // Validate the typed response before caching it.
     if (request && count != JH_REQUEST) || (!request && !jb_value_valid(kind, count)) { return .None }
     let key: JadeHiveKey = JadeHiveKey { dim: wire.get_i32_le(src, 16u64), x: wire.get_i32_le(src, 20u64), y: wire.get_i32_le(src, 24u64), z: wire.get_i32_le(src, 28u64), kind: kind }
@@ -511,7 +519,7 @@ priv fn hive_client_accept(initial: JadeHiveClient, key: JadeHiveKey, nonce: u64
     if state.target != key || state.pending == 0u64 || nonce != state.pending || !jb_value_valid(key.kind, count) || now < state.sent_at || now - state.sent_at >= JH_TTL_NS { return state }
     state.pending = 0u64
     state.received_at = now
-    state.count = count
+    state.count = if combined_kind(key.kind) { count >> 32u64 } else { count }
     state.valid = true
     state
 }
@@ -543,7 +551,7 @@ priv fn hive_client_tick(initial: JadeHiveClient, now: u64) -> JadeHiveClient ne
         if key != target || nonce != state.pending { continue }
         let inv: JadeInventory = ji_empty()
         if ji_container(key.kind) {
-            let .Some(parsed) = ji_decode(buf[0u64..size.to_u64()], key.kind, count) else { continue }
+            let .Some(parsed) = ji_unpack(buf[0u64..size.to_u64()], key.kind, count) else { continue }
             inv = parsed
         }
         let label: JadeLabel = jl_empty()
@@ -620,6 +628,7 @@ priv fn hive_server_count(sender: u32, key: JadeHiveKey) -> Option<u64> needs { 
     if hit.dim != key.dim || hit.x != key.x || hit.y != key.y || hit.z != key.z { return .None }
     if js_kind(key.kind) || (key.kind >= 204u32 && ji_container(key.kind)) {
         if (info.flags & marrow.ENTITY_FLAG_SPECTATOR) != 0u32 || !js_aim(sender,key,eye,reach) { return .None }
+        if combined_kind(key.kind) { return machine_value(ji_machine(key.kind), key) }
         return .Some(0u64)
     }
     if hive_kind(marrow.WorldRead.get_block(key.dim, key.x, key.y, key.z)) != key.kind { return .None }
@@ -651,7 +660,11 @@ priv fn hive_server_count(sender: u32, key: JadeHiveKey) -> Option<u64> needs { 
         if hive.occupant_count > 3u8 { return .None }
         return .Some(hive.occupant_count.to_u64())
     }
-    if key.kind == 3u32 {
+    if key.kind == 3u32 || key.kind == 4u32 || key.kind == 5u32 || key.kind == 18u32 { return machine_value(key.kind,key) }
+    .None
+}
+priv fn machine_value(kind: u32, key: JadeHiveKey) -> Option<u64> needs { marrow.WorldRead } {
+    if kind == 3u32 {
         let prop: [u8; 16] = [0u8; 16]
         let state: u32 = marrow.WorldRead.get_block(key.dim, key.x, key.y, key.z)
         let n: i32 = marrow.WorldRead.block_state_prop(state, "enabled", mut prop)
@@ -661,18 +674,18 @@ priv fn hive_server_count(sender: u32, key: JadeHiveKey) -> Option<u64> needs { 
     }
     let text: [u8; 2048] = [0u8; 2048]
     let .Some(be) = marrow.WorldRead.block_entity_info(key.dim, key.x, key.y, key.z, mut text) else { return .None }
-    if key.kind == 18u32 && be.kind == marrow.BE_KIND_JUKEBOX {
+    if kind == 18u32 && be.kind == marrow.BE_KIND_JUKEBOX {
         if be.data[0u64] == 0i32 && be.extra_hash == 0u64 { return .Some(0u64) }
         if be.data[0u64] != 1i32 || be.extra_meta_id != 0u32 || be.extra_hash == 0u64 || !jb_value_valid(18u32, be.extra_hash) { return .None }
         return .Some(be.extra_hash)
     }
-    if key.kind == 4u32 && be.kind == marrow.BE_KIND_BREWING_STAND {
+    if kind == 4u32 && be.kind == marrow.BE_KIND_BREWING_STAND {
         let fuel: i32 = be.data[2u64]
         let ticks: i32 = be.data[0u64]
         if fuel < 0i32 || fuel > 20i32 || ticks < 0i32 || ticks > 400i32 { return .None }
         return .Some((ticks.to_u64() << 16u64) | fuel.to_u64())
     }
-    if key.kind == 5u32 && be.kind == marrow.BE_KIND_SPAWNER && jb_value_valid(key.kind, be.extra_hash) { return .Some(be.extra_hash) }
+    if kind == 5u32 && be.kind == marrow.BE_KIND_SPAWNER && jb_value_valid(key.kind, be.extra_hash) { return .Some(be.extra_hash) }
     .None
 }
 priv fn hive_server_tick() needs { marrow.Core, marrow.WorldRead, marrow.Net } {
@@ -706,8 +719,12 @@ priv fn hive_server_tick() needs { marrow.Core, marrow.WorldRead, marrow.Net } {
             continue
         }
         if ji_container(key.kind) {
-            let .Some(inv) = ji_read(sender, key.kind, key.dim, key.x, key.y, key.z) else { continue }
-            let reply: [u8; 496] = ji_encode(hive_encode(key, nonce, inv.status), inv)
+            let inv: JadeInventory = ji_empty()
+            if ji_read(sender, key.kind, key.dim, key.x, key.y, key.z) is .Some(read) { inv = read }
+            else if combined_kind(key.kind) { inv.status = 3u64 }
+            else { continue }
+            let status: u64 = if combined_kind(key.kind) { (count << 32u64) | inv.status } else { inv.status }
+            let reply: [u8; 496] = ji_encode(hive_encode(key, nonce, status), inv)
             let _: bool = marrow.Net.send_player(sender, prim.id_hash_full("jade_marrow:hive_s2c"), reply[0u64..368u64+inv.name.len.to_u64()])
             continue
         }
@@ -716,7 +733,7 @@ priv fn hive_server_tick() needs { marrow.Core, marrow.WorldRead, marrow.Net } {
     marrow.state_release<JadeHiveServer>(move lease)
 }
 // Call from HUD, using the actual current block key, not a stale last target.
-pub fn jade_block_data(v: marrow.PlayerVitals) -> Option<u64> needs { marrow.Core, marrow.WorldRead, marrow.Input } {
+pub fn jade_block_data(v: marrow.PlayerVitals) -> Option<u64> needs { marrow.Core, marrow.WorldRead, marrow.Input, marrow.Save } {
     let key: JadeHiveKey = hive_target(v, marrow.WorldRead.player_dim(marrow.LOCAL_PLAYER_ID))
     if key.kind == 0u32 { return .None }
     let .Some(lease) = marrow.state_claim_client<JadeNetState>(|| jn_empty()) else { return .None }
@@ -766,7 +783,23 @@ test "hive server reach and rate limit fail closed" {
 }
 
 // Payload validation is type-specific; zero is a valid hive/hopper/brewing value.
+priv fn ji_unpack(src: [u8], kind: u32, value: u64) -> Option<JadeInventory> {
+    if !combined_kind(kind) { return ji_decode(src,kind,value) }
+    if !jb_value_valid(kind,value) { return .None }
+    let status: u64 = value & 0xFFFFFFFFu64
+    if status != 3u64 { return ji_decode(src,kind,status) }
+    // Only the independently authorized machine value survived. No slots or name.
+    if src.len() != 368u64 { return .None }
+    for i in 44u64..368u64 { if src[i] != 0u8 { return .None } }
+    .Some(ji_empty())
+}
 priv fn jb_value_valid(kind: u32, value: u64) -> bool {
+    if combined_kind(kind) {
+        let payload: u64 = value >> 32u64
+        if (value & 0xFFFFFFFFu64) > 3u64 { return false }
+        if kind == 247u32 { return payload <= 1u64 }
+        return (payload & 0xFFFFu64) <= 20u64 && (payload >> 16u64) <= 400u64
+    }
     if kind == 1u32 || kind == 2u32 { return value <= 3u64 }
     if kind == 3u32 { return value <= 1u64 }
     if kind == 4u32 { return value <= 0xFFFFFFFFu64 && (value & 0xFFFFu64) <= 20u64 && (value >> 16u64) <= 400u64 }
@@ -790,7 +823,7 @@ test "typed block reply ranges" {
     assert !jb_value_valid(0u32, 0u64)
 }
 
-pub fn jade_inventory(v: marrow.PlayerVitals) -> JadeInventory needs { marrow.Core, marrow.WorldRead, marrow.Input } {
+pub fn jade_inventory(v: marrow.PlayerVitals) -> JadeInventory needs { marrow.Core, marrow.WorldRead, marrow.Input, marrow.Save } {
     let key: JadeHiveKey = hive_target(v, marrow.WorldRead.player_dim(marrow.LOCAL_PLAYER_ID))
     if key.kind < 6u32 { return ji_empty() }
     let .Some(lease) = marrow.state_claim_client<JadeNetState>(|| jn_empty()) else { return ji_empty() }
@@ -884,7 +917,7 @@ priv fn jl_decode(buf: [u8], kind: u32, value: u64) -> Option<JadeLabel> {
     }
     .Some(label)
 }
-pub fn jade_block_label(v: marrow.PlayerVitals, kind: u32) -> Option<(u64, str)> needs { marrow.Core, marrow.WorldRead, marrow.Input } {
+pub fn jade_block_label(v: marrow.PlayerVitals, kind: u32) -> Option<(u64, str)> needs { marrow.Core, marrow.WorldRead, marrow.Input, marrow.Save } {
     let key: JadeHiveKey = hive_target(v, marrow.WorldRead.player_dim(marrow.LOCAL_PLAYER_ID))
     if key.kind != kind || kind < 19u32 || kind > 21u32 { return .None }
     let .Some(lease) = marrow.state_claim_client<JadeNetState>(|| jn_empty()) else { return .None }
@@ -1006,7 +1039,7 @@ priv fn js_aim(sender: u32, key: JadeHiveKey, eye: marrow.Vec3d, reach: f64) -> 
     let state: u32 = marrow.WorldRead.get_block(key.dim,key.x,key.y,key.z)
     if state == 0u32 || state == marrow.BLOCK_UNLOADED || hit.block_id != state { return false }
     if key.kind >= 204u32 && key.kind <= 217u32 { return js_inventory_kind(hive_kind(state)) == key.kind }
-    if key.kind >= 218u32 && ji_container(key.kind) { return hive_kind(state) == key.kind }
+    if key.kind >= 218u32 && ji_container(key.kind) { return hive_kind(state) == ji_machine(key.kind) }
     js_hit(block_name(state),hit.face,hit.hit_pos.x-key.x.to_f64(),hit.hit_pos.y-key.y.to_f64(),hit.hit_pos.z-key.z.to_f64()) == key.kind
 }
 priv fn js_read(sender: u32, key: JadeHiveKey) -> Option<(u64,u8)> needs { marrow.WorldRead } {
@@ -1067,7 +1100,7 @@ test "shelf reply rejects extensions, invalid stacks, stale slots and prior revi
     assert js_decode(packet,key.kind,hash) is .None
     packet[44u64] = 0u8
     assert js_decode(packet,key.kind,hash) is .None
-    packet[4u64] = 10u8
+    packet[4u64] = 11u8
     assert hive_decode(packet[0u64..44u64],false) is .None
     let state: JadeHiveClient = hive_client_empty()
     state.target = key
@@ -1182,11 +1215,11 @@ test "Shelf detail requests separate material, focused slot and inventory caches
         let kind: u32 = js_inventory_kind(base)
         assert kind == 205u32 + i && !js_kind(kind)
     }
-    for k in 204u32..244u32 {
+    for k in 204u32..250u32 {
         let key: JadeHiveKey = JadeHiveKey { dim: 0i32, x: 4i32, y: 60i32, z: 2i32, kind: k }
         let packet: [u8; 44] = hive_encode(key, 123u64, JH_REQUEST)
-        assert hive_decode(packet, true).is_some() == (k <= 242u32)
-        assert !jb_value_valid(k, 3u64)
+        assert hive_decode(packet, true).is_some() == (k <= 248u32)
+        assert jb_value_valid(k, 3u64) == combined_kind(k)
     }
 }
 
@@ -1247,5 +1280,82 @@ test "Three shelf slots round trip, merge duplicate items and reject hidden or o
         wire.put_u64_le(mut packet,80u64,stack.key.bits)
         wire.put_u32_le(mut packet,88u64,1u32)
         assert ji_decode(packet[0u64..368u64],key.kind,0u64) is .None
+    }
+}
+
+test "Hopper and brewing providers select inventory, scalar or combined requests independently" {
+    let sim: std.sync.Shared<std.sync.Mutex<marrow.SimState>> = marrow.sim_new()
+    defer { marrow.sim_close(move sim) }
+    provide { marrow.SimHost(sim) } {
+        assert machine_request(3u32) == 247u32 && machine_request(4u32) == 248u32
+        marrow.Save.cfg_set("plugin.minecraft.redstone","false")
+        marrow.Save.cfg_set("accessibility.enableAccessibilityPlugin","false")
+        marrow.Save.cfg_set("plugin.minecraft.brewing_stand","false")
+        assert machine_request(3u32) == 245u32 && machine_request(4u32) == 246u32
+        marrow.Save.cfg_set("plugin.minecraft.item_storage","false")
+        assert machine_request(3u32) == 3u32 && !jade_block_kind_enabled(3u32)
+        assert machine_request(4u32) == 4u32 && !jade_block_kind_enabled(4u32)
+        marrow.Save.cfg_set("plugin.minecraft.brewing_stand","true")
+        assert machine_request(4u32) == 4u32 && jade_block_kind_enabled(4u32)
+        marrow.Save.cfg_set("plugin.minecraft.item_storage","true")
+        marrow.Save.cfg_set("plugin.minecraft.item_storage.normal_amount","0")
+        assert machine_request(4u32) == 4u32
+    }
+}
+
+test "Combined machine payload validates the scalar and inventory status separately" {
+    assert jb_value_valid(247u32, (1u64 << 32u64) | 2u64)
+    assert !jb_value_valid(247u32, 2u64 << 32u64)
+    assert !jb_value_valid(248u32, 4u64)
+    assert jb_value_valid(248u32, (400u64 << 48u64) | (20u64 << 32u64) | 3u64)
+    assert !jb_value_valid(248u32, 401u64 << 48u64)
+    assert !jb_value_valid(248u32, 21u64 << 32u64)
+    assert !jb_value_valid(245u32, 3u64)
+    assert !jb_value_valid(246u32, 1u64 << 32u64)
+}
+
+test "Unavailable inventory allows machine data but rejects slots and text tails" {
+    let packet: [u8; 496] = [0u8; 496]
+    let payload: u64 = (9u64 << 32u64) | 3u64
+    assert ji_unpack(packet[0u64..368u64],248u32,payload) == .Some(ji_empty())
+    assert ji_unpack(packet[0u64..369u64],248u32,payload) is .None
+    packet[367u64] = 1u8
+    assert ji_unpack(packet[0u64..368u64],248u32,payload) is .None
+    assert ji_unpack(packet[0u64..368u64],248u32,2u64) is .None
+}
+
+test "Brewing time survives an unsupported patch without disclosing any other slot" {
+    let sim: std.sync.Shared<std.sync.Mutex<marrow.SimState>> = marrow.sim_new()
+    defer { marrow.sim_close(move sim) }
+    let key: JadeHiveKey = JadeHiveKey { dim: 0i32, x: 2i32, y: 64i32, z: 1i32, kind: 248u32 }
+    let be: marrow.BlockEntityInfo = marrow.block_entity_info_empty()
+    be.kind = marrow.BE_KIND_BREWING_STAND
+    be.data = [300i32,0i32,8i32,0i32]
+    marrow.sim_set_block_entity_info(sim,0i32,2i32,64i32,1i32,be,"minecraft:brewing_stand")
+    marrow.sim_set_container(sim,0i32,2i32,64i32,1i32,5u32,marrow.CONTAINER_FLAG_CAN_OPEN,"")
+    let stack: marrow.StackHandle = marrow.StackHandle { key: resource.key_from_bits(prim.id_hash_full("minecraft:blaze_powder")), amount: 2i64, aux_val: 0u64 }
+    marrow.sim_set_container_slot(sim,0i32,2i32,64i32,1i32,4u16,stack,"Blaze Powder",64i64,true,true)
+    provide { marrow.SimHost(sim) } {
+        let .Some(inv) = ji_read(1u32,248u32,0i32,2i32,64i32,1i32) else { assert false; return }
+        let .Some(count) = machine_value(ji_machine(key.kind),key) else { assert false; return }
+        let payload: u64 = count << 32u64
+        let packet: [u8; 496] = ji_encode(hive_encode(key,99u64,payload),inv)
+        assert hive_decode(packet[0u64..44u64],false) == .Some((key,99u64,payload))
+        assert ji_unpack(packet[0u64..368u64],248u32,payload) == .Some(inv)
+        assert inv.amounts[4] == 2u32
+        let cache: JadeHiveClient = hive_client_empty()
+        cache.pending = 99u64
+        cache.sent_at = 1u64
+        cache.target = key
+        assert hive_client_accept(cache,key,98u64,payload,2u64) == cache
+        assert hive_client_accept(cache,key,99u64,payload | 4u64,2u64) == cache
+        cache = hive_client_accept(cache,key,99u64,payload,2u64)
+        assert hive_cached(cache,key,3u64) == .Some(count)
+    }
+    stack.aux_val = 1u64
+    marrow.sim_set_container_slot(sim,0i32,2i32,64i32,1i32,0u16,stack,"Patched",64i64,true,true)
+    provide { marrow.SimHost(sim) } {
+        assert ji_read(1u32,248u32,0i32,2i32,64i32,1i32) is .None
+        assert machine_value(4u32,key) == .Some((300u64 << 16u64) | 8u64)
     }
 }
