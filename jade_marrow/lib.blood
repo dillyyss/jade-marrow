@@ -411,7 +411,14 @@ priv fn profile_f32(key: str, fallback: f32) -> f32 needs { marrow.Save } {
 priv fn profile_name_display(raw: str) -> str needs { marrow.Assets } {
     if raw == "@jade.profile_preset.accessibility" { tr("jade.profile_preset.accessibility", "Accessibility Mode") }
     else if raw == "@jade.profile_preset.minimalism" { tr("jade.profile_preset.minimalism", "Minimalism") }
-    else { raw.clone() }
+    else {
+        let bytes: [u8] = raw
+        if bytes.len() > 0u64 && bytes[0u64] == '@' {
+            let key: str = decode(bytes[1u64..bytes.len()])
+            return tr(key,key)
+        }
+        raw.clone()
+    }
 }
 priv fn profile_name_storage(original: str, shown: str, edited: str) -> str {
     if shown == edited { original.clone() } else { edited.clone() }
@@ -2448,6 +2455,7 @@ priv fn cfg_copy_page(page: str, commit: bool) needs { marrow.Save } {
 priv fn cfg_page(page: str) needs { marrow.Save, marrow.Ui } {
     marrow.Save.cfg_set("__jade_config.page", page)
     marrow.Save.cfg_set("__jade_config.search", "")
+    marrow.Save.cfg_set("__jade_config.nav", "")
     marrow.Save.cfg_set("__jade_config.adjust", "false")
     marrow.Save.cfg_set("__jade_config.dragging", "false")
     marrow.Ui.set_scroll_offset("jade.config.options", 0.0f32)
@@ -2817,10 +2825,9 @@ priv fn cfg_theme_rows(x: f32, y: f32, w: f32, query: str, draw: bool) -> f32 ne
     }
     h
 }
-priv fn cfg_options(page: str, x: f32, y: f32, w: f32, query: str, draw: bool) -> f32 needs { marrow.Assets, marrow.Ui, marrow.Save, marrow.Input } {
+priv fn cfg_section(section: u64, x: f32, y: f32, w: f32, query: str, draw: bool) -> f32 needs { marrow.Assets, marrow.Ui, marrow.Save, marrow.Input } {
     let h: f32 = 0.0f32
-    if page == "mod" {
-        h += cfg_heading("General", x, y + h, w, query, draw)
+    if section == 0u64 {
         h += cfg_bool("general.displayTooltip", "true", "Enabled", x, y + h, w, query, draw)
         h += cfg_bool("general.displayEntities", "true", "Display Entities", x, y + h, w, query, draw)
         h += cfg_bool("general.displayBosses", "true", "Display Bosses", x, y + h, w, query, draw)
@@ -2842,7 +2849,7 @@ priv fn cfg_options(page: str, x: f32, y: f32, w: f32, query: str, draw: bool) -
         }
         h += cfg_delay_slider(x, y + h, w, query, draw)
         h += cfg_bool("general.itemModNameTooltip", "true", "Mod Name on Item Tooltip", x, y + h, w, query, draw)
-        h += cfg_heading("Appearance", x, y + h, w, query, draw)
+    } else if section == 1u64 {
         if cfg_label_matches("Overlay Position", query) {
             if draw {
                 cfg_row_label("position", "Overlay Position", x, y + h, w)
@@ -2862,7 +2869,7 @@ priv fn cfg_options(page: str, x: f32, y: f32, w: f32, query: str, draw: bool) -
         let choices: [str; 4] = ["top", "centered", "inline", "hide"]
         let labels: [str; 4] = ["Top", "Centered", "In-line", "Hide"]
         h += cfg_cycle("overlay.iconMode", "top", "Icon Position", choices, labels, x, y + h, w, query, draw)
-        h += cfg_heading("Accessibility", x, y + h, w, query, draw)
+    } else if section == 2u64 {
         {
             let modes: [str; 2] = ["toggle", "press"]
             let captions: [str; 2] = [tr("config.jade.tts_mode_toggle", "Toggle"), "Press"]
@@ -2872,8 +2879,7 @@ priv fn cfg_options(page: str, x: f32, y: f32, w: f32, query: str, draw: bool) -
         h += cfg_slider("accessibility.textBackgroundOpacity", 0.0f32, "Text Background Opacity", x, y + h, w, query, draw)
         h += cfg_bool("accessibility.flipMainHand", "false", "Flip Position with Main Hand", x, y + h, w, query, draw)
         h += cfg_bool("accessibility.enableAccessibilityPlugin", "false", "Accessibility Plugin", x, y + h, w, query, draw)
-    } else {
-        h += cfg_heading("Core Features", x, y + h, w, query, draw)
+    } else if section == 3u64 {
         {
             let choices: [str; 3] = ["on", "off", "smaller"]
             let labels: [str; 3] = ["On", "Off", "Smaller"]
@@ -2891,7 +2897,7 @@ priv fn cfg_options(page: str, x: f32, y: f32, w: f32, query: str, draw: bool) -
         h += cfg_bool("plugin.jade.distance", "false", "Distance", x, y + h, w, query, draw)
         h += cfg_bool("plugin.jade.block_states", "false", "Block States", x, y + h, w, query, draw)
         h += cfg_bool("plugin.jade.block_properties", "false", "Block Properties", x, y + h, w, query, draw)
-        h += cfg_heading("Minecraft - Block", x, y + h, w, query, draw)
+    } else if section == 4u64 {
         h += cfg_bool("plugin.minecraft.harvest_tool", "true", "Harvest Tool", x, y + h, w, query, draw)
         h += cfg_bool("plugin.minecraft.harvest_tool.effective_tool", "true", "Effective Tool", x, y + h, w, query, draw)
         h += cfg_bool("plugin.minecraft.harvest_tool.new_line", "false", "Start in New Line", x, y + h, w, query, draw)
@@ -2920,7 +2926,7 @@ priv fn cfg_options(page: str, x: f32, y: f32, w: f32, query: str, draw: bool) -
         h += cfg_bool("plugin.minecraft.beehive", "true", "Beehive", x, y + h, w, query, draw)
         h += cfg_bool("plugin.minecraft.note_block", "true", "Note Block", x, y + h, w, query, draw)
         h += cfg_bool("plugin.minecraft.tnt_stability", "true", "TNT Stability", x, y + h, w, query, draw)
-        h += cfg_heading("Minecraft - Entity", x, y + h, w, query, draw)
+    } else if section == 5u64 {
         h += cfg_bool("plugin.minecraft.entity_health", "true", "Entity Health", x, y + h, w, query, draw)
         h += cfg_int_slider("plugin.minecraft.entity_health.max_for_render", 40u32, 0u32, 200u32, "Max Health for Render", x, y + h, w, query, draw)
         h += cfg_int_slider("plugin.minecraft.entity_health.icons_per_line", 10u32, 5u32, 40u32, "Icons per Line", x, y + h, w, query, draw)
@@ -2946,15 +2952,13 @@ priv fn cfg_options(page: str, x: f32, y: f32, w: f32, query: str, draw: bool) -
         }
         h += cfg_bool("plugin.minecraft.item_tooltip", "true", "Item Description", x, y + h, w, query, draw)
         h += cfg_bool("plugin.minecraft.sulfur_cube", "true", "Sulfur Cube", x, y + h, w, query, draw)
-        if enabled("accessibility.enableAccessibilityPlugin", "false") {
-            h += cfg_heading("Accessibility", x, y + h, w, query, draw)
+    } else if section == 6u64 && enabled("accessibility.enableAccessibilityPlugin", "false") {
             h += cfg_bool("plugin.jade_access.block", "true", "Block Details", x, y + h, w, query, draw)
             h += cfg_bool("plugin.jade_access.entity", "true", "Entity Details", x, y + h, w, query, draw)
             h += cfg_bool("plugin.jade_access.npc_description", "true", "NPC Description", x, y + h, w, query, draw)
             h += cfg_bool("plugin.jade_access.entity_variant", "true", "Entity Variant", x, y + h, w, query, draw)
             h += cfg_bool("plugin.jade_access.held_item", "true", "Entity Held Item", x, y + h, w, query, draw)
             h += cfg_bool("plugin.jade_access.sign", "true", "Sign Content", x, y + h, w, query, draw)
-        }
     }
     h
 }
@@ -2965,7 +2969,7 @@ priv fn profile_label(index: u32, name: str) -> str {
     if name.trim().len() == 0u64 { "#${index}" } else { name.clone() }
 }
 priv fn profile_options(x: f32, y: f32, w: f32, query: str, draw: bool) -> f32 needs { marrow.Assets, marrow.Ui, marrow.Save, marrow.Input } {
-    let h: f32 = cfg_heading("Profiles", x, y, w, query, draw)
+    let h: f32 = 0.0f32
     let is_enabled: bool = profile_draft_enabled()
     let profile_label: str = tr("config.jade.enable_profiles","Enabled")
     if cfg_keywords(profile_label,"",query) {
@@ -2988,8 +2992,8 @@ priv fn profile_options(x: f32, y: f32, w: f32, query: str, draw: bool) -> f32 n
                 let row: f32 = y + h
                 let edit_w: f32 = std.num.max(1.0f32, std.num.min(150.0f32, w - 108.0f32))
                 let color: u32 = if current { 0xFFFF55FFu32 } else if is_enabled { 0xE0E0E0FFu32 } else { 0x808080FFu32 }
-                let edit: marrow.InputResult = marrow.Ui.text_edit("jade.profile.name.${i}", name, placeholder, 100u32, marrow.rect(x + 4.0f32, row, edit_w, 20.0f32), if is_enabled { 0u8 } else { marrow.EDIT_FLAG_READ_ONLY })
-                if is_enabled && edit.changed { marrow.Save.cfg_set("__jade_profile.name.${i}", edit.value.clone()) }
+                let edited: str = cfg_edit("jade.profile.name.${i}",name,placeholder,100u32,marrow.rect(x+4.0f32,row,edit_w,20.0f32),is_enabled,false)
+                if is_enabled && edited != name { marrow.Save.cfg_set("__jade_profile.name.${i}",edited) }
                 let use_r: marrow.Rect = marrow.rect(x + w - 104.0f32, row, 48.0f32, 20.0f32)
                 let save_r: marrow.Rect = marrow.rect(x + w - 52.0f32, row, 48.0f32, 20.0f32)
                 if is_enabled && !current {
@@ -3004,8 +3008,8 @@ priv fn profile_options(x: f32, y: f32, w: f32, query: str, draw: bool) -> f32 n
                 } else {
                     plate(use_r, 0x404040FFu32)
                     plate(save_r, 0x404040FFu32)
-                    cfg_center("jade.profile.use.disabled.${i}", "Use", use_r.x, row + 6.0f32, use_r.w, 0x808080FFu32)
-                    cfg_center("jade.profile.save.disabled.${i}", "Save", save_r.x, row + 6.0f32, save_r.w, 0x808080FFu32)
+                    cfg_center("jade.profile.use.disabled.${i}", cfg_local_label("Use"), use_r.x, row + 6.0f32, use_r.w, 0x808080FFu32)
+                    cfg_center("jade.profile.save.disabled.${i}", cfg_local_label("Save"), save_r.x, row + 6.0f32, save_r.w, 0x808080FFu32)
                 }
                 if current { text("jade.profile.active.${i}", tr("gui.jade.profile.active", " (Active)"), x + 4.0f32, row + 21.0f32, color, marrow.GLYPH_FLAG_SHADOW) }
             }
@@ -3055,7 +3059,8 @@ test "profile confirmation wraps on spaces and preserves unspaced words" {
 }
 priv fn profile_confirm(vw: f32, vh: f32) needs { marrow.Assets, marrow.Ui, marrow.Save } {
     let dest: u32 = profile_index(marrow.Save.cfg_get("__jade_profile.destination", "0"))
-    let name: str = profile_label(dest, marrow.Save.cfg_get("__jade_profile.name.${dest}", ""))
+    let edited: str = marrow.Save.cfg_get("__jade_profile.name.${dest}", "")
+    let name: str = if edited.trim().len() == 0u64 { tr("config.jade.profile.${dest}",profile_label(dest,edited)) } else { edited.clone() }
     cfg_center("jade.profile.confirm.title", tr("gui.jade.save_profile.title", "Save as Profile"), 0.0f32, vh * 0.35f32, vw, 0xFFFFFFFFu32)
     let message: str = format_one(tr("gui.jade.save_profile.message", "By continuing, you will save the current settings as profile %s. This will overwrite the existing profile. (Key binds will not be saved)"), name)
     let raw: [u8] = message
@@ -3247,20 +3252,28 @@ priv fn cfg_screen() needs { marrow.WorldRead, marrow.Assets, marrow.Ui, marrow.
         return }
     let side: f32 = std.num.min(120.0f32, vw * 0.33f32)
     let prev: str = marrow.Save.cfg_get("__jade_config.search", "")
-    let edit: marrow.InputResult = marrow.Ui.text_edit("jade.config.search", prev, tr("gui.jade.search.hint", "Search..."), 80u32, marrow.rect(0.0f32, 0.0f32, side, 18.0f32), 0u8)
-    if edit.changed {
-        marrow.Save.cfg_set("__jade_config.search", edit.value.clone())
-        marrow.Ui.set_scroll_offset("jade.config.options", 0.0f32)
+    let query: str = cfg_edit("jade.config.search",prev,tr("gui.jade.search.hint","Search..."),32u32,marrow.rect(0.0f32,0.0f32,side,18.0f32),true,true)
+    if query != prev {
+        marrow.Save.cfg_set("__jade_config.search",query.clone())
+        marrow.Ui.set_scroll_offset("jade.config.options",0.0f32)
     }
-    let query: str = edit.value.clone()
     let w: f32 = vw - side - 6.0f32
     let view: f32 = vh - 32.0f32
     let scroll_region: marrow.Rect = marrow.rect(side, 0.0f32, w, view)
-    let height: f32 = (if page == "profiles" { profile_options(side, 3.0f32, w, query, false) } else { cfg_options(page, side, 3.0f32, w, query, false) }) + 6.0f32
+    let sizes: [f32; 8] = cfg_measure(page,side,w,query)
+    let height: f32 = 6.0f32
+    for i in 0u64..8u64 { height += sizes[i] }
     let offset: f32 = marrow.Ui.scroll_offset("jade.config.options", scroll_region, height, view, 26.0f32)
+    offset = cfg_navigation(sizes,side,w,view,height,offset)
     marrow.Ui.push_clip(scroll_region)
-    if page == "profiles" { let _: f32 = profile_options(side, 3.0f32 - offset, w, query, true) }
-    else { let _: f32 = cfg_options(page, side, 3.0f32 - offset, w, query, true) }
+    let top: f32 = 3.0f32-offset
+    for i in 0u64..8u64 {
+        if sizes[i] > 0.0f32 {
+            let _: f32 = cfg_heading(cfg_title(i),side,top,w,"",true)
+            let _: f32 = cfg_body(i,side,top+26.0f32,w,query,true)
+            top += sizes[i]
+        }
+    }
     if height <= 6.0f32 { cfg_center("jade.config.empty", tr("gui.jade.no_results", "No results :("), side, 20.0f32, w, 0xFFFFFFFFu32) }
     marrow.Ui.pop_clip()
     if cfg_button("jade.config.save", "Save & Quit", marrow.rect(vw - 100.0f32, vh - 25.0f32, 90.0f32, 20.0f32), 0xB9F6CAFFu32) {
@@ -6150,7 +6163,7 @@ priv fn cfg_help(key: str, label: str, value: str, r: marrow.Rect) needs { marro
     let lines: str = ""
     let start: u64 = 0u64
     while start < raw.len() {
-        let end: u64 = profile_line_end(raw,start,std.num.min(260.0f32,vw-24.0f32))
+        let end: u64 = profile_line_end(raw,start,std.num.min(255.0f32,vw-24.0f32))
         if end <= start { break }
         let part: str = decode(raw[start..end])
         lines = if start == 0u64 { part.clone() } else { "${lines}\n${part}" }
@@ -6558,4 +6571,136 @@ test "root panel clips scaled contents and restores the outer HUD clip" {
         assert st.clip_stack.len() == 0u64
         assert st.current_clip.w == 640.0f32 && st.current_clip.h == 360.0f32
     })
+}
+
+// Minecraft EditBox limits Java UTF-16 code units. The SDK field accepts UTF-8 bytes.
+priv fn cfg_utf16_limit(value: str, limit: u32) -> str {
+    let raw: [u8] = value
+    if raw.len() <= limit.to_u64() { return value.clone() }
+    let used: u32 = 0u32
+    let i: u64 = 0u64
+    while i < raw.len() {
+        let c: u8 = raw[i]
+        let units: u32 = if c >= 240u8 { 2u32 } else { 1u32 }
+        if used+units > limit { break }
+        used += units
+        i += if c >= 240u8 { 4u64 } else if c >= 224u8 { 3u64 } else if c >= 192u8 { 2u64 } else { 1u64 }
+    }
+    decode(raw[0u64..i])
+}
+priv fn cfg_edit(id: str, old: str, hint: str, limit: u32, r: marrow.Rect, editable: bool, search: bool) -> str needs { marrow.Assets, marrow.Ui, marrow.Input } {
+    let (mx,my) = marrow.Input.mouse_pos()
+    let over: bool = mx >= r.x && mx < r.x+r.w && my >= r.y && my < r.y+r.h
+    let clear: bool = editable && old.len() > 0u64 && (search || over) && r.w > 16.0f32
+    let width: f32 = if clear { r.w-12.0f32 } else { r.w }
+    if search {
+        let _: bool = marrow.Ui.sprite(prim.id_hash_full("assets/jade/textures/gui/sprites/search_box_background.png"),marrow.rect(0.0f32,0.0f32,16.0f32,16.0f32),r,0xFFFFFFFFu32)
+    }
+    let field: marrow.Rect = if search { marrow.rect(r.x+12.0f32,r.y+6.0f32,std.num.max(1.0f32,r.w-30.0f32),r.h-6.0f32) } else { marrow.rect(r.x,r.y,width,r.h) }
+    let edit: marrow.InputResult = marrow.Ui.text_edit(id,old,hint,limit*3u32,field,if !editable { marrow.EDIT_FLAG_READ_ONLY } else if search { marrow.EDIT_FLAG_BORDERLESS } else { 0u8 })
+    if !editable { return old.clone() }
+    if clear {
+        let area: marrow.Rect = marrow.rect(r.x+r.w-12.0f32,r.y,12.0f32,r.h)
+        let hit: marrow.Interaction = marrow.Ui.sense("${id}.clear",marrow.UiRole.Button,tr("narration.jade.clear_content.usage","Left click to clear content"),area)
+        if hit.hovered { marrow.Ui.request_cursor(marrow.CURSOR_POINTING_HAND) }
+        text("${id}.cross","×",area.x+2.0f32,area.y+(if search { 7.0f32 } else { 8.0f32 }),if hit.hovered { 0xE0E0E0FFu32 } else { 0x707070FFu32 },marrow.GLYPH_FLAG_SHADOW)
+        if hit.clicked { marrow.Ui.text_edit_set_cursor(id,0u32); return "" }
+    }
+    if !edit.changed { return old.clone() }
+    let next: str = cfg_utf16_limit(edit.value,limit)
+    if next.len() < edit.value.len() { marrow.Ui.text_edit_set_cursor(id,next.len().to_u32()) }
+    next
+}
+test "Minecraft edit box counts UTF-16 units without splitting supplementary characters" {
+    assert cfg_utf16_limit("東京🌙é",3u32) == "東京"
+    assert cfg_utf16_limit("東京🌙é",4u32) == "東京🌙"
+    assert cfg_utf16_limit("東京🌙é",5u32) == "東京🌙é"
+    assert cfg_utf16_limit("École",0u32) == ""
+    let long: str = ""
+    for i in 0u32..101u32 { long = "${long}甲" }
+    assert cfg_utf16_limit(long,100u32).len() == 300u64
+    assert cfg_utf16_limit(long,32u32).len() == 96u64
+}
+
+priv fn cfg_title(i: u64) -> str {
+    let titles: [str; 8] = ["General","Appearance","Accessibility","Core Features","Minecraft - Block","Minecraft - Entity","Accessibility","Profiles"]
+    titles[i].clone()
+}
+
+priv fn cfg_body(i: u64,x: f32,y: f32,w: f32,query: str,draw: bool) -> f32 needs { marrow.Assets, marrow.Ui, marrow.Input, marrow.Save } {
+    let q: str = if (i < 3u64 || i == 7u64) && cfg_keywords(cfg_local_label(cfg_title(i)),"",query) { "" } else { query.clone() }
+    if i == 7u64 { profile_options(x,y,w,q,draw) } else { cfg_section(i,x,y,w,q,draw) }
+}
+
+priv fn cfg_measure(page: str,x: f32,w: f32,query: str) -> [f32; 8] needs { marrow.Assets, marrow.Ui, marrow.Input, marrow.Save } {
+    let sizes: [f32; 8] = [0.0f32,0.0f32,0.0f32,0.0f32,0.0f32,0.0f32,0.0f32,0.0f32]
+    let first: u64 = if page == "mod" { 0u64 } else if page == "profiles" { 7u64 } else { 3u64 }
+    let last: u64 = if first == 0u64 { 3u64 } else if first == 7u64 { 8u64 } else { 7u64 }
+    for i in first..last {
+        let body: f32 = cfg_body(i,x,3.0f32,w,query,false)
+        if body > 0.0f32 { sizes[i] = body + 26.0f32 }
+    }
+    sizes
+}
+
+priv fn cfg_navigation(sizes: [f32; 8],side: f32,w: f32,view: f32,height: f32,offset: f32) -> f32 needs { marrow.WorldRead, marrow.Assets, marrow.Ui, marrow.Input, marrow.Save } {
+    if view <= 18.0f32 { return offset }
+    let area: marrow.Rect = marrow.rect(0.0f32,18.0f32,side,view-18.0f32)
+    let bg: str = if marrow.world_identity_is_connected(marrow.WorldRead.world_identity()) { "inworld_navbar_background.png" } else { "navbar_background.png" }
+    let _: bool = marrow.Ui.sprite(prim.id_hash_full("assets/jade/textures/gui/sprites/${bg}"),marrow.rect(0.0f32,0.0f32,16.0f32,16.0f32),area,0xFFFFFFFFu32)
+    let (mx,my) = marrow.Input.mouse_pos()
+    let saved: str = marrow.Save.cfg_get("__jade_config.nav","")
+    let selected: u64 = 8u64
+    let total: f32 = 0.0f32
+    let start: f32 = 3.0f32-offset
+    for i in 0u64..8u64 {
+        if sizes[i] > 0.0f32 {
+            if selected == 8u64 || saved == "${i}" { selected = i }
+            total += 18.0f32
+        }
+    }
+    let scroll: f32 = marrow.Ui.scroll_offset("jade.config.nav",area,total,area.h,18.0f32)
+    let dest: f32 = offset
+    let marker: f32 = 0.0f32
+    let row: f32 = 18.0f32-scroll
+    marrow.Ui.push_clip(area)
+    for i in 0u64..8u64 {
+        if sizes[i] > 0.0f32 {
+            let label: str = cfg_local_label(cfg_title(i))
+            let hit: marrow.Interaction = marrow.Ui.sense("jade.config.nav.${i}",marrow.UiRole.Button,label,marrow.rect(0.0f32,row,side,18.0f32))
+            if hit.clicked && my >= 18.0f32 && my < view {
+                dest = std.num.min(std.num.max(0.0f32,height-view),start+offset-2.0f32)
+                marrow.Ui.set_scroll_offset("jade.config.options",dest)
+                selected = i
+            }
+            if mx >= side && mx < side+w && my >= 0.0f32 && my < view && my >= start && my < start+sizes[i] { selected = i }
+            if selected == i { marker = row+4.0f32 }
+            text("jade.config.nav.label.${i}",label,10.0f32,row+5.0f32,0xFFFFFFFFu32,marrow.GLYPH_FLAG_SHADOW)
+            row += 18.0f32
+            start += sizes[i]
+        }
+    }
+    if selected < 8u64 {
+        if saved != "${selected}" { marrow.Save.cfg_set("__jade_config.nav","${selected}") }
+        if total > area.h && (mx >= side || my < area.y || my >= view) {
+            marrow.Ui.set_scroll_offset("jade.config.nav",std.num.min(total-area.h,std.num.max(0.0f32,marker+scroll-13.0f32-area.h*0.5f32)))
+        }
+        plate(marrow.rect(2.0f32,marker,2.0f32,14.0f32),0xFFFFFFFFu32)
+    }
+    marrow.Ui.pop_clip()
+    dest
+}
+
+test "filtered category navigation measures only visible sections and preserves matching titles" {
+    let sim: std.sync.Shared<std.sync.Mutex<marrow.SimState>> = marrow.sim_new()
+    defer { marrow.sim_close(move sim) }
+    provide { marrow.SimHost(sim) } {
+        let full: [f32; 8] = cfg_measure("mod",120.0f32,400.0f32,"")
+        let found: [f32; 8] = cfg_measure("mod",120.0f32,400.0f32,"Appearance")
+        assert full[1] > 26.0f32 && found[1] == full[1]
+        let none: [f32; 8] = cfg_measure("mod",120.0f32,400.0f32,"zxnohitsxz")
+        for i in 0u64..8u64 { assert none[i] == 0.0f32 }
+        let plugins: [f32; 8] = cfg_measure("plugins",120.0f32,400.0f32,"")
+        assert plugins[3] > 26.0f32 && plugins[6] == 0.0f32 && plugins[7] == 0.0f32
+    }
 }

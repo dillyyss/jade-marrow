@@ -1,3 +1,7 @@
+# Jade for Marrow v0.0.48 development preview
+
+Adds filtered category navigation, original settings textures, localized profile prompts and Unicode-aware edit limits. Requires Marrow 0.3.15 and matching protocol v20 peers for server providers. In-world checks pending.
+
 # Jade for Marrow v0.0.47 development preview
 
 Adds four-enchantment previews, worn gear with up to three enchantments, pet armor durability narration, localized description search and clipping during tooltip resize. Matching private v20 peers are needed for server-dependent providers. Marrow 0.3.15 remains the minimum. In-world comparison pending.

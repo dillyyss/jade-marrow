@@ -1,5 +1,9 @@
 # Jade source audit
 
+## v0.0.48
+
+Compared BaseOptionsScreen, OptionsNav and OptionsList. Measure visible sections before drawing, use 18-pixel navigation entries and 26-pixel list rows. Remaining differences include card groups, smooth scrolling, overlong title tooltips and keyboard focus.
+
 ## v0.0.47
 
 Compared BoxElementImpl.extractRenderState, OptionsList.Entry.addMessage, OptionValue, PetArmorProvider.Client and ShelfProvider.Client. Clip after the background, restore before progress and the details arrow. Include descriptions in keyword matching. Narrate remaining durability only for damageable pet armor. Check all four shelf lines against the vanilla tooltip order. WailaConfigScreen reset also resets the category's native keys. The stable Input service cannot do that with existing permissions.

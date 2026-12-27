@@ -1,3 +1,7 @@
+# v0.0.48 settings
+
+Click a visible category to scroll to its heading. Matching a settings heading reveals its rows. Search accepts 32 UTF-16 units and profile names accept 100. Use × to clear. Reset does not change native Controls bindings.
+
 # v0.0.47 settings
 
 Search matches all whitespace-separated words across localized titles, extra keywords and descriptions. Formatting codes are stripped. Case conversion covers the cased characters in bundled setting strings. Custom languages may need additional mappings. Reset Settings is not exposed. Existing permissions and Minecraft Controls are unchanged.

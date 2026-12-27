@@ -1,3 +1,7 @@
+# v0.0.48 parity status — private protocol v20
+
+Filtered category navigation and search field rendering added. Provider coverage remains 56/63 including partials. Card layout, focus traversal, native key reset and in-world comparisons remain open.
+
 # v0.0.47 parity status — private protocol v20
 
 56/63 providers including partials. Worn gear supports two or three enchantments in addition to one. Undamaged single items support four. Pet armor speaks remaining durability. Search includes localized descriptions. HUD content is clipped to the resizing box. No live parity percentage is established. Reset Settings remains absent because resetting native bindings requires a broader permission.

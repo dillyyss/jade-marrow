@@ -1,3 +1,7 @@
+# v0.0.48 checks
+
+193 tests passed. Direct and no-export builds retained nine bindings. All 74 original files match the pinned source in staging. Packed PNG pixels and parsed JSON and mcmeta match. Prism reached atlas creation and exited normally with the known OSHI error 87 warning. Manually check menu and in-world backgrounds, filtered category jumps, clear, Unicode names, save and cancel at multiple GUI scales.
+
 # v0.0.47 checks
 
 191 automated tests passed on Marrow 0.3.15 and Blood 0.0.23. Both source layers validated. Nine controls retained. SimHost verified 1.5x panel clip bounds and restoration. The installed build reached atlas creation and the startup process subsequently exited. No world entered by Codex.
