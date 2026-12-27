@@ -1,5 +1,7 @@
 # v0.0.48 checks
 
+Run `./Test-JadeAssets.ps1` for source hashes or add `-Layer path/to/assets.zip` to compare decoded textures, parsed JSON and remaining files. Release preparation checks the packed layer automatically.
+
 193 tests passed. Direct and no-export builds retained nine bindings. All 74 original files match the pinned source in staging. Packed PNG pixels and parsed JSON and mcmeta match. Prism reached atlas creation and exited normally with the known OSHI error 87 warning. Manually check menu and in-world backgrounds, filtered category jumps, clear, Unicode names, save and cancel at multiple GUI scales.
 
 # v0.0.47 checks

@@ -35,6 +35,7 @@ foreach ($layer in $report.layers) {
     if ($layer.kind -notin @('code','assets') -or $layer.blake3 -notmatch '^[0-9a-f]{64}$' -or $layer.file -notmatch '^[A-Za-z0-9_.-]+$') { throw 'Invalid pack layer receipt.' }
     $file = Get-Item -LiteralPath (Join-Path $layerDir $layer.file)
     if ($file.Length -ne [int64]$layer.size) { throw "Layer size mismatch: $($layer.file)" }
+    if ($layer.kind -eq 'assets') { & (Join-Path $root 'Test-JadeAssets.ps1') -Layer $file.FullName }
     $layers += [ordered]@{kind=$layer.kind; blake3=$layer.blake3; size=[int64]$layer.size; urls=@("https://github.com/$Repository/releases/download/$tag/$($layer.file)")}
 }
 if (@($layers | Where-Object {$_.kind -eq 'code'}).Count -ne 1 -or @($layers | Where-Object {$_.kind -eq 'assets'}).Count -ne 1) { throw 'Pack layers must have distinct code and assets kinds.' }
