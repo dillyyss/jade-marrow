@@ -5598,6 +5598,20 @@ test "fluid targeting respects vanilla entity priority, eye fluid, mode, shape h
         assert fluid_clip(v,0i32,o,d,4.5f32,"fallback",false) == v
     }
     v.target_kind = marrow.TARGET_NONE
+    // A vanilla miss can still hit an outline on Jade's longer camera ray.
+    // Fallback must not select intervening water when this first pass succeeds.
+    let solid: marrow.ClientClipResult = h
+    solid.is_fluid = false
+    solid.z = 4i32
+    solid.pos.z = 4.0f64
+    solid.state_id = 43u32
+    marrow.sim_set_client_clip(sim,marrow.CLIP_BLOCK_OUTLINE,marrow.CLIP_FLUID_NONE,.Some(solid))
+    provide { marrow.SimHost(sim) } {
+        marrow.WorldWrite.set_block(0i32,1i32,65i32,4i32,43u32)
+        assert fluid_clip(v,0i32,o,d,4.5f32,"fallback",false) == v
+        let water: marrow.PlayerVitals = fluid_clip(v,0i32,o,d,4.5f32,"any",false)
+        assert water.target_bz == 3i32 && water.target_kind == marrow.TARGET_BLOCK
+    }
     marrow.sim_set_client_clip(sim,marrow.CLIP_BLOCK_OUTLINE,marrow.CLIP_FLUID_NONE,.Some(marrow.client_clip_miss()))
     provide { marrow.SimHost(sim) } {
         let hit: marrow.PlayerVitals = fluid_clip(v,0i32,o,d,4.5f32,"fallback",true)

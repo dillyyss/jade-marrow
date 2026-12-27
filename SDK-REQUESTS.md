@@ -1,3 +1,10 @@
+# Next fluid targeting checkpoint
+
+[Marrow #1225](https://github.com/MarrowMC/marrow/pull/1225) merged for 0.3.16. The published 0.3.15 SDK lacks client_pick_info. Recheck the stable release, registry runtime and Blood pin before upgrading. Leave registry submissions on hold.
+
+- In jade_marrow/lib.blood fluid_target, read WorldRead.client_pick_info once. Use eye_pos for the eye block and camera offset. For camera mode use hit_pos minus camera position for a valid MISS or BLOCK. Keep eligible vanilla entity priority. Distinguish an unavailable snapshot from CLIENT_PICK_NONE. Compare RayTracing.java lines 110–183 before replacing the current miss guard.
+- Exercise sim_set_client_pick_info with displaced third-person MISS, NONE after world change, unavailable snapshot, moving eye, submerged camera and entity hits. Keep loaded-state checks and the two-pass fallback regression. Independent entity selection remains separate work.
+
 # Marrow 0.3.15 update
 
 - [#1222](https://github.com/MarrowMC/marrow/issues/1222) covers distinct game-master permission predicates, targeted loot fields and bounded command previews. Neither game mode nor client assertions establish authorization.
