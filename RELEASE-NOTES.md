@@ -1,3 +1,7 @@
+# Jade for Marrow v0.0.46 development preview
+
+Adds previews for damaged items with one vanilla enchantment. Restores durability indicators, avoids pickup pop on HUD icons, uses Jade's amount placement for target icons and preserves inventory name styling. Requires Marrow 0.3.15 and matching private v19 endpoints for server providers. Older peers retain local HUD information. In-world comparison pending.
+
 # Jade for Marrow v0.0.45 development preview
 
 Adds localized configuration help with current key labels, Shift-click reverse cycling, corrected mode order, Jade's on/off colors and localized theme styles. Text Background Opacity is saved per profile. Marrow 0.3.15 and private protocol v18 remain unchanged. Gameplay and screen comparison pending.

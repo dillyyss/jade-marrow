@@ -4,11 +4,11 @@ namespace jade_marrow
 // and ObjectDataCenter connection lifecycle (upstream protocol 9).
 // This is a PRIVATE Marrow wire format, NOT the Java/Fabric packet format.
 // Seventeen block catalog entries and ten entity entries. No arbitrary NBT or component data.
-// v18 deliberately rejects older peers rather than assuming provider compatibility.
+// v19 deliberately rejects older peers rather than assuming provider compatibility.
 // Separate direction channels and a peer subscription gate keep vanilla clients
 // and servers on the existing client-only behavior.
 priv const JN_MAGIC: u32 = 0x31484A4Du32 // MJH1, little endian
-priv const JN_WIRE: u32 = 18u32
+priv const JN_WIRE: u32 = 19u32
 priv const JN_UPSTREAM: u32 = 9u32
 priv const JN_HELLO: u32 = 1u32
 priv const JN_ACK: u32 = 2u32
@@ -343,7 +343,7 @@ test "jade handshake exact version and provider catalogs" {
     assert jn_decode(ack, JN_ACK) == .Some(12345u64)
     ack[4u64] = 1u8
     assert jn_decode(ack, JN_ACK) is .None
-    ack[4u64] = 17u8
+    ack[4u64] = 18u8
     assert jn_decode(ack, JN_ACK) is .None
     ack[4u64] = JN_WIRE.to_u8()
     ack[28u64] = 2u8
@@ -411,7 +411,7 @@ test "jade damage track holds previous values for five ticks" {
 // vanilla mayInteract, outline ray to block center, actual block type. This is
 // intentionally narrower than Jade's default reach + 21 block deviation.
 priv const JH_MAGIC: u32 = 0x3342484Au32 // JHB3
-priv const JH_WIRE: u32 = 18u32
+priv const JH_WIRE: u32 = 19u32
 priv const JH_SIZE: u64 = 44u64
 priv const JH_REQUEST: u64 = 0xFFFFFFFFFFFFFFFFu64
 priv const JH_INTERVAL_NS: u64 = 250000000u64
@@ -1190,7 +1190,7 @@ test "shelf reply rejects extensions, invalid stacks, stale slots and prior revi
     assert js_decode(packet,key.kind,hash) is .None
     packet[44u64] = 0u8
     assert js_decode(packet,key.kind,hash) is .None
-    packet[4u64] = 17u8
+    packet[4u64] = 18u8
     assert hive_decode(packet[0u64..44u64],false) is .None
     let state: JadeHiveClient = hive_client_empty()
     state.target = key
@@ -1560,6 +1560,9 @@ test "client imports typed components once per cache and rejects overflow" {
         assert ji_variant(book) == .Some(0x810001u32)
         let .Some(multi) = variant_resolve(mut cache,0xDFD000u32) else { assert false; return }
         assert ji_variant(multi) == .Some(0xDFD000u32)
+        let .Some(worn) = variant_resolve(mut cache,0xE00064u32) else { assert false; return }
+        assert ji_variant(worn) == .Some(0xE00064u32)
+        assert variant_resolve(mut cache,0xE00000u32) is .None
         assert variant_resolve(mut cache,0x810002u32) is .None
         cache.count = 256u64
         assert variant_resolve(mut cache,1234u32) == .Some(damage)

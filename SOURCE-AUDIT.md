@@ -1,5 +1,9 @@
 # Jade source audit
 
+## v0.0.46
+
+Compared DisplayHelper.drawItem, renderGuiItemDecorations, JadeUIInternal.smallItem, EntityAccessorClientHandler and ItemStorageProvider with Mc264HudPhases. HUD items opt out of pickup pop. Damaged stacks retain the native bar while Jade draws the amount separately. Storage names keep style codes after stripping colors. The stable host uses player item rendering instead of fakeItem and groups native decorations together. Verify cooldowns and model differences manually.
+
 ## v0.0.45
 
 Compared WailaConfigScreen, OptionsList, JadeClient.registerBuiltInVariables, IWailaConfig, SimpleProgressStyle and Minecraft 26.4.1 AbstractCycleButton.onPress. Added option and choice help, live key descriptions, boolean colors, localized theme styles, the text background slider and Shift reverse cycling. The two enum sequences now match IWailaConfig. Confirm hover clipping and key labels manually.

@@ -1,3 +1,7 @@
+# v0.0.46 parity status — private protocol v19
+
+56/63 providers including partials. Inventories can now carry damage and one vanilla enchantment together. Mixed stacks with more changes still suppress previews. Pickup pop is disabled and damaged models request native item decorations. Native decorations may include cooldowns beyond Jade's item bar. In-world comparison is still pending.
+
 # v0.0.45 parity status — private protocol v18
 
 56/63 including partials. Configuration help uses localized text, rebound key labels and plain host tooltips. The reference aqua styling inside key descriptions, card layouts, input navigation, full preview behavior and in-world checks remain open. The accessibility opacity option is saved without adding rendering absent from the reference.

@@ -1,3 +1,7 @@
+# Private Marrow transport v19 (v0.0.46)
+
+All channels require v19. Codes 0xE00000 through 0xFFFFFF encode one direct enchantment in bits 14–20 using the v18 ordinal table, with 1–16383 damage in bits 0–13. Zero wear is invalid in this range. The server checks the entire two-entry MCP1 patch in unsigned key hash order. Clients reconstruct both components locally after response validation. No extra packet bytes or changes to visibility, sender, reach or loot rules.
+
 # Private Marrow transport v18 (v0.0.44)
 
 All channels require v18. Existing single-component encodings remain. Two entries use 0x900000 or 0x904000 (stored) plus two seven-bit ordinals, least significant first. Three use 0xA00000 or 0xC00000 (stored) plus three ordinals. Each ordinal indexes the 128 vanilla levels in registry name then ascending level order. Require strictly increasing names, exact component bytes, and enchanted books for stored entries. Packet sizes, rate limits and access checks are unchanged.

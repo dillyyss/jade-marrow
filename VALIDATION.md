@@ -1,3 +1,9 @@
+# v0.0.46 checks
+
+185 automated tests passed on Marrow 0.3.15 and Blood 0.0.23. Verified 200 static translation keys, two source layers and nine native controls. Prism reached atlas creation despite the existing SystemReport Win32 warning and closed normally. No world entered.
+
+Compare two Efficiency V pickaxes with equal wear and a third with different wear in a chest and Ender Chest on matching v19 peers. Check grouping, glint, count placement and bars in named and grid layouts. Repeat with a dropped stack, inline icons, equipment and a matching pickup. Watch for unintended native cooldown overlays. Check v18 fallback and confirm that malformed or unsupported component combinations suppress the preview.
+
 # v0.0.45 checks
 
 180 tests passed on Marrow 0.3.15 and Blood 0.0.23. Verified 200 static translation keys and two source layers. Nine native bindings retained. Prism reached texture atlas creation and shut down normally. No world entered.
