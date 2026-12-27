@@ -3,6 +3,7 @@
 # Edit with Minecraft closed. These are mod-scoped Save keys.
 general.displayTooltip = true
 general.displayBlocks = true
+general.fluidMode = any
 general.displayEntities = true
 general.displayBosses = true
 # toggle, hold_key, lite (hold Left Shift for details)

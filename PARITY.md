@@ -1,10 +1,10 @@
-# v0.0.38 parity status — private protocol v13
+# v0.0.39 parity status — private protocol v13
 
 56/63 addon providers have code, including partial implementations. No gameplay parity percentage is established.
 
 - Added NPC descriptions, debug block properties, trial spawner cooldown, wax state and zombie villager conversion. Extended comparator output, entity poses, Adventure tool restrictions and the final mining tick.
 - Test sign and golem icons in each theme. Inline honeycomb composition, styled NPC text, full Java float formatting, animated breaking opacity and sub-tick interpolation remain open. Verify timing, translation, priority, narration and layout with the original client.
-- Remaining work includes the seven providers listed in SOURCE-AUDIT.md, patched stacks, fluid targeting and binding, animations, configuration controls, narration, recipe integration and external provider support. The new clip API still needs integration.
+- Remaining work includes the seven providers listed in SOURCE-AUDIT.md, patched stacks, full entity ray selection and third-person fluid misses, animations, configuration controls, narration, recipe integration and external provider support. Client shape clips and Toggle Fluid are implemented. A moving eye can differ from the camera snapshot. The shipped SDK discards vanilla MISS endpoints. See Marrow #1221. The fluid icon uses SDK still texture frame 0 and default fluid tint. Animated and biome-specific rendering remain open.
 
 ## Historical v0.0.37 notes
 

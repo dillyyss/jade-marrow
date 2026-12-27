@@ -24,6 +24,7 @@ priv fn jade_key_def(code: u16) -> content.KeybindDef {
 pub fn register_content(mut pack: content.ContentPackBuilder) {
     content.ContentPackBuilder.add_keybind(mut pack, "jade", "config", "jade:main", jade_key_def(320u16))
     content.ContentPackBuilder.add_keybind(mut pack, "jade", "show_overlay", "jade:main", jade_key_def(321u16))
+    content.ContentPackBuilder.add_keybind(mut pack, "jade", "toggle_liquid", "jade:main", jade_key_def(322u16))
     content.ContentPackBuilder.add_keybind(mut pack, "jade", "show_details", "jade:main", jade_key_def(340u16))
     for i in 0u32..4u32 {
         content.ContentPackBuilder.add_keybind(mut pack, "jade", "profile.${i}", "jade:main", jade_key_def(0u16))
@@ -51,8 +52,9 @@ test "Jade profile bindings start unbound and no inert controls are emitted" {
         assert def.default_key == 0u16 && def.mod_mask == 0u16
     }
     assert content.keybind_at(raw.view_of(), 6u32).is_some()
-    assert content.keybind_at(raw.view_of(), 8u32).is_none()
-    assert content.find_keybind(raw.view_of(), prim.id_hash_full("jade:toggle_liquid")).is_none()
+    assert content.keybind_at(raw.view_of(), 9u32).is_none()
+    let .Some(liquid) = content.find_keybind(raw.view_of(), prim.id_hash_full("jade:toggle_liquid")) else { assert false; return }
+    assert liquid.default_key == 322u16 && liquid.context == content.KEYCTX_INGAME
     let .Some(speech) = content.find_keybind(raw.view_of(), prim.id_hash_full("jade:narrate")) else { assert false; return }
     assert speech.default_key == 325u16 && speech.context == content.KEYCTX_INGAME
 }

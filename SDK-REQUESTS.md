@@ -1,6 +1,6 @@
 # Marrow 0.3.15 update
 
-Shipped reads now cover block properties, block destroy progress and restrictions, comparator output, trial cooldown, zombie villager conversion, sign and copper wax state, copper weathering, mannequin description and entity posture. Client clip is available. Treat liquid targeting as implementation work. Earlier requests for these operations are historical.
+Shipped reads now cover block properties, block destroy progress and restrictions, comparator output, trial cooldown, zombie villager conversion, sign and copper wax state, copper weathering, mannequin description and entity posture. Client clip is integrated. [Marrow #1221](https://github.com/MarrowMC/marrow/issues/1221) tracks the missing vanilla MISS endpoint and interpolated eye snapshot. Client entity candidate selection remains separate implementation work. Earlier requests for these operations are historical.
 
 # Marrow 0.3.14
 

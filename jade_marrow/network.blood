@@ -1030,7 +1030,7 @@ priv fn js_wave(rad: f32, cosine: bool) -> f32 {
     let wave: f32 = std.f64.sin(index.to_f64() * 6.283185307179586f64 / 65536.0f64).to_f32()
     if !cosine && rad < 0.0f32 { -wave } else { wave }
 }
-priv fn js_direction(yaw: f32, pitch: f32) -> Option<marrow.Vec3d> {
+pub fn js_direction(yaw: f32, pitch: f32) -> Option<marrow.Vec3d> {
     if !std.f32.is_finite(yaw) || !std.f32.is_finite(pitch) || std.f32.abs(pitch) > 90.0f32 || std.f32.abs(yaw) > 3600000.0f32 { return .None }
     let a: f32 = -yaw * 0.017453292f32
     let b: f32 = pitch * 0.017453292f32

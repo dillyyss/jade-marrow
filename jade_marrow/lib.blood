@@ -425,6 +425,7 @@ priv fn profile_copy_settings(src: u32, dst: u32) needs { marrow.Save } {
     profile_copy_setting(src, dst, "general.displayEntities", "true")
     profile_copy_setting(src, dst, "general.displayBosses", "true")
     profile_copy_setting(src, dst, "general.displayBlocks", "true")
+    profile_copy_setting(src, dst, "general.fluidMode", "any")
     profile_copy_setting(src, dst, "general.displayMode", "toggle")
     profile_copy_setting(src, dst, "general.displayDelay", "0.0")
     profile_copy_setting(src, dst, "general.itemModNameTooltip", "true")
@@ -1378,7 +1379,21 @@ priv fn draw_block(v: marrow.PlayerVitals) needs { marrow.Assets, marrow.Core, m
         if id == "minecraft:beetroots" { icon_hash = prim.id_hash_full("minecraft:beetroot") }
     }
     let icon_id: str = if icon_hash == prim.id_hash_full(id) { id.clone() } else { registry_id(icon_hash, "minecraft:item") }
-    let show_icon: bool = icon_id.len() > 0u64 && show_icons()
+    let liquid_sprite: u64 = 0u64
+    let liquid_tint: u32 = 0u32
+    if (id == "minecraft:water" || id == "minecraft:lava") && show_icons() {
+        if marrow.WorldRead.block_meta(state) is .Some(meta) {
+            let buf: [u8; 1024] = [0u8; 1024]
+            let n: i64 = marrow.Data.fluid_texture(meta.fluid_hash,false,mut buf)
+            if n > 0i64 && n <= 1024i64 {
+                if marrow.Data.fluid_tint(meta.fluid_hash) is .Some(tint) {
+                    liquid_sprite = prim.id_hash_full(decode(buf[0u64..n.to_u64()]))
+                    liquid_tint = (tint << 8u32) | 255u32
+                }
+            }
+        }
+    }
+    let show_icon: bool = (liquid_sprite != 0u64 || icon_id.len() > 0u64) && show_icons()
     let fluid_registry: str = ""
     if profile_get("plugin.jade.registry_name", "off") == "on" && enabled("plugin.jade.registry_name.special", "false") {
         if marrow.WorldRead.block_meta(state) is .Some(meta) {
@@ -1549,7 +1564,17 @@ priv fn draw_block(v: marrow.PlayerVitals) needs { marrow.Assets, marrow.Core, m
         hud_text("jade.lectern.title", book_name, tx + book_line + 2.0f32, ty, 0xFFFFFFFFu32, marrow.GLYPH_FLAG_SHADOW, scale)
     } else if ih > 0.0f32 && !collapsed { let _ = ji_layout(inv, tx, ty + inventory_y, scale, true) }
     if brew && !collapsed { brewing_draw(fuel, countdown, tx, ty, scale) }
-    if show_icon {
+    if liquid_sprite != 0u64 {
+        let (ix,iy) = icon_origin(x,y,h)
+        let size: f32 = 16.0f32
+        if inline_mode(profile_get("overlay.iconMode","top")) {
+            let (top,_,left,_) = theme_padding(active_theme())
+            ix = x + left + 1.0f32
+            iy = y + top
+            size = 8.0f32
+        }
+        let _: bool = marrow.Ui.sprite(liquid_sprite,marrow.rect(0.0f32,0.0f32,16.0f32,16.0f32),scaled_rect(ix,iy,size,size,scale),liquid_tint)
+    } else if show_icon {
         let stack: marrow.ItemView = marrow.item_view_empty()
         stack.id = icon_id.clone()
         stack.count = 1u32
@@ -2303,6 +2328,7 @@ priv fn cfg_copy_page(page: str, commit: bool) needs { marrow.Save } {
         cfg_copy("general.displayEntities", "true", commit)
         cfg_copy("general.displayBosses", "true", commit)
         cfg_copy("general.displayBlocks", "true", commit)
+        cfg_copy("general.fluidMode", "any", commit)
         cfg_copy("general.displayMode", "toggle", commit)
         cfg_copy("general.displayDelay", "0.0", commit)
         cfg_copy("general.itemModNameTooltip", "true", commit)
@@ -2460,6 +2486,10 @@ priv fn cfg_label_key(label: str) -> str {
     else if label == "Mod Name on Item Tooltip" { key = "config.jade.item_mod_name" }
     else if label == "Display Bosses" { key = "config.jade.display_bosses" }
     else if label == "Display Blocks" { key = "config.jade.display_blocks" }
+    else if label == "Display Fluids" { key = "config.jade.display_fluids" }
+    else if label == "Any" { key = "config.jade.display_fluids_any" }
+    else if label == "None" { key = "config.jade.display_fluids_none" }
+    else if label == "Fallback" { key = "config.jade.display_fluids_fallback" }
     else if label == "Display Mode" { key = "config.jade.display_mode" }
     else if label == "Display Delay" { key = "config.jade.display_delay" }
     else if label == "Toggle" { key = "config.jade.display_mode_toggle" }
@@ -2747,6 +2777,11 @@ priv fn cfg_options(page: str, x: f32, y: f32, w: f32, query: str, draw: bool) -
         h += cfg_bool("general.displayEntities", "true", "Display Entities", x, y + h, w, query, draw)
         h += cfg_bool("general.displayBosses", "true", "Display Bosses", x, y + h, w, query, draw)
         h += cfg_bool("general.displayBlocks", "true", "Display Blocks", x, y + h, w, query, draw)
+        {
+            let choices: [str; 3] = ["none", "any", "fallback"]
+            let labels: [str; 3] = ["None", "Any", "Fallback"]
+            h += cfg_cycle("general.fluidMode", "any", "Display Fluids", choices, labels, x, y + h, w, query, draw)
+        }
         {
             let choices: [str; 3] = ["toggle", "hold_key", "lite"]
             let labels: [str; 3] = ["Toggle", "Hold", "Lite"]
@@ -3216,6 +3251,14 @@ pub fn jade_controls_tick() -> bool needs { marrow.Core, marrow.Ui, marrow.Save,
             marrow.Core.log(.Info, "[Jade] Show Overlay: toggle ignored outside Toggle mode")
         }
     }
+    if marrow.Input.keybind_just_pressed(prim.id_hash_full("jade:toggle_liquid")) {
+        let visible: bool = profile_get("general.fluidMode","any") == "none"
+        profile_set("general.fluidMode",if visible { "any" } else { "none" })
+        let _: bool = marrow.Save.cfg_flush()
+        if enabled("accessibility.narrateKeys","false") {
+            let _: bool = jade_speak(if visible { tr("narration.jade.key.toggle_liquid.on","Fluid shown") } else { tr("narration.jade.key.toggle_liquid.off","Fluid hidden") },false)
+        }
+    }
     let pressed: bool = false
     if marrow.Input.keybind_just_pressed(prim.id_hash_full("jade:narrate")) {
         if profile_get("accessibility.ttsMode", "toggle") == "press" { pressed = true }
@@ -3242,7 +3285,71 @@ pub fn jade_controls_tick() -> bool needs { marrow.Core, marrow.Ui, marrow.Save,
     pressed
 }
 
-pub fn on_hud_2d() needs { marrow.Assets, marrow.Core, marrow.Ui, marrow.WorldRead, marrow.Data, marrow.Save, marrow.Input } {
+// Only replace a vanilla target with an earlier fluid shape. A failed clip is
+// not a clean miss, and a waterlogged shape retains its containing block state.
+priv fn fluid_clip(v: marrow.PlayerVitals, dim: i32, origin: marrow.Vec3d, dir: marrow.Vec3d, reach: f32, mode: str, submerged: bool) -> marrow.PlayerVitals needs { marrow.WorldRead } {
+    if v.target_kind == marrow.TARGET_ENTITY || mode == "none" { return v }
+    if mode == "fallback" {
+        if v.target_kind == marrow.TARGET_BLOCK { return v }
+        let .Some(first) = marrow.WorldRead.client_clip(origin,dir,reach,marrow.CLIP_BLOCK_OUTLINE,marrow.CLIP_FLUID_NONE) else { return v }
+        if first.hit { return v }
+    } else if mode != "any" || submerged { return v }
+    let .Some(hit) = marrow.WorldRead.client_clip(origin,dir,reach,marrow.CLIP_BLOCK_OUTLINE,marrow.CLIP_FLUID_ANY) else { return v }
+    if !hit.hit || !hit.is_fluid || hit.face > 5u8 || hit.state_id == 0u32 || hit.state_id == marrow.BLOCK_UNLOADED { return v }
+    if marrow.WorldRead.get_block(dim,hit.x,hit.y,hit.z) != hit.state_id { return v }
+    let result: marrow.PlayerVitals = v
+    result.target_kind = marrow.TARGET_BLOCK
+    result.target_entity = ai.ENTITY_NULL
+    result.target_bx = hit.x
+    result.target_by = hit.y
+    result.target_bz = hit.z
+    result.target_x = hit.pos.x
+    result.target_y = hit.pos.y
+    result.target_z = hit.pos.z
+    result.target_face = hit.face
+    result
+}
+
+priv fn fluid_target(v: marrow.PlayerVitals) -> marrow.PlayerVitals needs { marrow.Gpu, marrow.WorldRead, marrow.Ui, marrow.Save } {
+    if v.target_kind == marrow.TARGET_ENTITY || !enabled("general.displayBlocks","true") { return v }
+    let mode: str = profile_get("general.fluidMode","any")
+    if mode == "none" || (mode == "fallback" && v.target_kind == marrow.TARGET_BLOCK) { return v }
+    let camera: marrow.CameraState = marrow.Gpu.camera_state()
+    if (camera.flags & marrow.CAMERA_FLAG_INITIALIZED) == 0u8 || (camera.flags & marrow.CAMERA_FLAG_PANORAMIC) != 0u8 { return v }
+    let pose: marrow.CameraPose = marrow.Gpu.camera_pose()
+    let dim: i32 = marrow.WorldRead.player_dim(marrow.LOCAL_PLAYER_ID)
+    if pose.dim != dim { return v }
+    let .Some(eye) = eye_position() else { return v }
+    let state: u32 = marrow.WorldRead.get_block(dim,std.f64.floor(eye.x).to_i32(),std.f64.floor(eye.y).to_i32(),std.f64.floor(eye.z).to_i32())
+    if state == marrow.BLOCK_UNLOADED { return v }
+    let submerged: bool = false
+    if state != 0u32 {
+        let .Some(meta) = marrow.WorldRead.block_meta(state) else { return v }
+        submerged = (meta.flags & marrow.BLOCK_META_HAS_FLUID) != 0u8
+    }
+    let origin: marrow.Vec3d = marrow.Vec3d { x: pose.x, y: pose.y, z: pose.z }
+    let dx: f64 = eye.x-pose.x
+    let dy: f64 = eye.y-pose.y
+    let dz: f64 = eye.z-pose.z
+    let d2: f64 = dx*dx+dy*dy+dz*dz
+    if !std.f64.is_finite(d2) || d2 > 100000000.0f64 { return v }
+    let player: ai.EntityId = marrow.player_entity(marrow.LOCAL_PLAYER_ID)
+    let .Some(block) = marrow.WorldRead.entity_attr_value(player,prim.id_hash_full("minecraft:block_interaction_range")) else { return v }
+    let .Some(entity) = marrow.WorldRead.entity_attr_value(player,prim.id_hash_full("minecraft:entity_interaction_range")) else { return v }
+    let reach: f64 = (block + (if d2 > 0.00001f64 { std.f64.sqrt(d2) } else { 0.0f64 })) * (if block == entity { 1.0f64 } else { 1.001f64 })
+    if !std.f64.is_finite(reach) || reach <= 0.0f64 { return v }
+    if v.target_kind == marrow.TARGET_BLOCK {
+        let ray: marrow.Vec3d = marrow.Vec3d { x: v.target_x-pose.x, y: v.target_y-pose.y, z: v.target_z-pose.z }
+        return fluid_clip(v,dim,origin,ray,reach.to_f32(),mode,submerged)
+    }
+    // Miss coordinates are absent in PlayerVitals. Only use the forward ray
+    // when camera and eye coincide, never infer a third-person miss endpoint.
+    if camera.camera_type != marrow.CAMERA_TYPE_FIRST_PERSON || d2 > 0.00001f64 { return v }
+    let .Some(dir) = js_direction(pose.yaw,pose.pitch) else { return v }
+    fluid_clip(v,dim,origin,dir,reach.to_f32(),mode,submerged)
+}
+
+pub fn on_hud_2d() needs { marrow.Gpu, marrow.Assets, marrow.Core, marrow.Ui, marrow.WorldRead, marrow.Data, marrow.Save, marrow.Input } {
     let _: bool = marrow.Ui.set_hud_suppress(0u32)
     if marrow.Ui.gui_screen_open() {
         if marrow.Ui.gui_screen_id() == 0x4A44u32 { cfg_screen() }
@@ -3260,6 +3367,7 @@ pub fn on_hud_2d() needs { marrow.Assets, marrow.Core, marrow.Ui, marrow.WorldRe
     let hidden: str = marrow.Core.cfg_get_str("hud.hidden", "false")
     if hidden == "true" || hidden == "1" { jade_focus_reset(); return }
     let .Some(v) = marrow.WorldRead.player_vitals(marrow.LOCAL_PLAYER_ID) else { jade_focus_reset(); return }
+    v = fluid_target(v)
     let is_block: bool = v.target_kind == marrow.TARGET_BLOCK && enabled("general.displayBlocks", "true")
     let is_entity: bool = v.target_kind == marrow.TARGET_ENTITY && enabled("general.displayEntities", "true")
     if !is_block && !is_entity { jade_focus_reset(); return }
@@ -5347,5 +5455,61 @@ test "mannequin descriptions fall back only for a known empty NPC label" {
     provide { marrow.SimHost(sim) } {
         assert npc_title(e,"Alex") == "Alex (Guide)"
         assert npc_title(e,"") == ""
+    }
+}
+
+test "Toggle Fluid runs while the overlay is hidden and cycles fallback to none to any" {
+    let sim: std.sync.Shared<std.sync.Mutex<marrow.SimState>> = marrow.sim_new()
+    defer { marrow.sim_close(move sim) }
+    std.sync.Shared.with_mutex<marrow.SimState, ()>(sim, |mut st: marrow.SimState| {
+        marrow.sim_set_keybind(mut st,prim.id_hash_full("jade:toggle_liquid"),true)
+    })
+    provide { marrow.SimHost(sim) } {
+        profile_set("general.displayTooltip","false")
+        profile_set("general.fluidMode","fallback")
+        let _: bool = jade_controls_tick()
+        assert profile_get("general.fluidMode","any") == "none"
+        let _: bool = jade_controls_tick()
+        assert profile_get("general.fluidMode","none") == "any"
+        assert !enabled("general.displayTooltip","true")
+    }
+}
+
+test "fluid targeting respects vanilla entity priority, eye fluid, mode, shape hit and loaded identity" {
+    let sim: std.sync.Shared<std.sync.Mutex<marrow.SimState>> = marrow.sim_new()
+    defer { marrow.sim_close(move sim) }
+    let o: marrow.Vec3d = marrow.Vec3d { x: 1.5f64, y: 65.5f64, z: 1.0f64 }
+    let d: marrow.Vec3d = marrow.Vec3d { x: 0.0f64, y: 0.0f64, z: 1.0f64 }
+    let h: marrow.ClientClipResult = marrow.client_clip_miss()
+    h.hit = true
+    h.is_fluid = true
+    h.state_id = 42u32
+    h.face = 2u8
+    h.x = 1i32
+    h.y = 65i32
+    h.z = 3i32
+    h.pos = marrow.Vec3d { x: 1.5f64, y: 65.5f64, z: 3.0f64 }
+    marrow.sim_set_chunk_loaded(sim,0i32,0i32,0i32,true)
+    marrow.sim_set_client_clip(sim,marrow.CLIP_BLOCK_OUTLINE,marrow.CLIP_FLUID_ANY,.Some(h))
+    let v: marrow.PlayerVitals = marrow.player_vitals_empty()
+    provide { marrow.SimHost(sim) } {
+        marrow.WorldWrite.set_block(0i32,1i32,65i32,3i32,42u32)
+        let hit: marrow.PlayerVitals = fluid_clip(v,0i32,o,d,4.5f32,"any",false)
+        assert hit.target_kind == marrow.TARGET_BLOCK && hit.target_face == 2u8 && hit.target_bz == 3i32 && hit.target_y == 65.5f64
+        assert fluid_clip(v,0i32,o,d,4.5f32,"any",true) == v
+        assert fluid_clip(v,0i32,o,d,4.5f32,"none",false) == v
+        assert fluid_clip(v,0i32,o,d,4.5f32,"fallback",false) == v
+        v.target_kind = marrow.TARGET_ENTITY
+        assert fluid_clip(v,0i32,o,d,4.5f32,"any",false) == v
+        v.target_kind = marrow.TARGET_BLOCK
+        assert fluid_clip(v,0i32,o,d,4.5f32,"fallback",false) == v
+    }
+    v.target_kind = marrow.TARGET_NONE
+    marrow.sim_set_client_clip(sim,marrow.CLIP_BLOCK_OUTLINE,marrow.CLIP_FLUID_NONE,.Some(marrow.client_clip_miss()))
+    provide { marrow.SimHost(sim) } {
+        let hit: marrow.PlayerVitals = fluid_clip(v,0i32,o,d,4.5f32,"fallback",true)
+        assert hit.target_kind == marrow.TARGET_BLOCK
+        marrow.WorldWrite.set_block(0i32,1i32,65i32,3i32,43u32)
+        assert fluid_clip(v,0i32,o,d,4.5f32,"any",false) == v
     }
 }

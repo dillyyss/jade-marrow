@@ -8,13 +8,13 @@ Look at a block or mob to see its name, where it comes from and what it is doing
 
 | Minecraft | Marrow used for testing | Development build | License |
 |---|---|---|---|
-| 26.4.1 | 0.3.15 | 0.0.38 | [CC-BY-NC-SA-4.0](LICENSE) |
+| 26.4.1 | 0.3.15 | 0.0.39 | [CC-BY-NC-SA-4.0](LICENSE) |
 
 ## What you can see
 
 Aiming at an occupied front slot on any of the 13 vanilla shelf materials or a chiseled bookshelf can now show the plain item's name and icon. The server checks its own view ray and reads only the matching slot. Holding Show Details switches to the grouped inventory when Item Storage is enabled. Stacks with component patches, including stored enchantments, are omitted. Distance and relative coordinates now use the local player pose and eye height. Tooltip labels, highlighted timers, horse stats, block faces and equipment names use the original palette and formatting where available.
 
-New inspection features include comparator output, trial spawner cooldown, zombie villager conversion time, waxed signs and copper golems, NPC descriptions, entity posture and optional block properties. Other features include harvest tool icons, item and block display icons, falling block icons, villager professions, optional restock times, campfire cooking times, egg, scute and sniff timers, and visible vanilla mob effects. Requires Marrow 0.3.15. Use matching private protocol v13 builds for server features. Older and vanilla peers retain the local HUD.
+Display Fluids supports Any, None and Fallback using client shape clips. The Render permission reads camera position and perspective. Third-person misses and independent entity selection remain open. New inspection features include comparator output, trial spawner cooldown, zombie villager conversion time, waxed signs and copper golems, NPC descriptions, entity posture and optional block properties. Other features include harvest tool icons, item and block display icons, falling block icons, villager professions, optional restock times, campfire cooking times, egg, scute and sniff timers, and visible vanilla mob effects. Requires Marrow 0.3.15. Use matching private protocol v13 builds for server features. Older and vanilla peers retain the local HUD.
 
 - **Blocks** · Crop maturity, honey, redstone states, note blocks and breaking progress.
 - **Entities** · Player health and armor, item tooltips, armor stand equipment, horse jump height and speed, framed item names, sulfur cube contents, painting titles and artists, and accessibility labels for mob variants and cube sizes. Enable Sign Content to read the side of a sign facing you. Hold Show Details for numbered lines.
@@ -31,6 +31,7 @@ This is a development preview. Storage previews support plain stacks in single c
 | Numpad 5 | Narrate Target with Minecraft system narration enabled |
 | Numpad 0 | Open settings |
 | Numpad 1 | Toggle the overlay in Toggle mode |
+| Numpad 2 | Toggle Fluid between None and Any |
 | Left Shift | Show details |
 | Unbound | Select one of four profiles |
 
@@ -56,7 +57,7 @@ With Marrow 0.3.15, its SDK and Blood 0.0.23 installed on Windows, run the follo
 powershell -ExecutionPolicy Bypass -File .\Build-Jade.ps1
 ```
 
-The script tests, compiles and inspects `build/Jade-Marrow-0.0.38-MC26.4.1.clot`. The current build passed 158 automated tests, including Marrow simulations. In-world and multiplayer comparisons are pending. [Validation](VALIDATION.md) · [Registry and release process](RELEASE-GUIDE.md)
+The script tests, compiles and inspects `build/Jade-Marrow-0.0.39-MC26.4.1.clot`. The current build passed 160 automated tests, including Marrow simulations. In-world and multiplayer comparisons are pending. [Validation](VALIDATION.md) · [Registry and release process](RELEASE-GUIDE.md)
 
 ## Credits and licensing
 

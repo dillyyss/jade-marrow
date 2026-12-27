@@ -1,3 +1,12 @@
+# v0.0.39 checks
+
+160 tests passed. Direct and no-export builds have nine identical bindings. Two local layers validated. Windows Prism startup reached atlas loading and closed normally. The system report Win32 warning recurred. No world entered.
+
+Manual checks for Dylan
+1. Stand still in first person above shallow water. Compare Any, None and Fallback while aiming at water in front of a wall and then water with sky behind. Check the hit face above and below the actual fluid surface.
+2. Compare waterlogged slabs, lava, a submerged camera and a vanilla entity hit. Check still texture, tint, position, narration and details. Record any mismatch during movement separately.
+3. Rebind Toggle Fluid in Controls, hide the HUD, toggle fluid, then restore the HUD. Confirm Fallback goes to None and then Any. Check persistence after changing profiles and restarting.
+
 # v0.0.38 checks
 
 158 tests passed with Marrow 0.3.15 and Blood 0.0.23. Direct and no-export builds retained eight bindings. Both local layers validated. Windows Prism reached atlas loading and closed normally. A system report Win32 warning appeared during startup. No world entered.

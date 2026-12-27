@@ -1,5 +1,9 @@
 # Jade source audit
 
+## v0.0.39
+
+Compared RayTracing, JadeKeys, JadeClient, IWailaConfig, WailaConfig, BlockAccessorClientHandler and FluidStackElement. Fluid mode uses typed client shape clips and honors existing entity hits, block fallback and eye-fluid suppression. The client does not independently select intervening eligible entities on a vanilla miss. Camera misses with displaced eyes, animated textures and biome tint remain open. Coverage stays at 56/63 including partial implementations.
+
 ## v0.0.38 on Marrow 0.3.15
 
 56 of 63 addon providers have at least partial source coverage. Unchecked boxes still require verification. The seven missing implementations are ItemBER, BlockLootTable, EntityLootTable, CommandBlock, FluidStorage, EnergyStorage and Progress. See PARITY.md for cross-provider work. Earlier version sections describe historical gaps.

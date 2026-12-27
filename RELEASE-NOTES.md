@@ -1,3 +1,9 @@
+# Jade for Marrow v0.0.39 development preview
+
+Adds Display Fluids settings and the native Toggle Fluid control on Numpad 2. The Render capability reads camera pose and perspective. Water and lava use the SDK still texture and tint. Private v13 is unchanged. Requires Marrow 0.3.15.
+
+160 automated tests passed. Direct and no-export builds retained nine native bindings. Windows startup checked. In-world tests, displaced-camera misses, full entity ray selection, biome tint and animated fluid icons remain open.
+
 # Jade for Marrow v0.0.38 development preview
 
 Requires Marrow 0.3.15. Install matching private protocol v13 builds for server data. Vanilla and older servers retain local HUD features.

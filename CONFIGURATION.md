@@ -1,3 +1,7 @@
+# v0.0.39 settings
+
+Display Fluids (general.fluidMode) defaults to any. The three choices are none, any and fallback. Fallback retries only after a clean miss without fluids. Numpad 2 turns either enabled mode off and switches None to Any. This native control works while the overlay is hidden, follows the active profile and supports Narrate Keys.
+
 # v0.0.38 settings
 
 Block Properties (plugin.jade.block_properties) defaults off. Waxed State (plugin.minecraft.waxed), Zombie Villager Conversion (plugin.minecraft.zombie_villager) and NPC Description (plugin.jade_access.npc_description) default on. NPC descriptions and posture require accessibility. Trial cooldown follows Mob Spawner and comparator output follows Redstone. All four new switches participate in profiles and configuration editing.
@@ -166,7 +170,7 @@ The existing HUD provider labels and supported configuration labels now follow M
 
 Open Minecraft Options > Controls > Key Binds > Jade. The three functional original bindings are Open Config (Numpad 0), Show Overlay (Numpad 1), and Show Details (Left Shift). The four Use Profile bindings start unbound; set one in Controls and enable profiles from the Jade configuration home screen. A profile hotkey is ignored when profiles are disabled. Bindings are global rather than copied between profiles. Rebind/reset/unbind through Minecraft's normal UI; there is no raw-key fallback that would override an unbound mapping.
 
-Current limitations: the native Controls category always contains the four profile entries, even while profiles are disabled; original Jade dynamically hides inactive mappings. Jade's own inline keybind editors, the liquid toggle, and recipe/uses lookup are still pending. The manifest and local exporter now supply identical native Controls tables.
+Current limitations: the native Controls category always contains the four profile entries, even while profiles are disabled; original Jade dynamically hides inactive mappings. Jade's own inline keybind editors and recipe/uses lookup are still pending. The manifest and local exporter now supply identical native Controls tables.
 
 Numpad 5 now triggers Narrate Target. Choose Toggle or Press in Accessibility. Narrate Key Binds optionally announces overlay changes and profile selection. Speech uses the visible title, ordinary detail rows, health, armor, effects, coordinates, distance and mod name. Enable Minecraft system narration to hear it.
 
