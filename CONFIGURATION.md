@@ -1,3 +1,7 @@
+# v0.0.51 settings
+
+Plugin Settings uses cards at GUI widths of 472 pixels or more and three columns from 640 pixels. Mod Settings → Accessibility → Always Use List Mode overrides this per profile. Select the body of an expandable card to open its secondary settings. The switch changes the primary option. A search matching just one expandable group opens its secondary settings automatically. Save & Quit commits the draft. Cancel discards it.
+
 # v0.0.50 settings
 
 Searching Item Storage includes its five child settings. Searching Detailed Amount shows the parent and that child. Category matches reveal all visible entries in the category. The home screen measures both translated settings buttons and keeps the profile icon beside them.

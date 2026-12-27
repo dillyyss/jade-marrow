@@ -1,5 +1,9 @@
 # Jade source audit
 
+## v0.0.51
+
+Compared PluginsConfigScreen, OptionsList, SecondaryPopup, ToggleButton, BooleanOptionValue, ConfigIcon declarations and original nine-slice metadata. Mapped 48 primary settings and 16 children across seven expandable entries. Card rows share their tallest member. Secondary controls shrink by ten pixels. Open after 120 ms except when dragged beyond two pixels. Popup opening and closing use the monotonic clock for the normal 100 ms duration. This timer is separate from the HUD frame delta blocker. The two component-bearing icons request bounded local metadata. Host acceptance of those patches, keyboard traversal, full title overflow behavior, click audio and exact rendered comparison remain open.
+
 ## v0.0.50
 
 Rechecked OptionsList list search, IPluginConfig.isPrimaryKey, PluginsConfigScreen, WailaConfigScreen, HomeConfigScreen and CreditButton. Parent hits reveal descendants. Secondary hits retain parents without revealing unrelated siblings. Home buttons share a width based on the longer translation plus eight pixels, capped by 240 and half the viewport minus 40. Remaining gaps include card mode, keyboard traversal, credit interaction, translated credit rotation, particles and animation. Rechecked ItemCollector and ItemStorageProvider for stable sorting and the zero name threshold. No item format or wire changes.

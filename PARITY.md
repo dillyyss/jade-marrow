@@ -1,3 +1,14 @@
+# v0.0.51 parity status — private protocol v20
+
+Standalone implementation estimate is about 83% (66.25 of 80 points, previously 65). Keep the prior weights, exclude testing and other-mod dependencies, and count independent extension work. This is a planning estimate. Provider coverage remains 56/63 including partials.
+
+| Settings work | Credit added | Open differences |
+| --- | ---: | --- |
+| Responsive plugin grid, list override, option icons and toggles | 0.75 | Exact vanilla widgets, styled titles, focus paths, client item metadata verification |
+| Secondary popup, single-result expansion and timing | 0.50 | Keyboard control, sounds, exact clipping and live transitions |
+
+Settings and accessibility now have 12.25/15 estimated points. Providers 34/40, HUD 11/15 and infrastructure 9/10 are unchanged.
+
 # v0.0.50 parity status — private protocol v20
 
 Current standalone implementation estimate is about 81% (65/80). Exclude testing, live acceptance and features requiring another mod. Retain independent integration interfaces in the implementation scope. Provider coverage remains 56/63 including partials.

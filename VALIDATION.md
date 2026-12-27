@@ -1,3 +1,12 @@
+# v0.0.51 checks
+
+205 Blood tests passed, including simulated grid, draft, search, popup, fade and drag cases. Verified 81 settings defaults, 203 translation keys and 74 assets. Direct and no-export builds retained nine controls. Prism reached atlas creation and closed normally with the recurring OSHI system report warning 87. Manual comparison remains open.
+
+- Compare Plugin Settings at 471, 472, 639 and 640 logical pixels. Check Always Use List Mode and switching profiles.
+- Search Detailed Amount, verify only Item Storage opens, change its slider, then check Cancel and Save separately.
+- Press the Harvest Tool card body, move through the gap to the popup, and check its child toggles. Ensure clicks do not reach the underlying cards. Test a drag of more than two pixels.
+- Compare long translated labels, toggle states, potion and debug stick icons, clipping and animation against the pinned Java build.
+
 # v0.0.50 checks
 
 199 tests passed. Direct and no-export builds retained nine bindings. Verified 202 translation keys and 74 assets. Prism reached atlas creation and exited normally. The recurring OSHI system report warning 87 appeared. No in-world interaction.

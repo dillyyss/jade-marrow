@@ -1,3 +1,7 @@
+# Jade for Marrow v0.0.51 development preview
+
+Adds responsive plugin cards, original toggle and panel textures, expandable secondary options, grouped search and Always Use List Mode. Marrow 0.3.15 and private protocol v20 remain unchanged. In-world comparison is pending.
+
 # Jade for Marrow v0.0.50 development preview
 
 Adds hierarchical list search, upstream option ordering, translated slider labels, home button sizing and author credit styling. Requires Marrow 0.3.15. Private protocol v20 unchanged. In-world comparison pending.

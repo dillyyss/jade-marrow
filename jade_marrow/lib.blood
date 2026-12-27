@@ -2363,6 +2363,7 @@ priv fn cfg_copy_page(page: str, commit: bool) needs { marrow.Save } {
     if page == "mod" {
         cfg_copy("accessibility.ttsMode", "toggle", commit)
         cfg_copy("accessibility.narrateKeys", "false", commit)
+        cfg_copy("accessibility.alwaysListMode", "false", commit)
         cfg_copy("accessibility.textBackgroundOpacity", "0.0", commit)
         cfg_copy("accessibility.flipMainHand", "false", commit)
         cfg_copy("accessibility.enableAccessibilityPlugin", "false", commit)
@@ -2453,6 +2454,7 @@ priv fn cfg_copy_page(page: str, commit: bool) needs { marrow.Save } {
     }
 }
 priv fn cfg_page(page: str) needs { marrow.Save, marrow.Ui } {
+    card_reset()
     marrow.Save.cfg_set("__jade_config.page", page)
     marrow.Save.cfg_set("__jade_config.search", "")
     marrow.Save.cfg_set("__jade_config.nav", "")
@@ -2469,15 +2471,21 @@ priv fn cfg_center(id: str, label: str, x: f32, y: f32, w: f32, color: u32) need
 // SDK does not expose vanilla Button's complete render/narration path. Use logical
 // vanilla 20px bounds and SDK primitive styling; do not claim exact button sprites.
 priv fn cfg_button(id: str, label: str, r: marrow.Rect, color: u32) -> bool needs { marrow.Assets, marrow.Ui } {
+    cfg_button_inner(id,label,r,color,false)
+}
+priv fn cfg_button_inner(id: str,label: str,r: marrow.Rect,color: u32,blocked: bool) -> bool needs { marrow.Assets, marrow.Ui } {
+    cfg_button_alpha(id,label,r,color,blocked,1.0f32)
+}
+priv fn cfg_button_alpha(id: str,label: str,r: marrow.Rect,color: u32,blocked: bool,opacity: f32) -> bool needs { marrow.Assets, marrow.Ui } {
     let localized: str = cfg_local_label(label)
     let narration: str = if id == "jade.config.profiles" { cfg_local_label("Configuration Profile Settings") } else { localized.clone() }
-    let hit: marrow.Interaction = marrow.Ui.sense(id, marrow.UiRole.Button, narration, r)
-    plate(r, 0x000000FFu32)
-    plate(marrow.rect(r.x + 1.0f32, r.y + 1.0f32, r.w - 2.0f32, r.h - 2.0f32), if hit.hovered { 0x9292A0FFu32 } else { 0x606060FFu32 })
-    plate(marrow.rect(r.x + 1.0f32, r.y + 1.0f32, r.w - 2.0f32, 1.0f32), 0xAAAAAAFFu32)
-    plate(marrow.rect(r.x + 1.0f32, r.y + r.h - 2.0f32, r.w - 2.0f32, 1.0f32), 0x303030FFu32)
+    let hit: marrow.Interaction = if blocked { marrow.interaction_none() } else { marrow.Ui.sense(id, marrow.UiRole.Button, narration, r) }
+    plate(r, (0x00000000u32 | alpha_byte(opacity)))
+    plate(marrow.rect(r.x + 1.0f32, r.y + 1.0f32, r.w - 2.0f32, r.h - 2.0f32), if hit.hovered { (0x9292A000u32 | alpha_byte(opacity)) } else { (0x60606000u32 | alpha_byte(opacity)) })
+    plate(marrow.rect(r.x + 1.0f32, r.y + 1.0f32, r.w - 2.0f32, 1.0f32), (0xAAAAAA00u32 | alpha_byte(opacity)))
+    plate(marrow.rect(r.x + 1.0f32, r.y + r.h - 2.0f32, r.w - 2.0f32, 1.0f32), (0x30303000u32 | alpha_byte(opacity)))
     marrow.Ui.push_clip(r)
-    cfg_center("${id}.label", localized, r.x, r.y + 6.0f32, r.w, color)
+    cfg_center("${id}.label", localized, r.x, r.y + 6.0f32, r.w, (color & 0xFFFFFF00u32) | alpha_byte(opacity))
     marrow.Ui.pop_clip()
     hit.clicked
 }
@@ -2516,6 +2524,7 @@ priv fn cfg_label_key(label: str) -> str {
     else if label == "Use" { key = "gui.jade.profile.use" }
     else if label == "Save as Profile" { key = "gui.jade.save_profile.title" }
     else if label == "Accessibility" { key = "config.jade.accessibility" }
+    else if label == "Always Use List Mode" { key = "config.jade.always_list_mode" }
     else if label == "Accessibility Plugin" { key = "config.jade.accessibility_plugin" }
     else if label == "Block Details" { key = "config.jade.plugin_jade_access.block" }
     else if label == "Entity Details" { key = "config.jade.plugin_jade_access.entity" }
@@ -2674,12 +2683,15 @@ priv fn cfg_label_matches(label: str, query: str) -> bool needs { marrow.Assets 
 }
 
 priv fn cfg_row_label(key: str, label: str, x: f32, y: f32, w: f32) needs { marrow.Assets, marrow.Ui, marrow.Input } {
+    cfg_label_alpha(key,label,x,y,w,1.0f32,false)
+}
+priv fn cfg_label_alpha(key: str, label: str, x: f32, y: f32, w: f32,opacity: f32,inert: bool) needs { marrow.Assets, marrow.Ui, marrow.Input } {
     let title: str = cfg_local_label(label)
     let title_w: f32 = std.num.min(w-120.0f32,marrow.Ui.measure_text(title,0u8,1.0f32,marrow.GLYPH_FLAG_SHADOW))
-    cfg_help(key,label,"",marrow.rect(x+10.0f32,y-3.0f32,title_w,26.0f32))
+    if !inert {     cfg_help(key,label,"",marrow.rect(x+10.0f32,y-3.0f32,title_w,26.0f32)) }
     // Clip long labels so the original right-aligned option button stays usable.
     marrow.Ui.push_clip(marrow.rect(x, y, std.num.max(1.0f32, w - 110.0f32), 20.0f32))
-    text("jade.config.label.${key}", title, x + 10.0f32, y + 6.0f32, 0xFFFFFFFFu32, marrow.GLYPH_FLAG_SHADOW)
+    text("jade.config.label.${key}", title, x + 10.0f32, y + 6.0f32, (0xFFFFFF00u32 | alpha_byte(opacity)), marrow.GLYPH_FLAG_SHADOW)
     marrow.Ui.pop_clip()
 }
 priv fn cfg_cycle(key: str, fallback: str, label: str, choices: [str], labels: [str], x: f32, y: f32, w: f32, query: str, draw: bool) -> f32 needs { marrow.Assets, marrow.Ui, marrow.Save, marrow.Input } {
@@ -2736,20 +2748,33 @@ priv fn scale_label(value: f32) -> str {
 // integers in the staged profile, never mutates active settings until Save.
 priv fn cfg_int_slider(key: str, fallback: u32, minimum: u32, maximum: u32, label: str, x: f32, y: f32, w: f32, query: str, draw: bool) -> f32 needs { marrow.Assets, marrow.Ui, marrow.Save, marrow.Input } {
     if !cfg_label_matches(label, query) { return 0.0f32 }
-    if draw {
-        let val: u32 = bounded_uint(cfg_draft(key, "${fallback}"), fallback, minimum, maximum)
-        let r: marrow.Rect = marrow.rect(x + w - 110.0f32, y, 100.0f32, 20.0f32)
-        cfg_row_label(key, label, x, y, w)
-        plate(r, 0x000000FFu32)
-        plate(marrow.rect(r.x + 1.0f32, r.y + 1.0f32, 98.0f32, 18.0f32), 0x303030FFu32)
-        let (next, hit) = marrow.Ui.drag_axis("jade.config.${key}", cfg_local_label(label), val.to_f32(), minimum.to_f32(), maximum.to_f32(), 1.0f32, false, r)
-        let integer: u32 = std.f32.round(std.num.clamp(next, minimum.to_f32(), maximum.to_f32())).to_u32()
-        let fraction: f32 = (integer - minimum).to_f32() / (maximum - minimum).to_f32()
-        plate(marrow.rect(r.x + 1.0f32 + std.f32.round(fraction * 90.0f32), r.y + 1.0f32, 8.0f32, 18.0f32), 0xA0A0A0FFu32)
-        cfg_center("jade.config.${key}.value", "${integer}", r.x, r.y + 6.0f32, r.w, 0xFFFFFFFFu32)
-        if (hit.held || hit.clicked) && integer != val { cfg_draft_set(key, "${integer}") }
+    if draw { cfg_integer_control(key,fallback,minimum,maximum,label,x,y,w,100.0f32,1.0f32,false) }
+    26.0f32
+}
+priv fn popup_slider(key: str,fallback: u32,minimum: u32,maximum: u32,label: str,x: f32,y: f32,w: f32,opacity: f32,inert: bool) -> f32 needs { marrow.Assets, marrow.Ui, marrow.Save, marrow.Input } {
+    cfg_integer_control(key,fallback,minimum,maximum,label,x,y,w,90.0f32,opacity,inert)
+    26.0f32
+}
+priv fn popup_bool(key: str,fallback: str,label: str,x: f32,y: f32,w: f32,opacity: f32,inert: bool) -> f32 needs { marrow.Assets, marrow.Ui, marrow.Save, marrow.Input } {
+    let value: str = cfg_draft(key,fallback)
+    cfg_label_alpha(key,label,x,y,w+10.0f32,opacity,inert)
+    if cfg_button_alpha("jade.config.${key}",if value == "true" { "On" } else { "Off" },marrow.rect(x+w-100.0f32,y,90.0f32,20.0f32),cfg_choice_color(value),inert,opacity) {
+        cfg_draft_set(key,if value == "true" { "false" } else { "true" })
     }
     26.0f32
+}
+priv fn cfg_integer_control(key: str,fallback: u32,minimum: u32,maximum: u32,label: str,x: f32,y: f32,w: f32,bw: f32,opacity: f32,inert: bool) needs { marrow.Assets, marrow.Ui, marrow.Save, marrow.Input } {
+    let val: u32 = bounded_uint(cfg_draft(key, "${fallback}"), fallback, minimum, maximum)
+    let r: marrow.Rect = marrow.rect(x + w - bw - 10.0f32, y, bw, 20.0f32)
+    cfg_label_alpha(key,label,x,y,w+100.0f32-bw,opacity,inert)
+    plate(r, (0x00000000u32 | alpha_byte(opacity)))
+    plate(marrow.rect(r.x + 1.0f32, r.y + 1.0f32, bw-2.0f32, 18.0f32), (0x30303000u32 | alpha_byte(opacity)))
+    let (next, hit) = if inert { (val.to_f32(),marrow.interaction_none()) } else { marrow.Ui.drag_axis("jade.config.${key}", cfg_local_label(label), val.to_f32(), minimum.to_f32(), maximum.to_f32(), 1.0f32, false, r) }
+    let integer: u32 = std.f32.round(std.num.clamp(next, minimum.to_f32(), maximum.to_f32())).to_u32()
+    let fraction: f32 = (integer - minimum).to_f32() / (maximum - minimum).to_f32()
+    plate(marrow.rect(r.x + 1.0f32 + std.f32.round(fraction * (bw-10.0f32)), r.y + 1.0f32, 8.0f32, 18.0f32), (0xA0A0A000u32 | alpha_byte(opacity)))
+    cfg_center("jade.config.${key}.value", "${integer}", r.x, r.y + 6.0f32, r.w, (0xFFFFFF00u32 | alpha_byte(opacity)))
+    if (hit.held || hit.clicked) && integer != val { cfg_draft_set(key, "${integer}") }
 }
 priv fn cfg_scale_slider(x: f32, y: f32, w: f32, query: str, draw: bool) -> f32 needs { marrow.Assets, marrow.Ui, marrow.Save, marrow.Input } {
     if !cfg_label_matches("Display Scale", query) { return 0.0f32 }
@@ -2878,6 +2903,7 @@ priv fn cfg_section(section: u64, x: f32, y: f32, w: f32, query: str, draw: bool
             h += cfg_cycle("accessibility.ttsMode", "toggle", "Text to Speech Mode", modes, captions, x, y + h, w, query, draw)
         }
         h += cfg_bool("accessibility.narrateKeys", "false", "Narrate Key Binds", x, y + h, w, query, draw)
+        h += cfg_bool("accessibility.alwaysListMode", "false", "Always Use List Mode", x, y + h, w, query, draw)
         h += cfg_slider("accessibility.textBackgroundOpacity", 0.0f32, "Text Background Opacity", x, y + h, w, query, draw)
         h += cfg_bool("accessibility.flipMainHand", "false", "Flip Position with Main Hand", x, y + h, w, query, draw)
     } else if section == 3u64 {
@@ -3254,7 +3280,7 @@ priv fn adjust_preview(vw: f32, vh: f32) needs { marrow.WorldRead, marrow.Assets
 
 }
 
-priv fn cfg_screen() needs { marrow.WorldRead, marrow.Assets, marrow.Ui, marrow.Save, marrow.Input } {
+priv fn cfg_screen() needs { marrow.Core, marrow.WorldRead, marrow.Assets, marrow.Ui, marrow.Save, marrow.Input } {
     let (vw, vh) = marrow.Ui.viewport()
     if vw < 220.0f32 || vh < 100.0f32 { return }
     marrow.Ui.capture_mouse()
@@ -3278,26 +3304,30 @@ priv fn cfg_screen() needs { marrow.WorldRead, marrow.Assets, marrow.Ui, marrow.
         marrow.Save.cfg_set("__jade_config.search",query.clone())
         marrow.Ui.set_scroll_offset("jade.config.options",0.0f32)
     }
-    let (left,w) = cfg_list_bounds(vw-side)
-    let row_x: f32 = side+left
-    let view: f32 = vh - 32.0f32
-    let scroll_region: marrow.Rect = marrow.rect(side, 0.0f32, vw-side, view)
-    let sizes: [f32; 8] = cfg_measure(page,row_x,w,query)
-    let height: f32 = 6.0f32
-    for i in 0u64..8u64 { height += sizes[i] }
-    let offset: f32 = marrow.Ui.scroll_offset("jade.config.options", scroll_region, height, view, 26.0f32)
-    offset = cfg_navigation(sizes,side,left,w,view,height,offset)
-    marrow.Ui.push_clip(scroll_region)
-    let top: f32 = 3.0f32-offset
-    for i in 0u64..8u64 {
-        if sizes[i] > 0.0f32 {
-            cfg_center("jade.config.heading.${i}",cfg_section_title(i),row_x,top+6.0f32,w,0xFFFFFFFFu32)
-            let _: f32 = cfg_body(i,row_x,top+26.0f32,w,query,true)
-            top += sizes[i]
+    if page == "plugins" && card_columns(vw-side) > 1u64 && !enabled("accessibility.alwaysListMode","false") {
+        cfg_cards(vw,vh-32.0f32,query,query != prev)
+    } else {
+        let (left,w) = cfg_list_bounds(vw-side)
+        let row_x: f32 = side+left
+        let view: f32 = vh - 32.0f32
+        let scroll_region: marrow.Rect = marrow.rect(side, 0.0f32, vw-side, view)
+        let sizes: [f32; 8] = cfg_measure(page,row_x,w,query)
+        let height: f32 = 6.0f32
+        for i in 0u64..8u64 { height += sizes[i] }
+        let offset: f32 = marrow.Ui.scroll_offset("jade.config.options", scroll_region, height, view, 26.0f32)
+        offset = cfg_navigation(sizes,side,left,w,view,height,offset)
+        marrow.Ui.push_clip(scroll_region)
+        let top: f32 = 3.0f32-offset
+        for i in 0u64..8u64 {
+            if sizes[i] > 0.0f32 {
+                cfg_center("jade.config.heading.${i}",cfg_section_title(i),row_x,top+6.0f32,w,0xFFFFFFFFu32)
+                let _: f32 = cfg_body(i,row_x,top+26.0f32,w,query,true)
+                top += sizes[i]
+            }
         }
+        if height <= 6.0f32 { cfg_center("jade.config.empty", tr("gui.jade.no_results", "No results :("), row_x, 20.0f32, w, 0xFFFFFFFFu32) }
+        marrow.Ui.pop_clip()
     }
-    if height <= 6.0f32 { cfg_center("jade.config.empty", tr("gui.jade.no_results", "No results :("), row_x, 20.0f32, w, 0xFFFFFFFFu32) }
-    marrow.Ui.pop_clip()
     if cfg_button("jade.config.save", "Save & Quit", marrow.rect(vw - 100.0f32, vh - 25.0f32, 90.0f32, 20.0f32), 0xB9F6CAFFu32) {
         if page == "profiles" { profile_commit() } else { cfg_copy_page(page, true) }
         let _: bool = marrow.Save.cfg_flush()
@@ -6850,4 +6880,500 @@ test "HomeConfigScreen sizes both translated buttons together within profile ico
     assert cfg_home_width(640.0f32,140.0f32,90.0f32) == 148.0f32
     assert cfg_home_width(640.0f32,140.0f32,270.0f32) == 240.0f32
     assert cfg_home_width(321.0f32,145.0f32,160.0f32) == 120.0f32
+}
+
+// PluginsConfigScreen and OptionsList. Preserve primary order and keep
+// secondary controls attached to their original parent when filtering.
+priv fn card_info(i: u64) -> (str,str,str,str,u64) {
+    if i == 0u64 { return ("plugin.jade.mod_name","Mod Name","on","minecraft:name_tag",0u64) }
+    if i == 1u64 { return ("plugin.jade.registry_name","Registry Name","off","minecraft:name_tag",1u64) }
+    if i == 2u64 { return ("plugin.jade.block_face","Block Face","false","minecraft:compass",0u64) }
+    if i == 3u64 { return ("plugin.jade.coordinates","Coordinates","false","minecraft:compass",1u64) }
+    if i == 4u64 { return ("plugin.jade.distance","Distance","false","minecraft:spyglass",0u64) }
+    if i == 5u64 { return ("plugin.jade.block_states","Block States","false","minecraft:debug_stick",0u64) }
+    if i == 6u64 { return ("plugin.jade.block_properties","Block Properties","false","minecraft:comparator",0u64) }
+    if i == 7u64 { return ("plugin.minecraft.harvest_tool","Harvest Tool","true","minecraft:diamond_pickaxe",4u64) }
+    if i == 8u64 { return ("plugin.minecraft.breaking_progress","Breaking Progress","true","minecraft:iron_pickaxe",0u64) }
+    if i == 9u64 { return ("plugin.minecraft.crop_progress","Crop Progress","true","minecraft:wheat",0u64) }
+    if i == 10u64 { return ("plugin.minecraft.enchantment_power","Enchantment Power","true","minecraft:enchanting_table",0u64) }
+    if i == 11u64 { return ("plugin.minecraft.total_enchantment_power","Total Enchantment Power","true","minecraft:enchanting_table",0u64) }
+    if i == 12u64 { return ("plugin.minecraft.redstone","Redstone Info","true","minecraft:redstone",0u64) }
+    if i == 13u64 { return ("plugin.minecraft.brewing_stand","Brewing Stand","true","minecraft:brewing_stand",0u64) }
+    if i == 14u64 { return ("plugin.minecraft.furnace","Furnace Contents","true","minecraft:furnace",0u64) }
+    if i == 15u64 { return ("plugin.minecraft.jukebox","Jukebox Record","true","minecraft:jukebox",0u64) }
+    if i == 16u64 { return ("plugin.minecraft.lectern","Lectern","true","minecraft:lectern",0u64) }
+    if i == 17u64 { return ("plugin.minecraft.shelf","Shelf","true","minecraft:chiseled_bookshelf",0u64) }
+    if i == 18u64 { return ("plugin.minecraft.player_head","Player Head","true","minecraft:player_head",0u64) }
+    if i == 19u64 { return ("plugin.minecraft.item_storage","Item Storage","true","minecraft:chest",5u64) }
+    if i == 20u64 { return ("plugin.minecraft.mob_spawner","Mob Spawner","true","minecraft:spawner",0u64) }
+    if i == 21u64 { return ("plugin.minecraft.waxed","Waxed State","true","minecraft:honeycomb",0u64) }
+    if i == 22u64 { return ("plugin.minecraft.zombie_villager","Zombie Villager Conversion","true","minecraft:rotten_flesh",0u64) }
+    if i == 23u64 { return ("plugin.minecraft.beehive","Beehive","true","minecraft:beehive",0u64) }
+    if i == 24u64 { return ("plugin.minecraft.note_block","Note Block","true","minecraft:note_block",0u64) }
+    if i == 25u64 { return ("plugin.minecraft.tnt_stability","TNT Stability","true","minecraft:tnt",0u64) }
+    if i == 26u64 { return ("plugin.minecraft.entity_health","Entity Health","true","minecraft:golden_apple",3u64) }
+    if i == 27u64 { return ("plugin.minecraft.entity_armor","Entity Armor","true","minecraft:iron_chestplate",1u64) }
+    if i == 28u64 { return ("plugin.minecraft.armor_stand","Armor Stand","true","minecraft:armor_stand",0u64) }
+    if i == 29u64 { return ("plugin.minecraft.item_frame","Item Frame","true","minecraft:item_frame",0u64) }
+    if i == 30u64 { return ("plugin.minecraft.animal_owner","Animal Owner","true","minecraft:lead",0u64) }
+    if i == 31u64 { return ("plugin.minecraft.mob_growth","Mob Growth","true","minecraft:wheat",0u64) }
+    if i == 32u64 { return ("plugin.minecraft.mob_breeding","Mob Breeding","true","minecraft:wheat",0u64) }
+    if i == 33u64 { return ("plugin.minecraft.horse_stats","Horse Stats","true","minecraft:saddle",0u64) }
+    if i == 34u64 { return ("plugin.minecraft.villager_profession","Villager Profession","true","minecraft:emerald",0u64) }
+    if i == 35u64 { return ("plugin.minecraft.next_entity_drop","Next Entity Drop","true","minecraft:egg",0u64) }
+    if i == 36u64 { return ("plugin.minecraft.villager_restock","Villager Restock","false","minecraft:emerald",0u64) }
+    if i == 37u64 { return ("plugin.minecraft.potion_effects","Entity Effects","true","minecraft:potion",1u64) }
+    if i == 38u64 { return ("plugin.minecraft.painting","Painting","true","minecraft:painting",0u64) }
+    if i == 39u64 { return ("plugin.minecraft.pet_armor","Pet Armor","show_damageable","minecraft:wolf_armor",0u64) }
+    if i == 40u64 { return ("plugin.minecraft.item_tooltip","Item Description","true","minecraft:paper",0u64) }
+    if i == 41u64 { return ("plugin.minecraft.sulfur_cube","Sulfur Cube","true","minecraft:sulfur",0u64) }
+    if i == 42u64 { return ("plugin.jade_access.block","Block Details","true","minecraft:book",0u64) }
+    if i == 43u64 { return ("plugin.jade_access.entity","Entity Details","true","minecraft:book",0u64) }
+    if i == 44u64 { return ("plugin.jade_access.npc_description","NPC Description","true","minecraft:name_tag",0u64) }
+    if i == 45u64 { return ("plugin.jade_access.entity_variant","Entity Variant","true","minecraft:blue_egg",0u64) }
+    if i == 46u64 { return ("plugin.jade_access.held_item","Entity Held Item","true","minecraft:diamond_sword",0u64) }
+    if i == 47u64 { return ("plugin.jade_access.sign","Sign Content","true","minecraft:oak_sign",0u64) }
+    ("","","","",0u64)
+}
+priv fn card_matches(i: u64,label: str,q: str) -> bool needs { marrow.Assets } {
+    if cfg_label_matches(label,q) { return true }
+    if i == 1u64 { return cfg_label_matches("Special IDs",q) }
+    if i == 3u64 { return cfg_label_matches("Relative Coordinates",q) }
+    if i == 7u64 { return cfg_label_matches("Effective Tool",q) || cfg_label_matches("Start in New Line",q) || cfg_label_matches("Show Unbreakable",q) || cfg_label_matches("Show in Creative Mode",q) }
+    if i == 19u64 { return cfg_label_matches("Normal Amount",q) || cfg_label_matches("Detailed Amount",q) || cfg_label_matches("Show Name Threshold",q) || cfg_label_matches("Items per Line",q) || cfg_label_matches("Sort by Count",q) }
+    if i == 26u64 { return cfg_label_matches("Max Health for Render",q) || cfg_label_matches("Icons per Line",q) || cfg_label_matches("Show Fractions",q) }
+    if i == 27u64 { return cfg_label_matches("Max Armors for Render",q) }
+    if i == 37u64 { return cfg_label_matches("Effects Limit",q) }
+    false
+}
+
+priv fn card_children(i: u64,x: f32,y: f32,w: f32,opacity: f32,inert: bool) needs { marrow.Assets, marrow.Ui, marrow.Save, marrow.Input } {
+    if i == 1u64 {
+        let _: f32 = popup_bool("plugin.jade.registry_name.special", "false", "Special IDs",x,y+0.0f32,w,opacity,inert)
+    }
+    if i == 3u64 {
+        let _: f32 = popup_bool("plugin.jade.coordinates.rel", "false", "Relative Coordinates",x,y+0.0f32,w,opacity,inert)
+    }
+    if i == 7u64 {
+        let _: f32 = popup_bool("plugin.minecraft.harvest_tool.effective_tool", "true", "Effective Tool",x,y+0.0f32,w,opacity,inert)
+        let _: f32 = popup_bool("plugin.minecraft.harvest_tool.new_line", "false", "Start in New Line",x,y+26.0f32,w,opacity,inert)
+        let _: f32 = popup_bool("plugin.minecraft.harvest_tool.show_unbreakable", "false", "Show Unbreakable",x,y+52.0f32,w,opacity,inert)
+        let _: f32 = popup_bool("plugin.minecraft.harvest_tool.creative", "false", "Show in Creative Mode",x,y+78.0f32,w,opacity,inert)
+    }
+    if i == 19u64 {
+        let _: f32 = popup_slider("plugin.minecraft.item_storage.normal_amount", 9u32, 0u32, 54u32, "Normal Amount",x,y+0.0f32,w,opacity,inert)
+        let _: f32 = popup_slider("plugin.minecraft.item_storage.detailed_amount", 54u32, 0u32, 54u32, "Detailed Amount",x,y+26.0f32,w,opacity,inert)
+        let _: f32 = popup_slider("plugin.minecraft.item_storage.show_name_amount", 5u32, 0u32, 9u32, "Show Name Threshold",x,y+52.0f32,w,opacity,inert)
+        let _: f32 = popup_slider("plugin.minecraft.item_storage.items_per_line", 9u32, 3u32, 27u32, "Items per Line",x,y+78.0f32,w,opacity,inert)
+        let _: f32 = popup_bool("plugin.minecraft.item_storage.sort", "false", "Sort by Count",x,y+104.0f32,w,opacity,inert)
+    }
+    if i == 26u64 {
+        let _: f32 = popup_slider("plugin.minecraft.entity_health.max_for_render", 40u32, 0u32, 200u32, "Max Health for Render",x,y+0.0f32,w,opacity,inert)
+        let _: f32 = popup_slider("plugin.minecraft.entity_health.icons_per_line", 10u32, 5u32, 40u32, "Icons per Line",x,y+26.0f32,w,opacity,inert)
+        let _: f32 = popup_bool("plugin.minecraft.entity_health.show_fractions", "false", "Show Fractions",x,y+52.0f32,w,opacity,inert)
+    }
+    if i == 27u64 {
+        let _: f32 = popup_slider("plugin.minecraft.entity_armor.max_for_render", 20u32, 0u32, 200u32, "Max Armors for Render",x,y+0.0f32,w,opacity,inert)
+    }
+    if i == 37u64 {
+        let _: f32 = popup_slider("plugin.minecraft.potion_effects.limit", 7u32, 1u32, 99u32, "Effects Limit",x,y+0.0f32,w,opacity,inert)
+    }
+}
+
+priv fn card_columns(available: f32) -> u64 {
+    if available >= 520.0f32 { 3u64 } else if available >= 352.0f32 { 2u64 } else { 1u64 }
+}
+priv fn card_section(i: u64) -> u64 {
+    if i < 7u64 { 3u64 } else if i < 26u64 { 4u64 } else if i < 42u64 { 5u64 } else { 6u64 }
+}
+priv fn card_inline(i: u64) -> bool { i != 0u64 && i != 1u64 && i != 39u64 }
+
+priv struct CardLayout {
+    pub sizes: [f32; 8]
+    pub boxes: [marrow.Rect; 48]
+    pub matches: u64
+    pub last: u64
+}
+priv fn card_layout(x: f32,w: f32,cols: u64,q: str,access: bool) -> CardLayout needs { marrow.Assets } {
+    let sizes: [f32; 8] = [0.0f32; 8]
+    let boxes: [marrow.Rect; 48] = [marrow.rect(0.0f32,0.0f32,0.0f32,0.0f32); 48]
+    let cw: f32 = std.f32.floor((w-8.0f32*(cols-1u64).to_f32())/cols.to_f32())
+    let matches: u64 = 0u64
+    let last: u64 = 0u64
+    let top: f32 = 5.0f32
+    for section in 3u64..7u64 {
+        if section == 6u64 && !access { break }
+        let start: f32 = top
+        let row: [u64; 3] = [0u64; 3]
+        let used: u64 = 0u64
+        let rh: f32 = 0.0f32
+        for i in 0u64..49u64 {
+            if i < 48u64 && card_section(i) == section {
+                let (_,label,_,_,_) = card_info(i)
+                if card_matches(i,label,q) {
+                    if top == start { top += 34.0f32 }
+                    row[used] = i
+                    used += 1u64
+                    rh = std.num.max(rh,if card_inline(i) { 42.0f32 } else { 46.0f32 })
+                    matches += 1u64
+                    last = i
+                }
+            }
+            if used == cols || (i == 48u64 && used > 0u64) {
+                for col in 0u64..used { boxes[row[col]] = marrow.rect(x+col.to_f32()*(cw+8.0f32),top,cw,rh) }
+                top += rh+8.0f32
+                rh = 0.0f32
+                used = 0u64
+            }
+        }
+        sizes[section] = top-start
+    }
+    CardLayout { sizes: sizes, boxes: boxes, matches: matches, last: last }
+}
+
+// Card textures use an asymmetric 8/15 vertical border and stretch_inner.
+priv fn card_background(r: marrow.Rect,expand: bool,hover: bool) needs { marrow.Ui } {
+    let base: str = if expand { "card_background_expandable" } else { "card_background" }
+    let suffix: str = if hover { "_hover" } else { "" }
+    let key: u64 = prim.id_hash_full("assets/jade/textures/gui/sprites/${base}${suffix}.png")
+    let sx: [f32; 4] = [0.0f32,8.0f32,16.0f32,24.0f32]
+    let sy: [f32; 4] = [0.0f32,8.0f32,9.0f32,24.0f32]
+    let dx: [f32; 4] = [r.x-7.0f32,r.x+1.0f32,r.x+r.w-1.0f32,r.x+r.w+7.0f32]
+    let dy: [f32; 4] = [r.y-7.0f32,r.y+1.0f32,r.y+r.h-8.0f32,r.y+r.h+7.0f32]
+    for i in 0u64..3u64 {
+        for j in 0u64..3u64 {
+            let src: marrow.Rect = marrow.rect(sx[i],sy[j],sx[i+1u64]-sx[i],sy[j+1u64]-sy[j])
+            let dst: marrow.Rect = marrow.rect(dx[i],dy[j],dx[i+1u64]-dx[i],dy[j+1u64]-dy[j])
+            let _: bool = marrow.Ui.sprite(key,src,dst,0xFFFFFFFFu32)
+        }
+    }
+}
+
+priv fn card_inside(r: marrow.Rect,x: f32,y: f32) -> bool {
+    x >= r.x && x < r.x+r.w && y >= r.y && y < r.y+r.h
+}
+priv fn card_bleed(r: marrow.Rect) -> marrow.Rect {
+    marrow.rect(r.x-3.0f32,r.y-3.0f32,r.w+6.0f32,r.h+6.0f32)
+}
+priv fn card_panel(r: marrow.Rect,left: f32,w: f32,view: f32,n: u64) -> marrow.Rect {
+    let width: f32 = std.num.min(w,std.num.max(r.w,220.0f32))
+    let height: f32 = 6.0f32+26.0f32*n.to_f32()
+    marrow.rect(std.num.clamp(r.x,left,left+w-width),std.num.min(r.y+r.h+6.0f32,std.num.max(0.0f32,view-height)),width,height)
+}
+priv fn card_keep(r: marrow.Rect,p: marrow.Rect,x: f32,y: f32) -> bool {
+    let b: marrow.Rect = card_bleed(r)
+    if card_inside(b,x,y) || card_inside(p,x,y) { return true }
+    if x < std.num.min(b.x,p.x) || x >= std.num.max(b.x+b.w,p.x+p.w) { return false }
+    (y >= b.y+b.h && y < p.y) || (y >= p.y+p.h && y < b.y)
+}
+priv fn card_switch(key: str,label: str,value: str,r: marrow.Rect,blocked: bool) needs { marrow.Ui, marrow.Save } {
+    let hit: marrow.Interaction = if blocked { marrow.interaction_none() } else { marrow.Ui.sense("jade.config.${key}",marrow.UiRole.Button,label,r) }
+    let on: bool = value == "true"
+    if hit.clicked { cfg_draft_set(key,if on { "false" } else { "true" }) }
+    let mode: str = if on != hit.clicked { "on" } else { "off" }
+    let state: str = if hit.held { "pressed" } else if hit.hovered { "hovered" } else if hit.focused { "focused" } else { "normal" }
+    let sprite: u64 = prim.id_hash_full("assets/jade/textures/gui/sprites/toggle/${mode}_${state}.png")
+    let _: bool = marrow.Ui.sprite(sprite,marrow.rect(0.0f32,0.0f32,29.0f32,17.0f32),r,0xFFFFFFFFu32)
+}
+
+priv fn card_cycle(i: u64,key: str,value: str,r: marrow.Rect,blocked: bool) needs { marrow.Assets, marrow.Ui, marrow.Input, marrow.Save } {
+    let choices: [str; 3] = ["on","off","smaller"]
+    let labels: [str; 3] = ["On","Off","Smaller"]
+    if i == 1u64 { choices = ["off","on",""]; labels = ["Off","On",""] }
+    if i == 39u64 {
+        choices = ["off","show_all","show_damageable"]
+        labels = [tr("tooltip.jade.state_off","Off"),tr("config.jade.plugin_minecraft.pet_armor_show_all","Show All"),tr("config.jade.plugin_minecraft.pet_armor_show_damageable","Show Damageable")]
+    }
+    let n: u64 = if i == 1u64 { 2u64 } else { 3u64 }
+    let caption: str = cfg_choice_label(value,choices[0u64..n],labels[0u64..n])
+    if cfg_button_inner("jade.config.${key}",caption,r,cfg_choice_color(value),blocked) {
+        cfg_draft_set(key,choices[cfg_cycle_index(value,choices[0u64..n],marrow.Input.mods_mask())].clone())
+    }
+}
+
+priv fn card_caption(id: str,label: str,r: marrow.Rect,inline_row: bool) needs { marrow.Ui } {
+    let raw: [u8] = label
+    let first: u64 = profile_line_end(raw,0u64,r.w)
+    let mid: f32 = r.y+std.f32.floor(r.h*0.5f32)
+    let split: bool = inline_row && first > 0u64 && first < raw.len()
+    let top: f32 = if !inline_row { r.y+4.0f32 } else if split { mid-9.0f32 } else { mid-4.0f32 }
+    marrow.Ui.push_clip(r)
+    if split {
+        text("${id}.a",decode(raw[0u64..first]),r.x,top,0xFFFFFFFFu32,marrow.GLYPH_FLAG_SHADOW)
+        text("${id}.b",decode(raw[first..raw.len()]).trim(),r.x,top+9.0f32,0xFFFFFFFFu32,marrow.GLYPH_FLAG_SHADOW)
+    } else { text(id,label,r.x,top,0xFFFFFFFFu32,marrow.GLYPH_FLAG_SHADOW) }
+    marrow.Ui.pop_clip()
+}
+
+priv fn card_draw(i: u64,r: marrow.Rect,blocked: bool,view: f32) -> bool needs { marrow.Assets, marrow.Ui, marrow.Input, marrow.Save } {
+    let (key,title,fallback,icon,children) = card_info(i)
+    let (mx,my) = marrow.Input.mouse_pos()
+    let hovered: bool = !blocked && my >= 0.0f32 && my < view && card_inside(card_bleed(r),mx,my)
+    card_background(r,children > 0u64,hovered)
+    let inline_row: bool = card_inline(i)
+    let middle: f32 = r.y+std.f32.floor(r.h*0.5f32)
+    let widget: marrow.Rect = if inline_row { marrow.rect(r.x+r.w-33.0f32,middle-8.0f32,29.0f32,17.0f32) } else { marrow.rect(r.x+4.0f32,r.y+r.h-22.0f32,r.w-8.0f32,20.0f32) }
+    let value: str = cfg_draft(key,fallback)
+    let label: str = cfg_local_label(title)
+    let bounds: marrow.Rect = marrow.rect(r.x+26.0f32,r.y,r.w-(if inline_row { 63.0f32 } else { 34.0f32 }),r.h)
+    card_caption("jade.card.${i}",label,bounds,inline_row)
+    if hovered && mx < bounds.x+marrow.Ui.measure_text(label,0u8,1.0f32,0u8) { cfg_help(key,title,"",bounds) }
+    let item: marrow.ItemView = marrow.item_view_empty()
+    item.id = icon.clone()
+    item.count = 1u32
+    item.glint = i == 5u64
+    if i == 37u64 || i == 5u64 {
+        let patch: str = if i == 37u64 { "{\"minecraft:potion_contents\":{\"potion\":\"minecraft:healing\"}}" } else { "{\"minecraft:enchantment_glint_override\":true}" }
+        let meta: u32 = marrow.Ui.component_intern_snbt_client(0u32,marrow.SNBT_ITEM_COMPONENTS,patch)
+        if meta != marrow.META_ID_INVALID && meta != 0u32 {
+            item.key = marrow.stack_handle_icon_key(marrow.StackHandle { key: resource.key_from_bits(prim.id_hash_full(icon)), amount: 1i64, aux_val: meta.to_u64() })
+        }
+    }
+    jade_item_icon("jade.card.icon.${i}",item,marrow.rect(r.x+4.0f32,if inline_row { middle-8.0f32 } else { r.y+1.0f32 },16.0f32,16.0f32))
+    if inline_row { card_switch(key,label,value,widget,blocked) }
+    else {
+        if !blocked { cfg_help(key,title,value,widget) }
+        card_cycle(i,key,value,widget,blocked)
+    }
+    if children == 0u64 { return false }
+    let arrow: marrow.Rect = marrow.rect(r.x+std.f32.floor((r.w-15.0f32)*0.5f32),r.y+r.h-14.0f32,15.0f32,15.0f32)
+    let _: bool = marrow.Ui.sprite(prim.id_hash_full("assets/jade/textures/gui/sprites/card_arrow.png"),marrow.rect(0.0f32,0.0f32,15.0f32,15.0f32),arrow,0xFFFFFFFFu32)
+    hovered && !card_inside(widget,mx,my)
+}
+
+priv fn card_stamp(raw: str) -> u64 {
+    let b: [u8] = raw
+    if b.len() > 16u64 { return 0u64 }
+    let n: u64 = 0u64
+    for i in 0u64..b.len() {
+        if b[i] < '0' || b[i] > '9' { return 0u64 }
+        n = n*10u64+(b[i]-'0').to_u64()
+    }
+    n
+}
+priv fn card_index(key: str) -> u64 needs { marrow.Save } {
+    bounded_uint(marrow.Save.cfg_get(key,"48"),48u32,0u32,48u32).to_u64()
+}
+priv fn card_reset() needs { marrow.Save } {
+    marrow.Save.cfg_set("__jade_config.fading","48")
+    marrow.Save.cfg_set("__jade_config.expanded","48")
+    marrow.Save.cfg_set("__jade_config.pending","48")
+    marrow.Save.cfg_set("__jade_config.sticky","false")
+    marrow.Save.cfg_set("__jade_config.card_down","true")
+}
+priv fn card_open(i: u64,now: u64,sticky: bool) needs { marrow.Save } {
+    let previous: u64 = card_index("__jade_config.expanded")
+    if i == 48u64 && previous < 48u64 {
+        let start: u64 = card_stamp(marrow.Save.cfg_get("__jade_config.opened","0"))
+        let duration: u64 = if start > now { 0u64 } else { std.num.min(100u64,now-start) }
+        let until: u64 = now+duration
+        marrow.Save.cfg_set("__jade_config.fading","${previous}")
+        marrow.Save.cfg_set("__jade_config.fade_end","${until}")
+    } else { marrow.Save.cfg_set("__jade_config.fading","48") }
+    marrow.Save.cfg_set("__jade_config.expanded","${i}")
+    marrow.Save.cfg_set("__jade_config.opened","${now}")
+    marrow.Save.cfg_set("__jade_config.sticky",if sticky { "true" } else { "false" })
+}
+priv fn card_shifted(layout: CardLayout,i: u64,scroll: f32) -> marrow.Rect {
+    let r: marrow.Rect = layout.boxes[i]
+    marrow.rect(r.x,r.y-scroll,r.w,r.h)
+}
+priv fn card_panel_for(layout: CardLayout,i: u64,scroll: f32,left: f32,w: f32,view: f32) -> marrow.Rect {
+    let (_,_,_,_,n) = card_info(i)
+    card_panel(card_shifted(layout,i,scroll),left,w,view,n)
+}
+priv fn card_input(layout: CardLayout,scroll: f32,left: f32,w: f32,view: f32,now: u64,changed: bool) -> u64 needs { marrow.Save, marrow.Input } {
+    let (mx,my) = marrow.Input.mouse_pos()
+    let held: bool = (marrow.Input.mouse_buttons() & 1u32) != 0u32
+    let was: bool = marrow.Save.cfg_get("__jade_config.card_down","true") == "true"
+    if was != held { marrow.Save.cfg_set("__jade_config.card_down",if held { "true" } else { "false" }) }
+    if changed {
+        card_reset()
+        if layout.matches == 1u64 {
+            let (_,_,_,_,n) = card_info(layout.last)
+            if n > 0u64 { card_open(layout.last,now,true); return layout.last }
+        }
+        return 48u64
+    }
+    let active: u64 = card_index("__jade_config.expanded")
+    if active < 48u64 {
+        let r: marrow.Rect = card_shifted(layout,active,scroll)
+        let p: marrow.Rect = card_panel_for(layout,active,scroll,left,w,view)
+        let sticky: bool = marrow.Save.cfg_get("__jade_config.sticky","false") == "true"
+        if r.w <= 0.0f32 || (!sticky && !card_keep(r,p,mx,my)) {
+            card_open(48u64,now,false)
+            active = 48u64
+        }
+    }
+    let pending: u64 = card_index("__jade_config.pending")
+    if pending < 48u64 {
+        let start: u64 = card_stamp(marrow.Save.cfg_get("__jade_config.pending_at","0"))
+        let dx: f32 = mx-marrow.cfg_f32("__jade_config.pending_x",mx)
+        let dy: f32 = my-marrow.cfg_f32("__jade_config.pending_y",my)
+        if (held && (std.f32.abs(dx) > 2.0f32 || std.f32.abs(dy) > 2.0f32)) || start > now || layout.boxes[pending].w <= 0.0f32 {
+            marrow.Save.cfg_set("__jade_config.pending","48")
+        } else if now-start >= 120u64 {
+            marrow.Save.cfg_set("__jade_config.pending","48")
+            active = if pending == active { 48u64 } else { pending }
+            card_open(active,now,false)
+        }
+    }
+    active
+}
+
+priv fn cfg_cards(vw: f32,view: f32,query: str,changed: bool) needs { marrow.Core, marrow.Ui, marrow.Save, marrow.Input, marrow.Assets, marrow.WorldRead } {
+    let available: f32 = vw-120.0f32
+    let w: f32 = std.num.min(900.0f32,available-16.0f32)
+    let left: f32 = std.f32.floor((available-w)*0.5f32)
+    let x: f32 = 120.0f32+left
+    let layout: CardLayout = card_layout(x,w,card_columns(available),query,enabled("accessibility.enableAccessibilityPlugin","false"))
+    let height: f32 = 4.0f32
+    for s in 3u64..7u64 { height += layout.sizes[s] }
+    let area: marrow.Rect = marrow.rect(120.0f32,0.0f32,available,view)
+    let offset: f32 = marrow.Ui.scroll_offset("jade.config.options",area,height,view,26.0f32)
+    let scroll: f32 = std.f32.floor(cfg_navigation(layout.sizes,120.0f32,left,w,view,height,offset))
+    let now: u64 = marrow.Core.monotonic_ns()/1000000u64
+    let down: bool = (marrow.Input.mouse_buttons() & 1u32) != 0u32
+    let press: bool = down && marrow.Save.cfg_get("__jade_config.card_down","true") == "false" && !changed
+    let active: u64 = card_input(layout,scroll,x,w,view,now,changed)
+    let (mx,my) = marrow.Input.mouse_pos()
+    let panel: marrow.Rect = if active < 48u64 { card_panel_for(layout,active,scroll,x,w,view) } else { marrow.rect(0.0f32,0.0f32,0.0f32,0.0f32) }
+    let blocked: bool = card_inside(panel,mx,my)
+    marrow.Ui.push_clip(area)
+    let top: f32 = 5.0f32-scroll
+    for s in 3u64..7u64 {
+        if layout.sizes[s] > 0.0f32 {
+            cfg_center("jade.config.heading.${s}",cfg_section_title(s),x,top+6.0f32,w,0xFFFFFFFFu32)
+            top += layout.sizes[s]
+        }
+    }
+    for i in 0u64..48u64 {
+        let r: marrow.Rect = card_shifted(layout,i,scroll)
+        if r.w == 0.0f32 || r.y+r.h < 0.0f32 || r.y > view { continue }
+        if card_draw(i,r,blocked,view) && press {
+            marrow.Save.cfg_set("__jade_config.pending","${i}")
+            marrow.Save.cfg_set("__jade_config.pending_at","${now}")
+            marrow.Save.cfg_set("__jade_config.pending_x","${mx}")
+            marrow.Save.cfg_set("__jade_config.pending_y","${my}")
+        }
+    }
+    let fading: u64 = card_index("__jade_config.fading")
+    let visible: u64 = if active < 48u64 { active } else { fading }
+    if visible < 48u64 {
+        let end: u64 = card_stamp(marrow.Save.cfg_get("__jade_config.fade_end","0"))
+        let opened: u64 = card_stamp(marrow.Save.cfg_get("__jade_config.opened","0"))
+        let inert: bool = active == 48u64
+        let alpha: f32 = card_opacity(now,opened,end,inert)
+        if inert && alpha <= 0.0f32 { marrow.Save.cfg_set("__jade_config.fading","48") }
+        else if alpha > 0.0f32 && layout.boxes[visible].w > 0.0f32 {
+            let p: marrow.Rect = card_panel_for(layout,visible,scroll,x,w,view)
+            let dy: f32 = if inert { 0.0f32 } else { std.f32.floor((alpha-1.0f32)*8.0f32+0.5f32) }
+            let _: bool = nine_patch(prim.id_hash_full("assets/jade/textures/gui/sprites/popup_background.png"),16.0f32,4.0f32,p.x-3.0f32,p.y-3.0f32+dy,p.w+6.0f32,p.h+6.0f32,0xFFFFFF00u32 | alpha_byte(alpha),1.0f32)
+            card_children(visible,p.x,p.y+6.0f32+dy,p.w,alpha,inert)
+        }
+    }
+    if layout.matches == 0u64 { cfg_center("jade.config.empty",tr("gui.jade.no_results","No results :("),x,20.0f32,w,0xFFFFFFFFu32) }
+    marrow.Ui.pop_clip()
+}
+
+test "plugin card breakpoints, capped widths and mixed row heights" {
+    assert card_columns(351.0f32) == 1u64 && card_columns(352.0f32) == 2u64
+    assert card_columns(519.0f32) == 2u64 && card_columns(520.0f32) == 3u64
+    let sim: std.sync.Shared<std.sync.Mutex<marrow.SimState>> = marrow.sim_new()
+    defer { marrow.sim_close(move sim) }
+    provide { marrow.SimHost(sim) } {
+        let grid: CardLayout = card_layout(128.0f32,504.0f32,3u64,"",false)
+        assert grid.matches == 42u64 && grid.sizes[6] == 0.0f32
+        assert grid.boxes[0].w == 162.0f32 && grid.boxes[0].y == 39.0f32
+        assert grid.boxes[2].h == 46.0f32 && grid.boxes[2].x == 468.0f32
+        assert grid.boxes[3].y == 93.0f32 && grid.boxes[3].h == 42.0f32
+        assert grid.sizes[3] == 188.0f32 && grid.boxes[7].y == 227.0f32
+        let wide: CardLayout = card_layout(180.0f32,900.0f32,3u64,"",true)
+        assert wide.matches == 48u64 && wide.boxes[47].w == 294.0f32
+    }
+}
+test "card popup stays within the list and preserves the bridge to its parent" {
+    let r: marrow.Rect = marrow.rect(464.0f32,39.0f32,164.0f32,42.0f32)
+    let p: marrow.Rect = card_panel(r,128.0f32,500.0f32,300.0f32,5u64)
+    assert p.x == 408.0f32 && p.y == 87.0f32 && p.h == 136.0f32
+    assert card_keep(r,p,420.0f32,85.0f32)
+    assert !card_keep(r,p,390.0f32,85.0f32)
+    assert card_panel(r,128.0f32,500.0f32,200.0f32,5u64).y == 64.0f32
+}
+test "card child search opens just its parent and keeps the popup sticky" {
+    let sim: std.sync.Shared<std.sync.Mutex<marrow.SimState>> = marrow.sim_new()
+    defer { marrow.sim_close(move sim) }
+    provide { marrow.SimHost(sim) } {
+        let grid: CardLayout = card_layout(128.0f32,504.0f32,3u64,"Detailed Amount",false)
+        assert grid.matches == 1u64 && grid.last == 19u64
+        assert card_input(grid,0.0f32,128.0f32,504.0f32,300.0f32,500u64,true) == 19u64
+        assert card_input(grid,0.0f32,128.0f32,504.0f32,300.0f32,900u64,false) == 19u64
+        let empty: CardLayout = card_layout(128.0f32,504.0f32,3u64,"zxnohitsxz",false)
+        assert card_input(empty,0.0f32,128.0f32,504.0f32,300.0f32,901u64,true) == 48u64
+    }
+}
+test "plugin card toggles alter only drafts until save and list preference is copied" {
+    let sim: std.sync.Shared<std.sync.Mutex<marrow.SimState>> = marrow.sim_new()
+    defer { marrow.sim_close(move sim) }
+    std.sync.Shared.with_mutex<marrow.SimState, ()>(sim, |mut st: marrow.SimState| {
+        st.viewport_w = 640i32
+        st.viewport_h = 360i32
+        st.current_clip = marrow.rect(0.0f32,0.0f32,640.0f32,360.0f32)
+    })
+    marrow.sim_click(sim,"jade.config.plugin.jade.block_face")
+    provide { marrow.SimHost(sim) } {
+        cfg_page("plugins")
+        cfg_screen()
+        assert cfg_draft("plugin.jade.block_face","false") == "true"
+        assert !enabled("plugin.jade.block_face","false")
+        cfg_copy_page("plugins",true)
+        assert enabled("plugin.jade.block_face","false")
+        cfg_page("mod")
+        cfg_draft_set("accessibility.alwaysListMode","true")
+        cfg_copy_page("mod",true)
+        assert enabled("accessibility.alwaysListMode","false")
+    }
+}
+test "expansion waits 120ms and rejects a dragged press" {
+    let sim: std.sync.Shared<std.sync.Mutex<marrow.SimState>> = marrow.sim_new()
+    defer { marrow.sim_close(move sim) }
+    std.sync.Shared.with_mutex<marrow.SimState, ()>(sim, |mut st: marrow.SimState| {
+        st.pointer_x = 320.0f32
+        st.pointer_y = 44.0f32
+        st.mouse_buttons = 1u32
+    })
+    provide { marrow.SimHost(sim) } {
+        let grid: CardLayout = card_layout(128.0f32,504.0f32,3u64,"",false)
+        card_reset()
+        marrow.Save.cfg_set("__jade_config.pending","1")
+        marrow.Save.cfg_set("__jade_config.pending_at","80")
+        marrow.Save.cfg_set("__jade_config.pending_x","314")
+        assert card_input(grid,0.0f32,128.0f32,504.0f32,300.0f32,150u64,false) == 48u64
+        assert card_index("__jade_config.pending") == 48u64
+        marrow.Save.cfg_set("__jade_config.pending","1")
+        marrow.Save.cfg_set("__jade_config.pending_x","320")
+        assert card_input(grid,0.0f32,128.0f32,504.0f32,300.0f32,199u64,false) == 48u64
+        assert card_input(grid,0.0f32,128.0f32,504.0f32,300.0f32,200u64,false) == 1u64
+    }
+}
+
+priv fn card_opacity(now: u64,opened: u64,end: u64,inert: bool) -> f32 {
+    if inert { return if end <= now { 0.0f32 } else { std.num.min(1.0f32,(end-now).to_f32()/100.0f32) } }
+    if opened > now { 1.0f32 } else { std.num.min(1.0f32,(now-opened).to_f32()/100.0f32) }
+}
+test "secondary popup fades back from its actual opacity and ignores clicks when closing" {
+    assert card_opacity(120u64,100u64,0u64,false) == 0.2f32
+    assert card_opacity(270u64,100u64,0u64,false) == 1.0f32
+    let sim: std.sync.Shared<std.sync.Mutex<marrow.SimState>> = marrow.sim_new()
+    defer { marrow.sim_close(move sim) }
+    marrow.sim_click(sim,"jade.config.plugin.jade.registry_name.special")
+    provide { marrow.SimHost(sim) } {
+        card_open(1u64,100u64,false)
+        card_open(48u64,140u64,false)
+        let end: u64 = card_stamp(marrow.Save.cfg_get("__jade_config.fade_end","0"))
+        assert end == 180u64 && card_opacity(150u64,140u64,end,true) == 0.3f32
+        card_children(1u64,120.0f32,50.0f32,220.0f32,0.3f32,true)
+        assert cfg_draft("plugin.jade.registry_name.special","false") == "false"
+        assert card_opacity(180u64,140u64,end,true) == 0.0f32
+    }
 }
