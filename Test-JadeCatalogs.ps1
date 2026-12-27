@@ -17,6 +17,40 @@ foreach ($row in $rows) {
     if (!$source.Contains('profile_copy_setting(src, dst, ' + $pair + ')')) { throw "Missing or inconsistent profile default for $key" }
 }
 Write-Host "Verified draft and profile defaults for $($rows.Count) declarative settings"
+# Card layout has distinct controls, but must use exactly the same keys,
+# captions, bounds, defaults and secondary order as the list.
+$listRows = [regex]::Matches($source, 'h \+= cfg_(bool|int_slider|cycle)\("plugin\.([^"]+)", (.+?), x, y \+ h,')
+$cards = [regex]::Matches($source, 'if i == (\d+)u64 \{ return \("plugin\.([^"]+)","([^"]+)","([^"]+)","minecraft:([^"]+)",(\d+)u64\) \}')
+$children = [regex]::Matches($source, 'let _: f32 = popup_(bool|slider)\("plugin\.([^"]+)", (.+?),x,y\+(\d+)\.0f32,w,opacity,inert\)')
+$primary = 0
+$secondary = 0
+$remaining = 0
+foreach ($row in $listRows) {
+    $path = $row.Groups[2].Value
+    $argsText = $row.Groups[3].Value
+    if ($path.Split('.').Length -eq 2) {
+        if ($remaining -ne 0 -or $primary -ge $cards.Count) { throw "Card count mismatch at $path" }
+        $card = $cards[$primary]
+        $label = $card.Groups[3].Value
+        $default = $card.Groups[4].Value
+        if ([int]$card.Groups[1].Value -ne $primary -or $card.Groups[2].Value -cne $path -or
+            ($argsText -creplace ', choices, labels$','') -cne ('"' + $default + '", "' + $label + '"')) { throw "Card mismatch at $path" }
+        $parent = $path
+        $remaining = [int]$card.Groups[6].Value
+        $offset = 0
+        $primary++
+    } else {
+        if ($remaining -le 0 -or !$path.StartsWith($parent + '.') -or $secondary -ge $children.Count) { throw "Wrong parent for $path" }
+        $child = $children[$secondary]
+        if ($child.Groups[2].Value -cne $path -or $child.Groups[3].Value -cne $argsText -or
+            [int]$child.Groups[4].Value -ne $offset -or $child.Groups[1].Value -cne ($row.Groups[1].Value -replace '^int_','')) { throw "Popup mismatch at $path" }
+        $offset += 26
+        $secondary++
+        $remaining--
+    }
+}
+if (!$primary -or $primary -ne $cards.Count -or $secondary -ne $children.Count -or $remaining) { throw 'Incomplete card catalog' }
+Write-Host "Verified $primary primary and $secondary secondary plugin controls"
 function Read-JadeJson($Entry) {
     $reader = [IO.StreamReader]::new($Entry.Open())
     try { $reader.ReadToEnd() | ConvertFrom-Json } finally { $reader.Dispose() }
