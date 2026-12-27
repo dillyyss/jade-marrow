@@ -1,3 +1,18 @@
+# v0.0.49 parity status — private protocol v20
+
+Estimated overall progress is about 65/100. This is a planning estimate using judgment for partial work. The weights are not upstream metrics.
+
+| Area | Estimated points | Remaining work |
+| --- | ---: | --- |
+| Providers and data fidelity | 34/40 | 56 of 63 have some code. Seven absent, others partial including item components and inventory grouping. |
+| HUD and targeting | 11/15 | Frame timing, fade, liquid picking and layout comparisons. |
+| Settings, controls, localization and accessibility | 11/15 | Card groups, secondary popups, focus traversal, styled text, native reset and narration. |
+| Networking, build and automated checks | 9/10 | Additional permission and invalidation regression cases as providers land. |
+| External integrations | 0/5 | Marrow JEI and provider interoperability. |
+| Live acceptance | 0/15 | Full upstream comparison in-world and multiplayer, including server fallback and permission changes. Startup alone receives no credit. |
+
+The first four scores are estimates of implementation maturity. Revisit them against the source audit and recorded comparisons before claiming completion.
+
 # v0.0.48 parity status — private protocol v20
 
 Filtered category navigation and search field rendering added. Provider coverage remains 56/63 including partials. Card layout, focus traversal, native key reset and in-world comparisons remain open.

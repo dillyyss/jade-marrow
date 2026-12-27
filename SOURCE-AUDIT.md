@@ -1,5 +1,9 @@
 # Jade source audit
 
+## v0.0.49
+
+Compared BaseOptionsScreen.keyPressed and extractRenderState, OptionsList.getRowWidth, Entry.getTextX and getWidgetZone, OptionsNav.Entry and OptionValue.getDescriptionOnShift. Added Ctrl+F, printable key focus outside profiles, centered capped list rows, overflow title tooltips and Shift IDs. Profile names keep ordinary typing. Remaining differences include automatic focus outside a profile edit, gray ID styling, keyboard traversal, card groups, popups and smooth scrolling.
+
 ## v0.0.48
 
 Compared BaseOptionsScreen, OptionsNav and OptionsList. Measure visible sections before drawing, use 18-pixel navigation entries and 26-pixel list rows. Remaining differences include card groups, smooth scrolling, overlong title tooltips and keyboard focus.

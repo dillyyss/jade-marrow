@@ -1,3 +1,7 @@
+# Jade for Marrow v0.0.49 development preview
+
+Adds Ctrl+F search, typing to focus on mod and plugin pages, capped list widths, clipped title tooltips and plugin IDs on Shift. Requires Marrow 0.3.15 and matching protocol v20 peers for server features. Live comparison pending.
+
 # Jade for Marrow v0.0.48 development preview
 
 Adds filtered category navigation, original settings textures, localized profile prompts and Unicode-aware edit limits. Requires Marrow 0.3.15 and matching protocol v20 peers for server providers. In-world checks pending.

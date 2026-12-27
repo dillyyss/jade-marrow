@@ -2673,10 +2673,12 @@ priv fn cfg_label_matches(label: str, query: str) -> bool needs { marrow.Assets 
 }
 
 priv fn cfg_row_label(key: str, label: str, x: f32, y: f32, w: f32) needs { marrow.Assets, marrow.Ui, marrow.Input } {
-    cfg_help(key,label,"",marrow.rect(x,y,w-104.0f32,20.0f32))
+    let title: str = cfg_local_label(label)
+    let title_w: f32 = std.num.min(w-120.0f32,marrow.Ui.measure_text(title,0u8,1.0f32,marrow.GLYPH_FLAG_SHADOW))
+    cfg_help(key,label,"",marrow.rect(x+10.0f32,y-3.0f32,title_w,26.0f32))
     // Clip long labels so the original right-aligned option button stays usable.
     marrow.Ui.push_clip(marrow.rect(x, y, std.num.max(1.0f32, w - 110.0f32), 20.0f32))
-    text("jade.config.label.${key}", cfg_local_label(label), x + 4.0f32, y + 6.0f32, 0xFFFFFFFFu32, marrow.GLYPH_FLAG_SHADOW)
+    text("jade.config.label.${key}", title, x + 10.0f32, y + 6.0f32, 0xFFFFFFFFu32, marrow.GLYPH_FLAG_SHADOW)
     marrow.Ui.pop_clip()
 }
 priv fn cfg_cycle(key: str, fallback: str, label: str, choices: [str], labels: [str], x: f32, y: f32, w: f32, query: str, draw: bool) -> f32 needs { marrow.Assets, marrow.Ui, marrow.Save, marrow.Input } {
@@ -2685,7 +2687,7 @@ priv fn cfg_cycle(key: str, fallback: str, label: str, choices: [str], labels: [
         let value: str = cfg_draft(key, fallback)
         let shown: str = cfg_choice_label(value, choices, labels)
         cfg_row_label(key, label, x, y, w)
-        let button: marrow.Rect = marrow.rect(x + w - 104.0f32, y, 100.0f32, 20.0f32)
+        let button: marrow.Rect = marrow.rect(x + w - 110.0f32, y, 100.0f32, 20.0f32)
         if value != "true" && value != "false" { cfg_help(key,label,value,button) }
         if cfg_button("jade.config.${key}", shown, button, cfg_choice_color(value)) {
             cfg_draft_set(key, choices[cfg_cycle_index(value, choices, marrow.Input.mods_mask())].clone())
@@ -2702,7 +2704,7 @@ priv fn cfg_slider(key: str, fallback: f32, label: str, x: f32, y: f32, w: f32, 
     if !cfg_label_matches(label, query) { return 0.0f32 }
     if draw {
         let val: f32 = std.num.clamp(marrow.cfg_f32(cfg_draft_key(key), fallback), 0.0f32, 1.0f32)
-        let r: marrow.Rect = marrow.rect(x + w - 104.0f32, y, 100.0f32, 20.0f32)
+        let r: marrow.Rect = marrow.rect(x + w - 110.0f32, y, 100.0f32, 20.0f32)
         cfg_row_label(key, label, x, y, w)
         plate(r, 0x000000FFu32)
         plate(marrow.rect(r.x + 1.0f32, r.y + 1.0f32, 98.0f32, 18.0f32), 0x303030FFu32)
@@ -2735,7 +2737,7 @@ priv fn cfg_int_slider(key: str, fallback: u32, minimum: u32, maximum: u32, labe
     if !cfg_label_matches(label, query) { return 0.0f32 }
     if draw {
         let val: u32 = bounded_uint(cfg_draft(key, "${fallback}"), fallback, minimum, maximum)
-        let r: marrow.Rect = marrow.rect(x + w - 104.0f32, y, 100.0f32, 20.0f32)
+        let r: marrow.Rect = marrow.rect(x + w - 110.0f32, y, 100.0f32, 20.0f32)
         cfg_row_label(key, label, x, y, w)
         plate(r, 0x000000FFu32)
         plate(marrow.rect(r.x + 1.0f32, r.y + 1.0f32, 98.0f32, 18.0f32), 0x303030FFu32)
@@ -2753,7 +2755,7 @@ priv fn cfg_scale_slider(x: f32, y: f32, w: f32, query: str, draw: bool) -> f32 
     if draw {
         let key: str = "overlay.overlayScale"
         let val: f32 = std.num.clamp(marrow.cfg_f32(cfg_draft_key(key), 1.0f32), 0.2f32, 2.0f32)
-        let r: marrow.Rect = marrow.rect(x + w - 104.0f32, y, 100.0f32, 20.0f32)
+        let r: marrow.Rect = marrow.rect(x + w - 110.0f32, y, 100.0f32, 20.0f32)
         cfg_row_label(key, "Display Scale", x, y, w)
         plate(r, 0x000000FFu32)
         plate(marrow.rect(r.x + 1.0f32, r.y + 1.0f32, 98.0f32, 18.0f32), 0x303030FFu32)
@@ -2772,7 +2774,7 @@ priv fn cfg_delay_slider(x: f32, y: f32, w: f32, query: str, draw: bool) -> f32 
     if draw {
         let key: str = "general.displayDelay"
         let val: f32 = std.num.clamp(marrow.cfg_f32(cfg_draft_key(key), 0.0f32), 0.0f32, 2.0f32)
-        let r: marrow.Rect = marrow.rect(x + w - 104.0f32, y, 100.0f32, 20.0f32)
+        let r: marrow.Rect = marrow.rect(x + w - 110.0f32, y, 100.0f32, 20.0f32)
         cfg_row_label(key, "Display Delay", x, y, w)
         plate(r, 0x000000FFu32)
         plate(marrow.rect(r.x + 1.0f32, r.y + 1.0f32, 98.0f32, 18.0f32), 0x303030FFu32)
@@ -2806,7 +2808,7 @@ priv fn cfg_theme_rows(x: f32, y: f32, w: f32, query: str, draw: bool) -> f32 ne
     if cfg_label_matches("Theme", query) {
         if draw {
             cfg_row_label("theme", "Theme", x, y, w)
-            if cfg_button("jade.config.theme", cfg_choice_label(base, choices, labels), marrow.rect(x + w - 104.0f32, y, 100.0f32, 20.0f32), 0xFFFFFFFFu32) {
+            if cfg_button("jade.config.theme", cfg_choice_label(base, choices, labels), marrow.rect(x + w - 110.0f32, y, 100.0f32, 20.0f32), 0xFFFFFFFFu32) {
                 cfg_draft_set("overlay.activeTheme", choices[cfg_cycle_index(base, choices, marrow.Input.mods_mask())].clone())
             }
         }
@@ -2815,7 +2817,7 @@ priv fn cfg_theme_rows(x: f32, y: f32, w: f32, query: str, draw: bool) -> f32 ne
     if cfg_label_matches("Theme Style", query) {
         if draw {
             cfg_row_label("style", "Theme Style", x, y + h, w)
-            let r: marrow.Rect = marrow.rect(x + w - 104.0f32, y + h, 100.0f32, 20.0f32)
+            let r: marrow.Rect = marrow.rect(x + w - 110.0f32, y + h, 100.0f32, 20.0f32)
             if base == "jade:top" { cfg_center("jade.config.style.disabled", tr("jade.unavailable","Unavailable"), r.x, r.y + 6.0f32, r.w, 0xAAAAAAFFu32) }
             else if cfg_button("jade.config.style", if current == base { "Default" } else { "Slim" }, r, 0xFFFFFFFFu32) {
                 cfg_draft_set("overlay.activeTheme", if current == base { "${base}/slim" } else { base })
@@ -2853,7 +2855,7 @@ priv fn cfg_section(section: u64, x: f32, y: f32, w: f32, query: str, draw: bool
         if cfg_label_matches("Overlay Position", query) {
             if draw {
                 cfg_row_label("position", "Overlay Position", x, y + h, w)
-                if cfg_button("jade.config.position", "Adjust...", marrow.rect(x + w - 104.0f32, y + h, 100.0f32, 20.0f32), 0xFFFFFFFFu32) {
+                if cfg_button("jade.config.position", "Adjust...", marrow.rect(x + w - 110.0f32, y + h, 100.0f32, 20.0f32), 0xFFFFFFFFu32) {
                     marrow.Save.cfg_set("__jade_config.adjust", "true")
                     marrow.Save.cfg_set("__jade_config.dragging", "false")
                     // The click that opened this screen must not also select a preset.
@@ -2975,7 +2977,7 @@ priv fn profile_options(x: f32, y: f32, w: f32, query: str, draw: bool) -> f32 n
     if cfg_keywords(profile_label,"",query) {
         if draw {
             cfg_row_label("profile.enabled", profile_label, x, y + h, w)
-            if cfg_button("jade.profile.enabled", if is_enabled { "On" } else { "Off" }, marrow.rect(x + w - 104.0f32, y + h, 100.0f32, 20.0f32), cfg_choice_color(if is_enabled { "on" } else { "off" })) {
+            if cfg_button("jade.profile.enabled", if is_enabled { "On" } else { "Off" }, marrow.rect(x + w - 110.0f32, y + h, 100.0f32, 20.0f32), cfg_choice_color(if is_enabled { "on" } else { "off" })) {
                 marrow.Save.cfg_set("__jade_profile.enabled", if is_enabled { "false" } else { "true" })
                 if is_enabled { marrow.Save.cfg_set("__jade_profile.index", "0") }
             }
@@ -2990,12 +2992,12 @@ priv fn profile_options(x: f32, y: f32, w: f32, query: str, draw: bool) -> f32 n
             if draw {
                 let current: bool = is_enabled && i == profile_draft_index()
                 let row: f32 = y + h
-                let edit_w: f32 = std.num.max(1.0f32, std.num.min(150.0f32, w - 108.0f32))
+                let edit_w: f32 = std.num.max(1.0f32, std.num.min(150.0f32, w - 116.0f32))
                 let color: u32 = if current { 0xFFFF55FFu32 } else if is_enabled { 0xE0E0E0FFu32 } else { 0x808080FFu32 }
-                let edited: str = cfg_edit("jade.profile.name.${i}",name,placeholder,100u32,marrow.rect(x+4.0f32,row,edit_w,20.0f32),is_enabled,false)
+                let edited: str = cfg_edit("jade.profile.name.${i}",name,placeholder,100u32,marrow.rect(x+6.0f32,row,edit_w,20.0f32),is_enabled,false)
                 if is_enabled && edited != name { marrow.Save.cfg_set("__jade_profile.name.${i}",edited) }
-                let use_r: marrow.Rect = marrow.rect(x + w - 104.0f32, row, 48.0f32, 20.0f32)
-                let save_r: marrow.Rect = marrow.rect(x + w - 52.0f32, row, 48.0f32, 20.0f32)
+                let use_r: marrow.Rect = marrow.rect(x + w - 110.0f32, row, 48.0f32, 20.0f32)
+                let save_r: marrow.Rect = marrow.rect(x + w - 58.0f32, row, 48.0f32, 20.0f32)
                 if is_enabled && !current {
                     if cfg_button("jade.profile.use.${i}", "Use", use_r, 0xFFFFFFFFu32) { marrow.Save.cfg_set("__jade_profile.index", "${i}") }
                     if cfg_button("jade.profile.save.${i}", "Save", save_r, 0xFFFFFFFFu32) {
@@ -3250,31 +3252,33 @@ priv fn cfg_screen() needs { marrow.WorldRead, marrow.Assets, marrow.Ui, marrow.
     }
     if page == "profiles" && marrow.Save.cfg_get("__jade_profile.confirm", "false") == "true" { profile_confirm(vw, vh)
         return }
-    let side: f32 = std.num.min(120.0f32, vw * 0.33f32)
+    let side: f32 = 120.0f32
+    cfg_search_focus(page == "profiles")
     let prev: str = marrow.Save.cfg_get("__jade_config.search", "")
     let query: str = cfg_edit("jade.config.search",prev,tr("gui.jade.search.hint","Search..."),32u32,marrow.rect(0.0f32,0.0f32,side,18.0f32),true,true)
     if query != prev {
         marrow.Save.cfg_set("__jade_config.search",query.clone())
         marrow.Ui.set_scroll_offset("jade.config.options",0.0f32)
     }
-    let w: f32 = vw - side - 6.0f32
+    let (left,w) = cfg_list_bounds(vw-side)
+    let row_x: f32 = side+left
     let view: f32 = vh - 32.0f32
-    let scroll_region: marrow.Rect = marrow.rect(side, 0.0f32, w, view)
-    let sizes: [f32; 8] = cfg_measure(page,side,w,query)
+    let scroll_region: marrow.Rect = marrow.rect(side, 0.0f32, vw-side, view)
+    let sizes: [f32; 8] = cfg_measure(page,row_x,w,query)
     let height: f32 = 6.0f32
     for i in 0u64..8u64 { height += sizes[i] }
     let offset: f32 = marrow.Ui.scroll_offset("jade.config.options", scroll_region, height, view, 26.0f32)
-    offset = cfg_navigation(sizes,side,w,view,height,offset)
+    offset = cfg_navigation(sizes,side,left,w,view,height,offset)
     marrow.Ui.push_clip(scroll_region)
     let top: f32 = 3.0f32-offset
     for i in 0u64..8u64 {
         if sizes[i] > 0.0f32 {
-            let _: f32 = cfg_heading(cfg_title(i),side,top,w,"",true)
-            let _: f32 = cfg_body(i,side,top+26.0f32,w,query,true)
+            let _: f32 = cfg_heading(cfg_title(i),row_x,top,w,"",true)
+            let _: f32 = cfg_body(i,row_x,top+26.0f32,w,query,true)
             top += sizes[i]
         }
     }
-    if height <= 6.0f32 { cfg_center("jade.config.empty", tr("gui.jade.no_results", "No results :("), side, 20.0f32, w, 0xFFFFFFFFu32) }
+    if height <= 6.0f32 { cfg_center("jade.config.empty", tr("gui.jade.no_results", "No results :("), row_x, 20.0f32, w, 0xFFFFFFFFu32) }
     marrow.Ui.pop_clip()
     if cfg_button("jade.config.save", "Save & Quit", marrow.rect(vw - 100.0f32, vh - 25.0f32, 90.0f32, 20.0f32), 0xB9F6CAFFu32) {
         if page == "profiles" { profile_commit() } else { cfg_copy_page(page, true) }
@@ -6154,11 +6158,14 @@ priv fn cfg_help(key: str, label: str, value: str, r: marrow.Rect) needs { marro
     let (vw,vh) = marrow.Ui.viewport()
     if my >= vh-32.0f32 { return }
     let base: str = if key == "profile.enabled" { "config.jade.enable_profiles" } else { cfg_label_key(label) }
-    if base.len() == 0u64 { return }
     let desc: str = if value.len() == 0u64 { "${base}_desc" } else { "${base}_${value}_desc" }
-    let pattern: str = tr(desc,"")
-    if pattern.len() == 0u64 || pattern == desc { return }
-    let message: str = cfg_expand_help(pattern)
+    let pattern: str = if base.len() > 0u64 { tr(desc,"") } else { "" }
+    let message: str = if pattern.len() > 0u64 && pattern != desc { cfg_expand_help(pattern) } else { "" }
+    if value.len() == 0u64 && (marrow.Input.mods_mask() & marrow.MOD_SHIFT) != 0u8 {
+        let option: str = cfg_plugin_id(key)
+        if option.len() > 0u64 { message = if message.len() > 0u64 { "${message}\n${option}" } else { option.clone() } }
+    }
+    if message.len() == 0u64 { return }
     let raw: [u8] = message
     let lines: str = ""
     let start: u64 = 0u64
@@ -6643,7 +6650,7 @@ priv fn cfg_measure(page: str,x: f32,w: f32,query: str) -> [f32; 8] needs { marr
     sizes
 }
 
-priv fn cfg_navigation(sizes: [f32; 8],side: f32,w: f32,view: f32,height: f32,offset: f32) -> f32 needs { marrow.WorldRead, marrow.Assets, marrow.Ui, marrow.Input, marrow.Save } {
+priv fn cfg_navigation(sizes: [f32; 8],side: f32,left: f32,w: f32,view: f32,height: f32,offset: f32) -> f32 needs { marrow.WorldRead, marrow.Assets, marrow.Ui, marrow.Input, marrow.Save } {
     if view <= 18.0f32 { return offset }
     let area: marrow.Rect = marrow.rect(0.0f32,18.0f32,side,view-18.0f32)
     let bg: str = if marrow.world_identity_is_connected(marrow.WorldRead.world_identity()) { "inworld_navbar_background.png" } else { "navbar_background.png" }
@@ -6668,12 +6675,15 @@ priv fn cfg_navigation(sizes: [f32; 8],side: f32,w: f32,view: f32,height: f32,of
         if sizes[i] > 0.0f32 {
             let label: str = cfg_local_label(cfg_title(i))
             let hit: marrow.Interaction = marrow.Ui.sense("jade.config.nav.${i}",marrow.UiRole.Button,label,marrow.rect(0.0f32,row,side,18.0f32))
+            if hit.hovered && my >= area.y && my < view && marrow.Ui.measure_text(label,0u8,1.0f32,marrow.GLYPH_FLAG_SHADOW)+10.0f32 > side {
+                marrow.Ui.tooltip("jade.config.nav.tip.${i}",label)
+            }
             if hit.clicked && my >= 18.0f32 && my < view {
                 dest = std.num.min(std.num.max(0.0f32,height-view),start+offset-2.0f32)
                 marrow.Ui.set_scroll_offset("jade.config.options",dest)
                 selected = i
             }
-            if mx >= side && mx < side+w && my >= 0.0f32 && my < view && my >= start && my < start+sizes[i] { selected = i }
+            if mx >= side+left && mx < side+left+w && my >= 0.0f32 && my < view && my >= start && my < start+sizes[i] { selected = i }
             if selected == i { marker = row+4.0f32 }
             text("jade.config.nav.label.${i}",label,10.0f32,row+5.0f32,0xFFFFFFFFu32,marrow.GLYPH_FLAG_SHADOW)
             row += 18.0f32
@@ -6702,5 +6712,82 @@ test "filtered category navigation measures only visible sections and preserves 
         for i in 0u64..8u64 { assert none[i] == 0.0f32 }
         let plugins: [f32; 8] = cfg_measure("plugins",120.0f32,400.0f32,"")
         assert plugins[3] > 26.0f32 && plugins[6] == 0.0f32 && plugins[7] == 0.0f32
+    }
+}
+
+priv fn cfg_list_bounds(available: f32) -> (f32,f32) {
+    let width: f32 = std.num.min(300.0f32,available)
+    (std.f32.floor((available-width)*0.5f32),width)
+}
+
+priv fn cfg_find_shortcut(mods: u8,pressed: bool) -> bool {
+    pressed && (mods & (marrow.MOD_CTRL | marrow.MOD_SHIFT | marrow.MOD_ALT)) == marrow.MOD_CTRL
+}
+
+priv fn cfg_search_focus(profiles: bool) needs { marrow.Ui, marrow.Input } {
+    let mods: u8 = marrow.Input.mods_mask()
+    let focus: bool = cfg_find_shortcut(mods,marrow.Input.key_just_pressed(70u32))
+    // The profile page also has editable names. Never steal their typed input.
+    if !profiles && mods == 0u8 {
+        for key in 48u32..91u32 {
+            if marrow.Input.key_just_pressed(key) { focus = true; break }
+        }
+        if !focus {
+            for key in 320u32..330u32 {
+                if marrow.Input.key_just_pressed(key) { focus = true; break }
+            }
+        }
+    }
+    if focus { marrow.Ui.set_focus(prim.id_hash_full("mod:jade-marrow/jade.config.search")) }
+}
+
+test "OptionsList centers capped rows without narrowing small windows" {
+    let (left,width) = cfg_list_bounds(521.0f32)
+    assert left == 110.0f32 && width == 300.0f32
+    let (x,w) = cfg_list_bounds(200.0f32)
+    assert x == 0.0f32 && w == 200.0f32
+}
+test "BaseOptionsScreen search shortcut excludes shift and alt" {
+    assert cfg_find_shortcut(marrow.MOD_CTRL,true)
+    assert !cfg_find_shortcut(marrow.MOD_CTRL,false)
+    assert !cfg_find_shortcut(marrow.MOD_CTRL | marrow.MOD_SHIFT,true)
+    assert !cfg_find_shortcut(marrow.MOD_CTRL | marrow.MOD_ALT,true)
+    assert !cfg_find_shortcut(0u8,true)
+}
+
+priv fn cfg_plugin_id(key: str) -> str {
+    let raw: [u8] = key
+    if raw.len() < 10u64 || decode(raw[0u64..7u64]) != "plugin." { return "" }
+    for i in 7u64..raw.len() {
+        if raw[i] == 46u8 {
+            if i == 7u64 || i+1u64 == raw.len() { return "" }
+            let domain: str = decode(raw[7u64..i])
+            let path: str = decode(raw[i+1u64..raw.len()])
+            return "${domain}:${path}"
+        }
+    }
+    ""
+}
+
+test "shift descriptions preserve plugin namespaces and secondary option paths" {
+    assert cfg_plugin_id("plugin.jade.registry_name.special") == "jade:registry_name.special"
+    assert cfg_plugin_id("plugin.jade_access.sign") == "jade_access:sign"
+    assert cfg_plugin_id("plugin.minecraft.painting") == "minecraft:painting"
+    assert cfg_plugin_id("profile.enabled") == ""
+    assert cfg_plugin_id("plugin..bad") == ""
+}
+test "typing focuses search without diverting profile names" {
+    let sim: std.sync.Shared<std.sync.Mutex<marrow.SimState>> = marrow.sim_new()
+    defer { marrow.sim_close(move sim) }
+    std.sync.Shared.with_mutex<marrow.SimState, ()>(sim, |mut st: marrow.SimState| {
+        st.screen_meta.owner_mod = "jade-marrow"
+    })
+    marrow.sim_tap_key(sim,65u32)
+    provide { marrow.SimHost(sim) } {
+        cfg_search_focus(true)
+        assert marrow.sim_ui_focused_id(sim) == 0u64
+        cfg_search_focus(false)
+        let edit: marrow.InputResult = marrow.Ui.text_edit("jade.config.search","","",96u32,marrow.rect(12.0f32,6.0f32,90.0f32,12.0f32),marrow.EDIT_FLAG_BORDERLESS)
+        assert edit.focused
     }
 }

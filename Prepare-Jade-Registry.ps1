@@ -3,7 +3,7 @@ param([string]$Sdk = "$env:LOCALAPPDATA\marrow\sdk", [string]$Repository = 'dill
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
 $source = Join-Path $root 'jade_marrow'
-$out = Join-Path $root 'registry-prep-0.0.48'
+$out = Join-Path $root 'registry-prep-0.0.49'
 if ($Repository -notmatch '^[A-Za-z0-9-]+/[A-Za-z0-9_.-]+$' -or $Repository -match '^MarrowMC/') { throw 'Use a community-owned GitHub repository.' }
 if (Test-Path -LiteralPath $out) { throw "Move or remove the old $out folder first; refusing stale release artifacts." }
 & (Join-Path $root 'Build-Jade.ps1') -Sdk $Sdk
@@ -16,7 +16,7 @@ $probe = Join-Path $out 'no-export.clot'
 if ($LASTEXITCODE) { throw 'Registry CLI must support declarative keybinds (Marrow #1010).' }
 $inspection = (& marrow inspect $probe --json | ConvertFrom-Json)
 if (!$inspection.digest_ok -or $inspection.mcnt -ne 9) { throw 'Registry build did not preserve all nine native bindings.' }
-$direct = Join-Path $root 'build/Jade-Marrow-0.0.48-MC26.4.1.clot'
+$direct = Join-Path $root 'build/Jade-Marrow-0.0.49-MC26.4.1.clot'
 function Get-JadeContentBytes([string]$File) {
     $info = (& marrow inspect $File --json | ConvertFrom-Json)
     $section = $info.sections | Where-Object { $_.name -eq 'CONTENT_DEFS' }
@@ -28,7 +28,7 @@ $raw = & marrow pack $staged -o $layerDir --json
 if ($LASTEXITCODE -ne 0) { throw "Source pack failed. $raw" }
 $report = ($raw -join "`n") | ConvertFrom-Json
 if (!$report.ok -or @($report.layers).Count -ne 2) { throw 'Expected exactly one source code and one assets layer.' }
-$version = '0.0.48'
+$version = '0.0.49'
 $tag = "v$version"
 $layers = @()
 foreach ($layer in $report.layers) {
@@ -49,7 +49,7 @@ $entry = [ordered]@{
     permissions=@('Read nearby world','Multiplayer sync','Save mod data','On-screen UI','Keyboard & mouse input','Read mod assets')
     needs_pc_access=$false;
     versions=@([ordered]@{version=$version; mc='26.4.1'; released=[DateTime]::UtcNow.ToString('yyyy-MM-dd');
-        notes='Requires Marrow 0.3.15. Adds filtered settings navigation, original GUI assets and Unicode text limits. Matching private v20 peers required for server data.';
+        notes='Requires Marrow 0.3.15. Adds search shortcuts, centered list rows and Shift plugin identifiers. Matching private v20 peers required for server data.';
         yanked=$false; caps=@('Hud','Render','WorldRead','Input','Save','Assets','Net'); needs_pc_access=$false; layers=$layers})
 }
 # Keep every published version and registry-built platform layer unchanged.

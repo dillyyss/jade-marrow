@@ -1,3 +1,7 @@
+# v0.0.49 checks
+
+197 tests passed on Marrow 0.3.15 and Blood 0.0.23. Both builds retained nine native controls. Verified 74 assets and both release layers. Prism reached atlas creation and closed normally. The known OSHI system report warning 87 recurred. Simulator tests cover typed focus and profile isolation. Compare Ctrl+F, first typed character, Shift over a nested option, long translated sidebar titles and row alignment at narrow and wide GUI scales in Minecraft.
+
 # v0.0.48 checks
 
 Run `./Test-JadeAssets.ps1` for source hashes or add `-Layer path/to/assets.zip` to compare decoded textures, parsed JSON and remaining files. Release preparation checks the packed layer automatically.
