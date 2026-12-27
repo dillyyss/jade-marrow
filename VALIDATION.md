@@ -1,3 +1,9 @@
+# v0.0.50 checks
+
+199 tests passed. Direct and no-export builds retained nine bindings. Verified 202 translation keys and 74 assets. Prism reached atlas creation and exited normally. The recurring OSHI system report warning 87 appeared. No in-world interaction.
+
+Check the home screen in a language with long button titles. Check category, parent and child searches, then change a filtered slider and compare Cancel with Save & Quit. Check that toggling the accessibility plugin still controls its section.
+
 # v0.0.49 checks
 
 197 tests passed on Marrow 0.3.15 and Blood 0.0.23. Both builds retained nine native controls. Verified 74 assets and both release layers. Prism reached atlas creation and closed normally. The known OSHI system report warning 87 recurred. Simulator tests cover typed focus and profile isolation. Compare Ctrl+F, first typed character, Shift over a nested option, long translated sidebar titles and row alignment at narrow and wide GUI scales in Minecraft.

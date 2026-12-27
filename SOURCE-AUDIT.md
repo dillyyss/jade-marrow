@@ -1,5 +1,9 @@
 # Jade source audit
 
+## v0.0.50
+
+Rechecked OptionsList list search, IPluginConfig.isPrimaryKey, PluginsConfigScreen, WailaConfigScreen, HomeConfigScreen and CreditButton. Parent hits reveal descendants. Secondary hits retain parents without revealing unrelated siblings. Home buttons share a width based on the longer translation plus eight pixels, capped by 240 and half the viewport minus 40. Remaining gaps include card mode, keyboard traversal, credit interaction, translated credit rotation, particles and animation. Rechecked ItemCollector and ItemStorageProvider for stable sorting and the zero name threshold. No item format or wire changes.
+
 ## v0.0.49
 
 Compared BaseOptionsScreen.keyPressed and extractRenderState, OptionsList.getRowWidth, Entry.getTextX and getWidgetZone, OptionsNav.Entry and OptionValue.getDescriptionOnShift. Added Ctrl+F, printable key focus outside profiles, centered capped list rows, overflow title tooltips and Shift IDs. Profile names keep ordinary typing. Remaining differences include automatic focus outside a profile edit, gray ID styling, keyboard traversal, card groups, popups and smooth scrolling.

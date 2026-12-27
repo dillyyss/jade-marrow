@@ -1,3 +1,7 @@
+# v0.0.50 settings
+
+Searching Item Storage includes its five child settings. Searching Detailed Amount shows the parent and that child. Category matches reveal all visible entries in the category. The home screen measures both translated settings buttons and keeps the profile icon beside them.
+
 # v0.0.49 settings
 
 Ctrl+F focuses search. Typing letters, digits and keypad digits on the mod and plugin pages also focuses search. Use Ctrl+F on the profiles page to avoid taking input from a name field. Hold Shift over a plugin label to see its identifier.

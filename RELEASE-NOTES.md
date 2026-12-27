@@ -1,3 +1,7 @@
+# Jade for Marrow v0.0.50 development preview
+
+Adds hierarchical list search, upstream option ordering, translated slider labels, home button sizing and author credit styling. Requires Marrow 0.3.15. Private protocol v20 unchanged. In-world comparison pending.
+
 # Jade for Marrow v0.0.49 development preview
 
 Adds Ctrl+F search, typing to focus on mod and plugin pages, capped list widths, clipped title tooltips and plugin IDs on Shift. Requires Marrow 0.3.15 and matching protocol v20 peers for server features. Live comparison pending.

@@ -1,3 +1,16 @@
+# v0.0.50 parity status — private protocol v20
+
+Current standalone implementation estimate is about 81% (65/80). Exclude testing, live acceptance and features requiring another mod. Retain independent integration interfaces in the implementation scope. Provider coverage remains 56/63 including partials.
+
+| Area | Estimated points |
+| --- | ---: |
+| Providers and data fidelity | 34/40 |
+| HUD and targeting | 11/15 |
+| Settings, controls, localization and accessibility | 11/15 |
+| Networking, infrastructure and independent extension support | 9/10 |
+
+These are approximate judgments, not measured parity. The earlier scoring model below is historical. Search hierarchy and screen layout improved without closing a whole category.
+
 # v0.0.49 parity status — private protocol v20
 
 Estimated overall progress is about 65/100. This is a planning estimate using judgment for partial work. The weights are not upstream metrics.
