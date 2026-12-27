@@ -1500,11 +1500,11 @@ priv fn draw_block(v: marrow.PlayerVitals) needs { marrow.Assets, marrow.Core, m
         let shelf: JadeInventory = jade_inventory(v)
         if js_kind(shelf.kind) {
             let hash: u64 = shelf.ids[0u64]
-            let label: str = jade_strip_codes(item_name(hash,0u32),false)
+            let label: str = jade_strip_codes(item_name(hash,shelf.variants[0u64]),false)
             let item_id: str = registry_id(hash,"minecraft:item")
             if item_id.len() > 0u64 && label.len() > 0u64 {
                 icon_id = item_id
-                shelf_icon = marrow.StackHandle { key: resource.key_from_bits(hash), amount: shelf.amounts[0u64].to_i64(), aux_val: 0u64 }
+                shelf_icon = marrow.StackHandle { key: resource.key_from_bits(hash), amount: shelf.amounts[0u64].to_i64(), aux_val: shelf.variants[0u64].to_u64() }
                 show_icon = show_icons()
                 extra_rows[7u64] = label
             }
@@ -1560,7 +1560,7 @@ priv fn draw_block(v: marrow.PlayerVitals) needs { marrow.Assets, marrow.Core, m
     }
     let (x, y, w, h, tx, ty, scale) = panel(speech, spoken, tools, v, id, fluid_registry, title, owner, prefix, value, detail_color, second_prefix, second_value, second_color, show_icon, brew_w, brew_h, if enabled("plugin.jade.block_states", "false") { raw.clone() } else { "" }, (brew || ih > 0.0f32) && collapsed, extra_rows)
     if book_name.len() > 0u64 && !collapsed {
-        ji_icon(book_hash, 1u32, 0u64, tx, ty, scale, true)
+        ji_icon(book_hash, 0u32, 1u32, 0u64, tx, ty, scale, true)
         hud_text("jade.lectern.title", book_name, tx + book_line + 2.0f32, ty, 0xFFFFFFFFu32, marrow.GLYPH_FLAG_SHADOW, scale)
     } else if ih > 0.0f32 && !collapsed { let _ = ji_layout(inv, tx, ty + inventory_y, scale, true) }
     if brew && !collapsed { brewing_draw(fuel, countdown, tx, ty, scale) }
@@ -3813,11 +3813,13 @@ pub struct JadeInventory {
     pub name: JadeLabel
     pub ids: [u64; 54]
     pub amounts: [u32; 54]
+    // Wire values are typed scalars. Only client-local intern IDs reach the renderer.
+    pub variants: [u32; 54]
     pub status: u64
     pub kind: u32
 }
 pub fn ji_empty() -> JadeInventory {
-    JadeInventory { name: jl_empty(), ids: [0u64; 54], amounts: [0u32; 54], status: 0u64, kind: 0u32 }
+    JadeInventory { name: jl_empty(), ids: [0u64; 54], amounts: [0u32; 54], variants: [0u32; 54], status: 0u64, kind: 0u32 }
 }
 pub fn ji_double(k: u32) -> bool { k >= 251u32 && k <= 330u32 }
 pub fn ji_body_len(k: u32) -> u64 { if ji_double(k) { 692u64 } else { 368u64 } }
@@ -3893,6 +3895,34 @@ priv fn ji_access(kind: u32, slots: u32, flags: u32, loot: u32) -> Option<u64> {
     if (flags & marrow.CONTAINER_FLAG_CAN_OPEN) == 0u32 { return .None }
     .Some(0u64)
 }
+// Canonical MCP1 with exactly one present component. No server meta IDs,
+// other components, arbitrary strings or nested data are sent to a peer.
+pub fn ji_patch(code: u32) -> [u8; 52] {
+    let key: str = if code >= 0x1000000u32 { "minecraft:dyed_color" } else { "minecraft:damage" }
+    let bytes: [u8] = key
+    let buf: [u8; 52] = [0u8; 52]
+    wire.put_u32_le(mut buf,0u64,0x3150434Du32)
+    wire.put_u16_le(mut buf,4u64,1u16)
+    wire.put_u32_le(mut buf,8u64,1u32)
+    wire.put_u64_le(mut buf,12u64,prim.id_hash_full(key))
+    wire.put_u16_le(mut buf,20u64,bytes.len().to_u16())
+    wire.put_u32_le(mut buf,24u64,4u32)
+    for i in 0u64..bytes.len() { buf[28u64+i] = bytes[i] }
+    wire.put_u32_le(mut buf,28u64+bytes.len(),code & 0xFFFFFFu32)
+    buf
+}
+pub fn ji_variant(meta: u32) -> Option<u32> needs { marrow.WorldRead } {
+    if meta == 0u32 { return .Some(0u32) }
+    let raw: [u8; 52] = [0u8; 52]
+    let n: i64 = marrow.WorldRead.component_read(meta,0u64,mut raw)
+    if n != 48i64 && n != 52i64 { return .None }
+    let value: u32 = wire.get_u32_le(raw,n.to_u64()-4u64)
+    if value > 0xFFFFFFu32 || (n == 48i64 && value == 0u32) { return .None }
+    let code: u32 = if n == 52i64 { 0x1000000u32 | value } else { value }
+    if ji_patch(code) != raw { return .None }
+    .Some(code)
+}
+
 pub fn ji_read(sender: u32, kind: u32, dim: i32, x: i32, y: i32, z: i32) -> Option<JadeInventory> needs { marrow.WorldRead } {
     let scratch: [u8; 128] = [0u8; 128]
     let .Some(info) = marrow.WorldRead.container_info(dim, x, y, z, sender, mut scratch) else { return .None }
@@ -3916,7 +3946,9 @@ pub fn ji_read(sender: u32, kind: u32, dim: i32, x: i32, y: i32, z: i32) -> Opti
     for i in 0u64..info.slot_count.to_u64() {
         let stack: marrow.StackHandle = marrow.WorldRead.container_slot_get(dim, x, y, z, i.to_u16())
         if marrow.stack_handle_is_empty(stack) { continue }
-        if (stack.aux_val & 0xFFFFFFFFu64) != 0u64 || stack.amount < 1i64 || stack.amount > 99i64 || stack.key.bits == 0u64 { return .None }
+        if stack.amount < 1i64 || stack.amount > 99i64 || stack.key.bits == 0u64 { return .None }
+        let .Some(code) = ji_variant((stack.aux_val & 0xFFFFFFFFu64).to_u32()) else { return .None }
+        inv.variants[i] = code
         inv.ids[i] = stack.key.bits
         inv.amounts[i] = stack.amount.to_u32()
     }
@@ -3928,7 +3960,7 @@ pub fn ji_encode(header: [u8; 44], inv: JadeInventory) -> [u8; 820] {
     let end: u64 = ji_body_len(inv.kind)
     for i in 0u64..((end-44u64)/12u64) {
         wire.put_u64_le(mut out, 44u64 + 12u64 * i, inv.ids[i])
-        wire.put_u32_le(mut out, 52u64 + 12u64 * i, inv.amounts[i])
+        wire.put_u32_le(mut out, 52u64 + 12u64 * i, inv.amounts[i] | (inv.variants[i] << 7u32))
     }
     for j in 0u64..128u64 {
         if j < inv.name.len.to_u64() { out[end+j] = inv.name.bytes[j] }
@@ -3950,7 +3982,10 @@ pub fn ji_decode(src: [u8], kind: u32, status: u64) -> Option<JadeInventory> {
     }
     for i in 0u64..((end-44u64)/12u64) {
         let id: u64 = wire.get_u64_le(src, 44u64 + 12u64 * i)
-        let amount: u32 = wire.get_u32_le(src, 52u64 + 12u64 * i)
+        let packed: u32 = wire.get_u32_le(src, 52u64 + 12u64 * i)
+        let amount: u32 = packed & 127u32
+        if amount == 0u32 && packed != 0u32 { return .None }
+        inv.variants[i] = packed >> 7u32
         if amount > 99u32 || (id == 0u64) != (amount == 0u32) { return .None }
         if amount > 0u32 && (i >= ji_slots(kind).to_u64() || (kind > 8u32 && status != 0u64)) { return .None }
         inv.ids[i] = id
@@ -3968,21 +4003,24 @@ priv fn ji_group(src: JadeInventory, sort: bool) -> JadeInventory {
     for i in 0u64..54u64 {
         if src.ids[i] == 0u64 { continue }
         let j: u64 = 0u64
-        while j < used && out.ids[j] != src.ids[i] { j += 1u64 }
-        if j == used { used += 1u64; out.ids[j] = src.ids[i] }
+        while j < used && (out.ids[j] != src.ids[i] || out.variants[j] != src.variants[i]) { j += 1u64 }
+        if j == used { used += 1u64; out.ids[j] = src.ids[i]; out.variants[j] = src.variants[i] }
         out.amounts[j] += src.amounts[i]
     }
     if sort {
         for i in 1u64..used {
             let j: u64 = i
             let id: u64 = out.ids[i]
+            let variant: u32 = out.variants[i]
             let count: u32 = out.amounts[i]
             while j > 0u64 && out.amounts[j - 1u64] < count {
+                out.variants[j] = out.variants[j - 1u64]
                 out.ids[j] = out.ids[j - 1u64]
                 out.amounts[j] = out.amounts[j - 1u64]
                 j -= 1u64
             }
             out.ids[j] = id
+            out.variants[j] = variant
             out.amounts[j] = count
         }
     }
@@ -4000,11 +4038,12 @@ priv fn ji_progress(status: u64) -> f32 {
     if total == 0u64 { return 0.0f32 }
     std.f32.ceil(22.0f32 * (status & 0xFFFFFFFFu64).to_f32() / total.to_f32())
 }
-priv fn ji_icon(id: u64, amount: u32, index: u64, x: f32, y: f32, scale: f32, small: bool) needs { marrow.Ui, marrow.WorldRead } {
+priv fn ji_icon(id: u64, meta: u32, amount: u32, index: u64, x: f32, y: f32, scale: f32, small: bool) needs { marrow.Ui, marrow.WorldRead } {
     if id == 0u64 { return }
     let stack: marrow.StackHandle = marrow.stack_handle_empty()
     stack.key = resource.key_from_bits(id)
     stack.amount = amount.to_i64()
+    stack.aux_val = meta.to_u64()
     let view: marrow.ItemView = stack_view(stack)
     let size: f32 = if small { 8.0f32 } else { 16.0f32 }
     let flags: u8 = marrow.UI_ITEM_FLAG_EXACT_SIZE | marrow.UI_ITEM_FLAG_NO_DECORATIONS
@@ -4014,7 +4053,7 @@ priv fn ji_icon(id: u64, amount: u32, index: u64, x: f32, y: f32, scale: f32, sm
 priv fn ji_furnace(inv: JadeInventory, x: f32, y: f32, scale: f32) needs { marrow.Ui, marrow.WorldRead } {
     for i in 0u64..3u64 {
         let offset: f32 = if i == 2u64 { 64.0f32 } else { i.to_f32() * 18.0f32 }
-        ji_icon(inv.ids[i], inv.amounts[i], i, x + offset, y, scale, false)
+        ji_icon(inv.ids[i], inv.variants[i], inv.amounts[i], i, x + offset, y, scale, false)
     }
     let arrow_x: f32 = x + 39.0f32
     let _: bool = marrow.Ui.sprite(prim.id_hash_full("assets/jade/textures/gui/sprites/progress_base.png"), marrow.rect(0.0f32, 0.0f32, 22.0f32, 16.0f32), scaled_rect(arrow_x, y + 1.0f32, 22.0f32, 16.0f32, scale), 0xFFFFFFFFu32)
@@ -4055,9 +4094,9 @@ priv fn ji_layout(inv: JadeInventory, x: f32, y: f32, scale: f32, draw: bool) ->
                 let top: f32 = y + (i / cols).to_f32() * 18.0f32
                 let amount: u32 = inv.amounts[i.to_u64()]
                 if camp_kind(inv.kind) {
-                    ji_icon(inv.ids[i.to_u64()], 1u32, i.to_u64(), left, top, scale, false)
+                    ji_icon(inv.ids[i.to_u64()], inv.variants[i.to_u64()], 1u32, i.to_u64(), left, top, scale, false)
                     item_amount(mob_time(amount), i.to_u64(), left, top, scale)
-                } else { ji_icon(inv.ids[i.to_u64()], amount, i.to_u64(), left, top, scale, false) }
+                } else { ji_icon(inv.ids[i.to_u64()], inv.variants[i.to_u64()], amount, i.to_u64(), left, top, scale, false) }
             }
         }
         return (std.num.min(cols, n).to_f32() * 18.0f32, ((n + cols - 1u32) / cols).to_f32() * 18.0f32)
@@ -4070,14 +4109,14 @@ priv fn ji_layout(inv: JadeInventory, x: f32, y: f32, scale: f32, draw: bool) ->
     let width: f32 = 0.0f32
     for i in 0u64..n.to_u64() {
         let amount: u32 = inv.amounts[i]
-        let name: str = jade_plain_label(item_name(inv.ids[i], 0u32))
+        let name: str = jade_plain_label(item_name(inv.ids[i], inv.variants[i]))
         if name.len() == 0u64 { return (0.0f32, 0.0f32) }
         let label: str = "${amount}× ${name}"
         let left: f32 = line + 2.0f32 + padding - marrow.Ui.measure_text("${amount}", 0u8, 1.0f32, flags)
         width = std.num.max(width, left + marrow.Ui.measure_text(label, 0u8, 1.0f32, flags))
         if draw {
             let row: f32 = y + i.to_f32() * line
-            ji_icon(inv.ids[i], amount, i, x, row, scale, true)
+            ji_icon(inv.ids[i], inv.variants[i], amount, i, x, row, scale, true)
             hud_text("jade.storage.row.${i}", label, x + left, row, 0xFFFFFFFFu32, flags, scale)
         }
     }
@@ -5162,7 +5201,7 @@ priv fn ji_speech(inv: JadeInventory) -> str needs { marrow.WorldRead, marrow.As
             break
         }
         let count: u32 = if camp_kind(inv.kind) { 1u32 } else { inv.amounts[i] }
-        words = speech_line(words, ji_stack_words(count, item_name(inv.ids[i], 0u32)))
+        words = speech_line(words, ji_stack_words(count, item_name(inv.ids[i], inv.variants[i])))
         if words.len() > 256u64 { break }
     }
     words
@@ -5560,4 +5599,60 @@ test "paired chest frames validate the final slot, title boundary and grouped co
     assert ji_access(251u32,54u32,open,3u32) == .Some(1u64)
     assert ji_access(251u32,54u32,marrow.CONTAINER_FLAG_CAN_OPEN,0u32) is .None
     assert ji_access(251u32,27u32,open,0u32) is .None
+}
+
+test "component inspection accepts canonical damage and dye scalars only" {
+    let sim: std.sync.Shared<std.sync.Mutex<marrow.SimState>> = marrow.sim_new()
+    defer { marrow.sim_close(move sim) }
+    let damage: [u8; 52] = ji_patch(1234u32)
+    let color: [u8; 52] = ji_patch(0x1123456u32)
+    marrow.sim_set_component_bytes(sim,11u32,0u64,damage[0u64..48u64])
+    marrow.sim_set_component_bytes(sim,12u32,0u64,color)
+    marrow.sim_set_component_bytes(sim,13u32,0u64,damage)
+    damage[8u64] = 2u8
+    marrow.sim_set_component_bytes(sim,14u32,0u64,damage[0u64..48u64])
+    color[22u64] = 1u8
+    marrow.sim_set_component_bytes(sim,15u32,0u64,color)
+    color[22u64] = 0u8
+    color[51u64] = 255u8
+    marrow.sim_set_component_bytes(sim,16u32,0u64,color)
+    color[51u64] = 0u8
+    color[28u64] = 'x'
+    marrow.sim_set_component_bytes(sim,17u32,0u64,color)
+    provide { marrow.SimHost(sim) } {
+        assert ji_variant(0u32) == .Some(0u32)
+        assert ji_variant(11u32) == .Some(1234u32)
+        assert ji_variant(12u32) == .Some(0x1123456u32)
+        for i in 13u32..19u32 { assert ji_variant(i) is .None }
+        assert ji_variant(marrow.META_ID_INVALID) is .None
+    }
+}
+
+test "typed slot components survive grouping sorting and wire without disclosing server handles" {
+    let sim: std.sync.Shared<std.sync.Mutex<marrow.SimState>> = marrow.sim_new()
+    defer { marrow.sim_close(move sim) }
+    let hash: u64 = prim.id_hash_full("minecraft:iron_pickaxe")
+    let stack: marrow.StackHandle = marrow.StackHandle { key: resource.key_from_bits(hash), amount: 1i64, aux_val: 11u64 }
+    let a: [u8; 52] = ji_patch(32u32)
+    let b: [u8; 52] = ji_patch(1u32)
+    marrow.sim_set_component_bytes(sim,11u32,0u64,a[0u64..48u64])
+    marrow.sim_set_component_bytes(sim,12u32,0u64,b[0u64..48u64])
+    marrow.sim_set_container(sim,0i32,2i32,65i32,4i32,27u32,marrow.CONTAINER_FLAG_CAN_OPEN,"")
+    for i in 0u16..3u16 {
+        if i > 0u16 { stack.aux_val = 12u64 }
+        marrow.sim_set_container_slot(sim,0i32,2i32,65i32,4i32,i,stack,"Pickaxe",1i64,true,true)
+    }
+    provide { marrow.SimHost(sim) } {
+        let .Some(inv) = ji_read(1u32,9u32,0i32,2i32,65i32,4i32) else { assert false; return }
+        assert inv.variants[0u64] == 32u32 && inv.variants[2u64] == 1u32
+        let buf: [u8; 820] = ji_encode([0u8; 44],inv)
+        assert ji_decode(buf[0u64..368u64],9u32,0u64) == .Some(inv)
+        assert ji_decode(buf[0u64..368u64],9u32,2u64) is .None
+        let sorted: JadeInventory = ji_group(inv,true)
+        assert sorted.amounts[0u64] == 2u32 && sorted.variants[0u64] == 1u32
+        assert sorted.amounts[1u64] == 1u32 && sorted.variants[1u64] == 32u32
+        assert sorted.ids[2u64] == 0u64
+        wire.put_u32_le(mut buf,88u64,128u32)
+        assert ji_decode(buf[0u64..368u64],9u32,0u64) is .None
+    }
 }

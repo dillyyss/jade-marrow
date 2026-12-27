@@ -1,5 +1,11 @@
 # Jade source audit
 
+## v0.0.41
+
+ItemCollector.ItemDefinition includes item and component patch. The port now groups by both for plain, damaged and dyed stacks, preserving variants through stable count sorting. Compared 26.4.1 Mc264StackSerializer, ComponentInternBridge, Mc264ItemComponents and SDK SimHost handling. ShelfProvider also uses typed variants for the focused name and icon. Other patches remain open. 56/63 including partials.
+
+Reviewed UniversalPlugin, CommonProxy, all three universal extension providers, ItemBERProvider, the three permission-gated providers and JadeClient recipe lookup. See PARITY.md and SDK-REQUESTS.md for the current integration boundaries.
+
 ## v0.0.40
 
 Extended ItemStorageProvider and ObjectNameProvider after comparing CommonProxy's ChestBlock.getContainer(..., true), Minecraft 26.4.1 ChestBlock.getConnectedDirection bytecode and Marrow 0.3.15 Mc264PortBeOps. The SDK checks the partner lock and loot table and supplies combined slot order. Jade also requires both halves in reach, loaded and permitted. 56/63 including partials. All gameplay checks remain open.

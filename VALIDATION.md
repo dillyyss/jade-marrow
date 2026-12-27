@@ -1,3 +1,9 @@
+# v0.0.41 checks
+
+167 automated tests passed on Marrow 0.3.15 and Blood 0.0.23. Catalog checks passed. Direct and no-export builds retained nine native bindings. Both source layers validated locally. Windows startup reached atlas creation and closed normally. A system-report Win32 warning recurred. No world entered.
+
+Use matching v15 builds in the earlier checklists. Compare iron pickaxes with the same and different damage, and leather boots with different dye colors. Check stable grouping across a double chest, a focused shelf, Show Details, narration and sorting. A stack with both damage and dye, stored enchantments or additional components should suppress unsupported previews. Repeat with a locked chest and after changing worlds. Actual client rendering of interned components remains unverified.
+
 # v0.0.40 checks
 
 163 automated tests passed. Direct and no-export builds retained nine native bindings and both local source layers validated. Windows startup reached atlas creation and closed normally after the recurring system report warning. No world entered.

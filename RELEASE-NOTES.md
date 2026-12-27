@@ -1,3 +1,9 @@
+# Jade for Marrow v0.0.41 development preview
+
+Inventory and shelf previews now support stacks with a single damage or dyed color component. Grouping distinguishes different component values. Other patches still suppress the preview. Only typed scalar values cross the wire.
+
+Requires Marrow 0.3.15 and matching private protocol v15 peers for server data. Vanilla and older servers retain local HUD functionality. 167 automated tests passed. Both builds retained nine controls. Windows startup checked. In-world verification remains open.
+
 # Jade for Marrow v0.0.40 development preview
 
 Adds paired chest inventory previews for normal, trapped and copper chests, including grouping across all 54 slots. The server checks both halves before returning data. Inventories with patched stacks remain unsupported.

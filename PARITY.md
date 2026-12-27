@@ -1,11 +1,17 @@
-# v0.0.40 parity status — private protocol v14
+# v0.0.41 parity status — private protocol v15
 
 56/63 addon providers have code, including partial implementations. No gameplay parity percentage is established.
 
-- Paired chest previews use the combined vanilla slot order, title and cross-half grouping. Both halves must pass the checks in NETWORKING.md. Patched stacks remain unsupported. In-world access denial, timing and layout comparisons are pending.
+- Paired chest previews use the combined vanilla slot order, title and cross-half grouping. Both halves must pass the checks in NETWORKING.md. Single-component damage and dyed color now participate in rendering and grouping. Mixed components, potions, stored enchantments and styled names remain open. In-world access denial, timing and layout comparisons are pending.
 - Added NPC descriptions, debug block properties, trial spawner cooldown, wax state and zombie villager conversion. Extended comparator output, entity poses, Adventure tool restrictions and the final mining tick.
 - Test sign and golem icons in each theme. Inline honeycomb composition, styled NPC text, full Java float formatting, animated breaking opacity and sub-tick interpolation remain open. Verify timing, translation, priority, narration and layout with the original client.
 - Remaining work includes the seven providers listed in SOURCE-AUDIT.md, patched stacks, full entity ray selection and third-person fluid misses, animations, configuration controls, narration, recipe integration and external provider support. Client shape clips and Toggle Fluid are implemented. A moving eye can differ from the camera snapshot. The shipped SDK discards vanilla MISS endpoints. See Marrow #1221. The fluid icon uses SDK still texture frame 0 and default fluid tint. Animated and biome-specific rendering remain open.
+
+## Remaining providers
+
+- BlockLootTable, EntityLootTable and CommandBlock need server-enforced permissions and bounded fields. ItemBER needs a component-aware picked render stack. See SDK-REQUESTS.md.
+- FluidStorage and EnergyStorage require real sided tank and energy data. Fluid registry metadata alone cannot provide current amount or capacity. Progress has no default data source in UniversalPlugin. It needs a registered provider. A native extension contract, server authorization, client rendering, settings and integration tests remain implementation work.
+- JEI 0.0.6 has no lookup service. Its two local request keys are mod-scoped. No key injection or config cross-writes are used.
 
 ## Historical v0.0.37 notes
 

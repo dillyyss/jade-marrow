@@ -1,3 +1,11 @@
+# Private Marrow transport v15 (v0.0.41)
+
+Catalog counts stay at 16 and 10. All channels reject v14. Existing permissions, target validation, packet rate and cache expiry remain in effect.
+
+Inventory records preserve the 12-byte stride. The low seven bits of the quantity word carry count 1–99. Empty slots require zero throughout. The upper 25 bits carry a variant. Zero is plain, 1–0xFFFFFF is damage, and 0x1000000–0x1FFFFFF is a 24-bit dyed color with bit 24 set. Campfire timers retain their original full-width field. Focused shelf replies are 49 bytes, with count at 44 and the bounded little-endian variant at 45. Combined chest replies remain at most 820 bytes.
+
+The sender accepts only a byte-for-byte match to a canonical single-entry MCP1 patch for the two keys. No arbitrary patch bytes or server metadata handles are transmitted. After matching a fresh nonce and target the client reconstructs the patch and interns at most 256 distinct variants per world cache. A failed import suppresses the inventory. Plain stacks require no import.
+
 # Private Marrow transport v14 (v0.0.40)
 
 The handshake expects 16 block catalog entries and 10 entity entries. All channels reject v13 peers. Other servers retain the local HUD.

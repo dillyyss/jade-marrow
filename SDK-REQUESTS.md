@@ -1,5 +1,10 @@
 # Marrow 0.3.15 update
 
+- [#1222](https://github.com/MarrowMC/marrow/issues/1222) covers distinct game-master permission predicates, targeted loot fields and bounded command previews. Neither game mode nor client assertions establish authorization.
+- [#1223](https://github.com/MarrowMC/marrow/issues/1223) requests a client picked-stack render handle for decorated pot and skull appearance. A state-level item hash loses the visible components.
+- [#1224](https://github.com/MarrowMC/marrow/issues/1224) requests real-time and game-time DeltaTracker values in HUD callbacks. Retaining the last tooltip, updating opacity and interpolation remain port work.
+- [Marrow JEI 0.0.6](https://github.com/MarrowMC/jei/tree/63ba8eba9fd40143c64bfc1906915703cb716a8e) consumes jei.show_recipes and jei.show_uses via its own Save.cfg_get in hooks.blood. SDK Save.cfg_set prefixes keys per mod. JEI needs to expose its existing recipe and use actions to another mod through an opt-in client service. The SDK already supports service_call. This is an integration gap.
+
 Shipped reads now cover block properties, block destroy progress and restrictions, comparator output, trial cooldown, zombie villager conversion, sign and copper wax state, copper weathering, mannequin description and entity posture. Client clip is integrated. [Marrow #1221](https://github.com/MarrowMC/marrow/issues/1221) tracks the missing vanilla MISS endpoint and interpolated eye snapshot. Client entity candidate selection remains separate implementation work. Earlier requests for these operations are historical.
 
 # Marrow 0.3.14
