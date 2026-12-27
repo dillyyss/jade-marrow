@@ -1,3 +1,7 @@
+# v0.0.45 parity status — private protocol v18
+
+56/63 including partials. Configuration help uses localized text, rebound key labels and plain host tooltips. The reference aqua styling inside key descriptions, card layouts, input navigation, full preview behavior and in-world checks remain open. The accessibility opacity option is saved without adding rendering absent from the reference.
+
 # v0.0.44 parity status — private protocol v18
 
 56/63 providers including partials. Single-component inventory stacks support up to three vanilla enchantments. Four or more, mixed components and custom registries remain open. Manual comparison remains pending.

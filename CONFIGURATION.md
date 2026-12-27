@@ -1,3 +1,9 @@
+# v0.0.45 settings
+
+Hover the setting name for its description or the value for choice-specific help. Show Overlay and Show Details follow the current Controls bindings. Shift-click cycles in reverse. Display Mode follows Hold, Toggle, Lite. Boss Bar Overlap follows No Operation, Hide Boss Bar, Hide Tooltip, Push Down Tooltip.
+
+Text Background Opacity defaults to 0% and is staged, saved and copied with each profile. In the pinned Jade revision its only renderer reference is commented out in SimpleProgressStyle. It does not alter the overall tooltip background.
+
 # v0.0.39 settings
 
 Display Fluids (general.fluidMode) defaults to any. The three choices are none, any and fallback. Fallback retries only after a clean miss without fluids. Numpad 2 turns either enabled mode off and switches None to Any. This native control works while the overlay is hidden, follows the active profile and supports Narrate Keys.

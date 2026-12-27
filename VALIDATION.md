@@ -1,3 +1,9 @@
+# v0.0.45 checks
+
+180 tests passed on Marrow 0.3.15 and Blood 0.0.23. Verified 200 static translation keys and two source layers. Nine native bindings retained. Prism reached texture atlas creation and shut down normally. No world entered.
+
+Compare the config screen at two GUI scales. Rebind Show Overlay, hover Display Mode and its Toggle value, then unbind it and compare the hint. Shift-click Toggle to reach Hold. Click Push Down Tooltip to reach No Operation and Shift-click to return. Check long translated descriptions while scrolling. Change Text Background Opacity, cancel, then save and switch profiles to verify isolation.
+
 # v0.0.44 checks
 
 177 tests passed on Marrow 0.3.15 with Blood 0.0.23. Catalog positions match the 26.4.1 tooltip order tag. Both layers passed validation and nine controls survived packaging. Prism reached atlas creation despite the existing SystemReport Win32 warning and closed normally. No world entered.

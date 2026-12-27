@@ -492,6 +492,7 @@ priv fn profile_copy_settings(src: u32, dst: u32) needs { marrow.Save } {
     profile_copy_setting(src, dst, "accessibility.ttsMode", "toggle")
     profile_copy_setting(src, dst, "accessibility.narrateKeys", "false")
     profile_copy_setting(src, dst, "accessibility.enableTextToSpeech", "false")
+    profile_copy_setting(src, dst, "accessibility.textBackgroundOpacity", "0.0")
     profile_copy_setting(src, dst, "accessibility.flipMainHand", "false")
     profile_copy_setting(src, dst, "accessibility.enableAccessibilityPlugin", "false")
     profile_copy_setting(src, dst, "plugin.jade_access.block", "true")
@@ -2338,6 +2339,7 @@ priv fn cfg_copy_page(page: str, commit: bool) needs { marrow.Save } {
     if page == "mod" {
         cfg_copy("accessibility.ttsMode", "toggle", commit)
         cfg_copy("accessibility.narrateKeys", "false", commit)
+        cfg_copy("accessibility.textBackgroundOpacity", "0.0", commit)
         cfg_copy("accessibility.flipMainHand", "false", commit)
         cfg_copy("accessibility.enableAccessibilityPlugin", "false", commit)
         cfg_copy("general.displayTooltip", "true", commit)
@@ -2523,6 +2525,7 @@ priv fn cfg_label_key(label: str) -> str {
     else if label == "Text to Speech Mode" { key = "config.jade.tts_mode" }
     else if label == "Press" { key = "config.jade.tts_mode_press" }
     else if label == "Narrate Key Binds" { key = "config.jade.narrate_keys" }
+    else if label == "Text Background Opacity" { key = "config.jade.text_background_opacity" }
     else if label == "Flip Position with Main Hand" { key = "config.jade.flip_main_hand" }
     else if label == "Overlay Animation" { key = "config.jade.animation" }
     else if label == "Background Opacity" { key = "config.jade.overlay_alpha" }
@@ -2595,6 +2598,8 @@ priv fn cfg_label_key(label: str) -> str {
     else if label == "Sulfur Cube" { key = "config.jade.plugin_minecraft.sulfur_cube" }
     else if label == "Pet Armor" { key = "config.jade.plugin_minecraft.pet_armor" }
     else if label == "Item Description" { key = "config.jade.plugin_minecraft.item_tooltip" }
+    else if label == "Default" { key = "jade.default" }
+    else if label == "Slim" { key = "jade.slim" }
     else if label == "Dark" { key = "jade.theme.jade.dark" }
     else if label == "Classic" { key = "jade.theme.jade.waila" }
     else if label == "Create" { key = "jade.theme.jade.create" }
@@ -2635,30 +2640,33 @@ priv fn cfg_label_matches(label: str, query: str) -> bool needs { marrow.Assets 
     cfg_keywords(title,tr("${key}_extra_msg",""),query)
 }
 
-priv fn cfg_row_label(key: str, label: str, x: f32, y: f32, w: f32) needs { marrow.Assets, marrow.Ui } {
+priv fn cfg_row_label(key: str, label: str, x: f32, y: f32, w: f32) needs { marrow.Assets, marrow.Ui, marrow.Input } {
+    cfg_help(key,label,"",marrow.rect(x,y,w-104.0f32,20.0f32))
     // Clip long labels so the original right-aligned option button stays usable.
     marrow.Ui.push_clip(marrow.rect(x, y, std.num.max(1.0f32, w - 110.0f32), 20.0f32))
     text("jade.config.label.${key}", cfg_local_label(label), x + 4.0f32, y + 6.0f32, 0xFFFFFFFFu32, marrow.GLYPH_FLAG_SHADOW)
     marrow.Ui.pop_clip()
 }
-priv fn cfg_cycle(key: str, fallback: str, label: str, choices: [str], labels: [str], x: f32, y: f32, w: f32, query: str, draw: bool) -> f32 needs { marrow.Assets, marrow.Ui, marrow.Save } {
+priv fn cfg_cycle(key: str, fallback: str, label: str, choices: [str], labels: [str], x: f32, y: f32, w: f32, query: str, draw: bool) -> f32 needs { marrow.Assets, marrow.Ui, marrow.Save, marrow.Input } {
     if !cfg_label_matches(label, query) { return 0.0f32 }
     if draw {
         let value: str = cfg_draft(key, fallback)
         let shown: str = cfg_choice_label(value, choices, labels)
         cfg_row_label(key, label, x, y, w)
-        if cfg_button("jade.config.${key}", shown, marrow.rect(x + w - 104.0f32, y, 100.0f32, 20.0f32), 0xFFFFFFFFu32) {
-            cfg_draft_set(key, choices[cfg_next_choice(value, choices)].clone())
+        let button: marrow.Rect = marrow.rect(x + w - 104.0f32, y, 100.0f32, 20.0f32)
+        if value != "true" && value != "false" { cfg_help(key,label,value,button) }
+        if cfg_button("jade.config.${key}", shown, button, cfg_choice_color(value)) {
+            cfg_draft_set(key, choices[cfg_cycle_index(value, choices, marrow.Input.mods_mask())].clone())
         }
     }
     26.0f32
 }
-priv fn cfg_bool(key: str, fallback: str, label: str, x: f32, y: f32, w: f32, query: str, draw: bool) -> f32 needs { marrow.Assets, marrow.Ui, marrow.Save } {
+priv fn cfg_bool(key: str, fallback: str, label: str, x: f32, y: f32, w: f32, query: str, draw: bool) -> f32 needs { marrow.Assets, marrow.Ui, marrow.Save, marrow.Input } {
     let choices: [str; 2] = ["false", "true"]
     let labels: [str; 2] = ["Off", "On"]
     cfg_cycle(key, fallback, label, choices, labels, x, y, w, query, draw)
 }
-priv fn cfg_slider(key: str, fallback: f32, label: str, x: f32, y: f32, w: f32, query: str, draw: bool) -> f32 needs { marrow.Assets, marrow.Ui, marrow.Save } {
+priv fn cfg_slider(key: str, fallback: f32, label: str, x: f32, y: f32, w: f32, query: str, draw: bool) -> f32 needs { marrow.Assets, marrow.Ui, marrow.Save, marrow.Input } {
     if !cfg_label_matches(label, query) { return 0.0f32 }
     if draw {
         let val: f32 = std.num.clamp(marrow.cfg_f32(cfg_draft_key(key), fallback), 0.0f32, 1.0f32)
@@ -2691,7 +2699,7 @@ priv fn scale_label(value: f32) -> str {
 }
 // Integer slider mirrors VanillaPlugin's registered ranges; stores decimal
 // integers in the staged profile, never mutates active settings until Save.
-priv fn cfg_int_slider(key: str, fallback: u32, minimum: u32, maximum: u32, label: str, x: f32, y: f32, w: f32, query: str, draw: bool) -> f32 needs { marrow.Assets, marrow.Ui, marrow.Save } {
+priv fn cfg_int_slider(key: str, fallback: u32, minimum: u32, maximum: u32, label: str, x: f32, y: f32, w: f32, query: str, draw: bool) -> f32 needs { marrow.Assets, marrow.Ui, marrow.Save, marrow.Input } {
     if !cfg_label_matches(label, query) { return 0.0f32 }
     if draw {
         let val: u32 = bounded_uint(cfg_draft(key, "${fallback}"), fallback, minimum, maximum)
@@ -2708,7 +2716,7 @@ priv fn cfg_int_slider(key: str, fallback: u32, minimum: u32, maximum: u32, labe
     }
     26.0f32
 }
-priv fn cfg_scale_slider(x: f32, y: f32, w: f32, query: str, draw: bool) -> f32 needs { marrow.Assets, marrow.Ui, marrow.Save } {
+priv fn cfg_scale_slider(x: f32, y: f32, w: f32, query: str, draw: bool) -> f32 needs { marrow.Assets, marrow.Ui, marrow.Save, marrow.Input } {
     if !cfg_label_matches("Display Scale", query) { return 0.0f32 }
     if draw {
         let key: str = "overlay.overlayScale"
@@ -2727,7 +2735,7 @@ priv fn cfg_scale_slider(x: f32, y: f32, w: f32, query: str, draw: bool) -> f32 
     26.0f32
 }
 
-priv fn cfg_delay_slider(x: f32, y: f32, w: f32, query: str, draw: bool) -> f32 needs { marrow.Assets, marrow.Ui, marrow.Save } {
+priv fn cfg_delay_slider(x: f32, y: f32, w: f32, query: str, draw: bool) -> f32 needs { marrow.Assets, marrow.Ui, marrow.Save, marrow.Input } {
     if !cfg_label_matches("Display Delay", query) { return 0.0f32 }
     if draw {
         let key: str = "general.displayDelay"
@@ -2757,7 +2765,7 @@ priv fn cfg_theme_base(value: str) -> str {
     else if value == "jade:top" { "jade:top" }
     else { "jade:dark" }
 }
-priv fn cfg_theme_rows(x: f32, y: f32, w: f32, query: str, draw: bool) -> f32 needs { marrow.Assets, marrow.Ui, marrow.Save } {
+priv fn cfg_theme_rows(x: f32, y: f32, w: f32, query: str, draw: bool) -> f32 needs { marrow.Assets, marrow.Ui, marrow.Save, marrow.Input } {
     let h: f32 = 0.0f32
     let current: str = cfg_draft("overlay.activeTheme", "jade:dark")
     let base: str = cfg_theme_base(current)
@@ -2767,7 +2775,7 @@ priv fn cfg_theme_rows(x: f32, y: f32, w: f32, query: str, draw: bool) -> f32 ne
         if draw {
             cfg_row_label("theme", "Theme", x, y, w)
             if cfg_button("jade.config.theme", cfg_choice_label(base, choices, labels), marrow.rect(x + w - 104.0f32, y, 100.0f32, 20.0f32), 0xFFFFFFFFu32) {
-                cfg_draft_set("overlay.activeTheme", choices[cfg_next_choice(base, choices)].clone())
+                cfg_draft_set("overlay.activeTheme", choices[cfg_cycle_index(base, choices, marrow.Input.mods_mask())].clone())
             }
         }
         h += 26.0f32
@@ -2776,7 +2784,7 @@ priv fn cfg_theme_rows(x: f32, y: f32, w: f32, query: str, draw: bool) -> f32 ne
         if draw {
             cfg_row_label("style", "Theme Style", x, y + h, w)
             let r: marrow.Rect = marrow.rect(x + w - 104.0f32, y + h, 100.0f32, 20.0f32)
-            if base == "jade:top" { cfg_center("jade.config.style.disabled", "Unavailable", r.x, r.y + 6.0f32, r.w, 0xAAAAAAFFu32) }
+            if base == "jade:top" { cfg_center("jade.config.style.disabled", tr("jade.unavailable","Unavailable"), r.x, r.y + 6.0f32, r.w, 0xAAAAAAFFu32) }
             else if cfg_button("jade.config.style", if current == base { "Default" } else { "Slim" }, r, 0xFFFFFFFFu32) {
                 cfg_draft_set("overlay.activeTheme", if current == base { "${base}/slim" } else { base })
             }
@@ -2785,7 +2793,7 @@ priv fn cfg_theme_rows(x: f32, y: f32, w: f32, query: str, draw: bool) -> f32 ne
     }
     h
 }
-priv fn cfg_options(page: str, x: f32, y: f32, w: f32, query: str, draw: bool) -> f32 needs { marrow.Assets, marrow.Ui, marrow.Save } {
+priv fn cfg_options(page: str, x: f32, y: f32, w: f32, query: str, draw: bool) -> f32 needs { marrow.Assets, marrow.Ui, marrow.Save, marrow.Input } {
     let h: f32 = 0.0f32
     if page == "mod" {
         h += cfg_heading("General", x, y + h, w, query, draw)
@@ -2799,13 +2807,13 @@ priv fn cfg_options(page: str, x: f32, y: f32, w: f32, query: str, draw: bool) -
             h += cfg_cycle("general.fluidMode", "any", "Display Fluids", choices, labels, x, y + h, w, query, draw)
         }
         {
-            let choices: [str; 3] = ["toggle", "hold_key", "lite"]
-            let labels: [str; 3] = ["Toggle", "Hold", "Lite"]
+            let choices: [str; 3] = ["hold_key", "toggle", "lite"]
+            let labels: [str; 3] = ["Hold", "Toggle", "Lite"]
             h += cfg_cycle("general.displayMode", "toggle", "Display Mode", choices, labels, x, y + h, w, query, draw)
         }
         {
-            let choices: [str; 4] = ["push_down", "hide_boss_bar", "hide_tooltip", "no_operation"]
-            let labels: [str; 4] = ["Push Down Tooltip", "Hide Boss Bar", "Hide Tooltip", "No Operation"]
+            let choices: [str; 4] = ["no_operation", "hide_boss_bar", "hide_tooltip", "push_down"]
+            let labels: [str; 4] = ["No Operation", "Hide Boss Bar", "Hide Tooltip", "Push Down Tooltip"]
             h += cfg_cycle("general.bossBarOverlapMode", "push_down", "Boss Bar Overlap", choices, labels, x, y + h, w, query, draw)
         }
         h += cfg_delay_slider(x, y + h, w, query, draw)
@@ -2837,6 +2845,7 @@ priv fn cfg_options(page: str, x: f32, y: f32, w: f32, query: str, draw: bool) -
             h += cfg_cycle("accessibility.ttsMode", "toggle", "Text to Speech Mode", modes, captions, x, y + h, w, query, draw)
         }
         h += cfg_bool("accessibility.narrateKeys", "false", "Narrate Key Binds", x, y + h, w, query, draw)
+        h += cfg_slider("accessibility.textBackgroundOpacity", 0.0f32, "Text Background Opacity", x, y + h, w, query, draw)
         h += cfg_bool("accessibility.flipMainHand", "false", "Flip Position with Main Hand", x, y + h, w, query, draw)
         h += cfg_bool("accessibility.enableAccessibilityPlugin", "false", "Accessibility Plugin", x, y + h, w, query, draw)
     } else {
@@ -2938,7 +2947,7 @@ priv fn profile_options(x: f32, y: f32, w: f32, query: str, draw: bool) -> f32 n
     if cfg_keywords(profile_label,"",query) {
         if draw {
             cfg_row_label("profile.enabled", profile_label, x, y + h, w)
-            if cfg_button("jade.profile.enabled", if is_enabled { "On" } else { "Off" }, marrow.rect(x + w - 104.0f32, y + h, 100.0f32, 20.0f32), 0xFFFFFFFFu32) {
+            if cfg_button("jade.profile.enabled", if is_enabled { "On" } else { "Off" }, marrow.rect(x + w - 104.0f32, y + h, 100.0f32, 20.0f32), cfg_choice_color(if is_enabled { "on" } else { "off" })) {
                 marrow.Save.cfg_set("__jade_profile.enabled", if is_enabled { "false" } else { "true" })
                 if is_enabled { marrow.Save.cfg_set("__jade_profile.index", "0") }
             }
@@ -5778,6 +5787,8 @@ test "overlay hint uses the current rebound key once and leaves narrator history
         marrow.sim_set_keybind(mut st,prim.id_hash_full("jade:show_overlay"),true)
     })
     provide { marrow.SimHost(sim) } {
+        assert cfg_expand_help("Press $${SHOW_OVERLAY} twice: $${SHOW_OVERLAY}!") == "Press [Show Overlay](currently H) twice: [Show Overlay](currently H)!"
+        assert cfg_expand_help("世界 $${UNKNOWN}!") == "世界 $${UNKNOWN}!"
         let _: bool = jade_controls_tick()
         assert !enabled("general.displayTooltip","true")
         assert marrow.Save.cfg_get("history.hintOverlayToggle","true") == "false"
@@ -6032,4 +6043,114 @@ test "every vanilla level has a distinct seven bit slot" {
         next += limit
     }
     assert next == 128u32
+}
+
+// JadeClient.registerBuiltInVariables and OptionsList.choices.
+priv fn cfg_choice_color(value: str) -> u32 {
+    if value == "true" || value == "on" { return 0xB9F6CAFFu32 }
+    if value == "false" || value == "off" { return 0xFF8A80FFu32 }
+    0xFFFFFFFFu32
+}
+priv fn cfg_key_message(action: str) -> str needs { marrow.Input, marrow.Assets } {
+    let name: str = if action == "show_details" { tr("key.jade.show_details","Show Details") } else { tr("key.jade.show_overlay","Show Overlay") }
+    let info: [marrow.KeybindInfo; 1] = [marrow.keybind_info_empty()]
+    for i in 0u32..marrow.Input.keybind_count() {
+        if marrow.Input.keybinds(i,mut info) == 0u32 { break }
+        if info[0].id_hash != prim.id_hash_full("key.jade.${action}") && info[0].id_hash != prim.id_hash_full("jade:${action}") { continue }
+        if (info[0].flags & marrow.KEYBIND_FLAG_UNBOUND) != 0u32 {
+            return format_one(tr("config.jade.key_name_n_bind_0","[%s](currently unbound)"),name)
+        }
+        let buf: [u8; 256] = [0u8; 256]
+        let n: u32 = marrow.Input.keybind_text(i,marrow.KEYBIND_TEXT_KEY_LABEL,mut buf)
+        if n == 0u32 || n > 256u32 { break }
+        let key: str = decode(buf[0u64..n.to_u64()])
+        if format_two(tr("config.jade.key_name_n_bind_1","[%s](currently %s)"),name,key) is .Some(msg) { return msg }
+        break
+    }
+    name
+}
+priv fn cfg_expand_help(pattern: str) -> str needs { marrow.Input, marrow.Assets } {
+    let raw: [u8] = pattern
+    let start: u64 = 0u64
+    let out: str = ""
+    let i: u64 = 0u64
+    while i+15u64 <= raw.len() {
+        if raw[i] != '$' { i += 1u64; continue }
+        let token: str = decode(raw[i..i+15u64])
+        if token != "$${SHOW_DETAILS}" && token != "$${SHOW_OVERLAY}" { i += 1u64; continue }
+        let action: str = if token == "$${SHOW_DETAILS}" { "show_details" } else { "show_overlay" }
+        let before: str = decode(raw[start..i])
+        let binding: str = cfg_key_message(action)
+        out = "${out}${before}${binding}"
+        i += 15u64
+        start = i
+    }
+    let tail: str = decode(raw[start..raw.len()])
+    "${out}${tail}"
+}
+priv fn cfg_help(key: str, label: str, value: str, r: marrow.Rect) needs { marrow.Input, marrow.Ui, marrow.Assets } {
+    let (mx,my) = marrow.Input.mouse_pos()
+    if mx < r.x || mx >= r.x+r.w || my < r.y || my >= r.y+r.h || my < 0.0f32 { return }
+    let (vw,vh) = marrow.Ui.viewport()
+    if my >= vh-32.0f32 { return }
+    let base: str = if key == "profile.enabled" { "config.jade.enable_profiles" } else { cfg_label_key(label) }
+    if base.len() == 0u64 { return }
+    let desc: str = if value.len() == 0u64 { "${base}_desc" } else { "${base}_${value}_desc" }
+    let pattern: str = tr(desc,"")
+    if pattern.len() == 0u64 || pattern == desc { return }
+    let message: str = cfg_expand_help(pattern)
+    let raw: [u8] = message
+    let lines: str = ""
+    let start: u64 = 0u64
+    while start < raw.len() {
+        let end: u64 = profile_line_end(raw,start,std.num.min(260.0f32,vw-24.0f32))
+        if end <= start { break }
+        let part: str = decode(raw[start..end])
+        lines = if start == 0u64 { part.clone() } else { "${lines}\n${part}" }
+        start = end
+        while start < raw.len() && raw[start] == ' ' { start += 1u64 }
+    }
+    if lines.len() > 0u64 { marrow.Ui.tooltip("jade.config.help.${key}",lines) }
+}
+test "configuration cycle palette follows OptionsList" {
+    assert cfg_choice_color("on") == 0xB9F6CAFFu32 && cfg_choice_color("true") == cfg_choice_color("on")
+    assert cfg_choice_color("off") == 0xFF8A80FFu32 && cfg_choice_color("false") == cfg_choice_color("off")
+    assert cfg_choice_color("toggle") == 0xFFFFFFFFu32
+    assert cfg_label_key("Slim") == "jade.slim" && cfg_label_key("Default") == "jade.default"
+}
+
+test "text background opacity defaults to zero and respects cancel, save and profile copy" {
+    let sim: std.sync.Shared<std.sync.Mutex<marrow.SimState>> = marrow.sim_new()
+    defer { marrow.sim_close(move sim) }
+    provide { marrow.SimHost(sim) } {
+        let key: str = "accessibility.textBackgroundOpacity"
+        cfg_copy_page("mod",false)
+        assert cfg_draft(key,"missing") == "0.0"
+        cfg_draft_set(key,"0.25")
+        cfg_copy_page("mod",false)
+        assert cfg_draft(key,"missing") == "0.0"
+        cfg_draft_set(key,"0.75")
+        cfg_copy_page("mod",true)
+        assert profile_read(0u32,key,"missing") == "0.75"
+        profile_copy_settings(0u32,3u32)
+        assert profile_read(3u32,key,"missing") == "0.75"
+        assert profile_read(1u32,key,"0.0") == "0.0"
+    }
+}
+
+priv fn cfg_cycle_index(value: str, choices: [str], mods: u8) -> u64 {
+    if (mods & marrow.MOD_SHIFT) == 0u8 { return cfg_next_choice(value,choices) }
+    for i in 0u64..choices.len() {
+        if choices[i] == value { return if i == 0u64 { choices.len()-1u64 } else { i-1u64 } }
+    }
+    0u64
+}
+test "vanilla cycle buttons reverse with shift and wrap in enum order" {
+    let modes: [str; 3] = ["hold_key","toggle","lite"]
+    assert cfg_cycle_index("toggle",modes,0u8) == 2u64
+    assert cfg_cycle_index("hold_key",modes,marrow.MOD_SHIFT) == 2u64
+    assert cfg_cycle_index("toggle",modes,marrow.MOD_SHIFT | marrow.MOD_CTRL) == 0u64
+    let bosses: [str; 4] = ["no_operation","hide_boss_bar","hide_tooltip","push_down"]
+    assert cfg_cycle_index("push_down",bosses,0u8) == 0u64
+    assert cfg_cycle_index("push_down",bosses,marrow.MOD_SHIFT) == 2u64
 }

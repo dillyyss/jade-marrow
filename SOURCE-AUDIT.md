@@ -1,5 +1,9 @@
 # Jade source audit
 
+## v0.0.45
+
+Compared WailaConfigScreen, OptionsList, JadeClient.registerBuiltInVariables, IWailaConfig, SimpleProgressStyle and Minecraft 26.4.1 AbstractCycleButton.onPress. Added option and choice help, live key descriptions, boolean colors, localized theme styles, the text background slider and Shift reverse cycling. The two enum sequences now match IWailaConfig. Confirm hover clipping and key labels manually.
+
 ## v0.0.44
 
 ComponentInternBridge orders named enchantments by unsigned registry bytes. ShelfProvider delegates display to the stored-enchantment tooltip, which uses the vanilla tooltip_order tag. The catalog check compares the 43 display positions separately from the wire order. Resource or data packs changing registry order are outside this check.
@@ -120,7 +124,7 @@ v0.0.34 partially ports JadeClient, WailaTickHandler, Tooltip, HealthElement, Ar
 - [ ] [FluidStorageProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/universal/FluidStorageProvider.java)
 - [ ] [ItemCollector](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/universal/ItemCollector.java)
 - [ ] [ItemIterator](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/universal/ItemIterator.java)
-- [ ] [ItemStorageProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/universal/ItemStorageProvider.java) Partial. Single vanilla containers and plain stacks. SimHost permission and grid tests pass. **Code present.**
+- [ ] [ItemStorageProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/universal/ItemStorageProvider.java) Partial. Includes double chests, sender-owned Ender Chests and bounded component previews. SimHost permission and grid tests pass. **Code present.**
 - [ ] [package-info](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/universal/package-info.java)
 - [ ] [ProgressProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/universal/ProgressProvider.java)
 - [ ] [UniversalPlugin](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/universal/UniversalPlugin.java)
@@ -158,8 +162,8 @@ v0.0.34 partially ports JadeClient, WailaTickHandler, Tooltip, HealthElement, Ar
 - [ ] [PaintingProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/vanilla/PaintingProvider.java) **Code present.** See PARITY.md for limitations.
 - [ ] [PetArmorProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/vanilla/PetArmorProvider.java) **Code present.** See PARITY.md for limitations.
 - [ ] [PlayerHeadProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/vanilla/PlayerHeadProvider.java) **Code present.** See PARITY.md for limitations.
-- [ ] [RedstoneProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/vanilla/RedstoneProvider.java) Partial. Calibrated input added. Comparator stored output pending. **Code present.**
-- [ ] [ShelfProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/vanilla/ShelfProvider.java) Partial. Plain front-slot items only. **Code present.**
+- [ ] [RedstoneProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/vanilla/RedstoneProvider.java) Partial. Calibrated input and comparator output have code. Compare signal changes in-world. **Code present.**
+- [ ] [ShelfProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/vanilla/ShelfProvider.java) Partial. Targeted front slots support plain stacks, damage, dye and up to three vanilla enchantments separately. **Code present.**
 - [ ] [StatusEffectsProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/vanilla/StatusEffectsProvider.java) **Code present.** See PARITY.md for limitations.
 - [ ] [SulfurCubeProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/vanilla/SulfurCubeProvider.java) **Code present.** See PARITY.md for limitations.
 - [ ] [TNTStabilityProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/vanilla/TNTStabilityProvider.java) **Code present.**

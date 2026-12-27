@@ -1,3 +1,7 @@
+# Jade for Marrow v0.0.45 development preview
+
+Adds localized configuration help with current key labels, Shift-click reverse cycling, corrected mode order, Jade's on/off colors and localized theme styles. Text Background Opacity is saved per profile. Marrow 0.3.15 and private protocol v18 remain unchanged. Gameplay and screen comparison pending.
+
 # Jade for Marrow v0.0.44 development preview
 
 Inventory and shelf previews now support up to three vanilla enchantments per stack. Selected books follow vanilla tooltip order. Mixed components and larger enchantment sets remain unsupported. Requires Marrow 0.3.15 and matching private v18 endpoints for server features. Local HUD fallback remains available. In-world comparison pending.
