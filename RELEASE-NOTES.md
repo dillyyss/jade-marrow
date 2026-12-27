@@ -1,3 +1,11 @@
+# Jade for Marrow v0.0.38 development preview
+
+Requires Marrow 0.3.15. Install matching private protocol v13 builds for server data. Vanilla and older servers retain local HUD features.
+
+Adds comparator output, trial cooldowns, zombie villager curing, waxed signs and copper golems, mannequin descriptions, pose labels and optional block properties. Updates Adventure tool restrictions and final mining progress.
+
+158 automated tests passed. Both builds retained eight native bindings. Windows startup checked. In-world comparisons are pending. This is an unofficial development preview.
+
 # Jade for Marrow v0.0.37 development preview
 
 Mod Name on Item Tooltip now defaults on in Mod Settings. Ordinary item tooltips use Jade's blue italic label even when the target overlay is hidden. The HUD resolves runtime namespace display names for blocks, entities and dropped items. Item displays and falling blocks use the represented item or block. Registry lookup hashes the original bytes before decoding a match.

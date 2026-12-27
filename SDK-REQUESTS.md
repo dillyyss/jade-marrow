@@ -1,3 +1,7 @@
+# Marrow 0.3.15 update
+
+Shipped reads now cover block properties, block destroy progress and restrictions, comparator output, trial cooldown, zombie villager conversion, sign and copper wax state, copper weathering, mannequin description and entity posture. Client clip is available. Treat liquid targeting as implementation work. Earlier requests for these operations are historical.
+
 # Marrow 0.3.14
 
 - [#1207](https://github.com/MarrowMC/marrow/issues/1207) requests the stored ComparatorBlockEntity output. The existing analog and emitted signal operations represent different values.

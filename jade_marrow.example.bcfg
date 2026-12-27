@@ -62,6 +62,7 @@ overlay.animation = true
 # top, centered, inline, hide
 overlay.iconMode = top
 plugin.jade.block_states = false
+plugin.jade.block_properties = false
 
 # Upstream display scaling.
 overlay.overlayScale = 1.0
@@ -79,6 +80,7 @@ accessibility.narrateKeys = false
 accessibility.flipMainHand = false
 plugin.jade_access.block = true
 plugin.jade_access.entity = true
+plugin.jade_access.npc_description = true
 plugin.jade_access.held_item = true
 plugin.jade_access.entity_variant = true
 plugin.jade_access.sign = true
@@ -93,6 +95,8 @@ plugin.minecraft.beehive = true
 # v0.0.19 (requires matching server for data)
 plugin.minecraft.brewing_stand = true
 plugin.minecraft.mob_spawner = true
+plugin.minecraft.waxed = true
+plugin.minecraft.zombie_villager = true
 
 # v0.0.20 protocol v4
 plugin.minecraft.furnace = true

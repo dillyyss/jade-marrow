@@ -1,7 +1,7 @@
 namespace jade_marrow
 
 // Actual living-mob health, max health, absorption and armor, using typed
-// server inspection. Private v12 transport; no arbitrary NBT or entity data.
+// server inspection. Private v13 transport; no arbitrary NBT or entity data.
 priv const JM_MAGIC: u32 = 0x334D4A4Du32
 priv const JM_SIZE: u32 = 98u32
 @derive(Copy, Eq)
@@ -35,7 +35,7 @@ priv fn jm_valid(v: JadeMobValues) -> bool {
 priv fn jm_encode(key: JadeMobKey, nonce: u64, value: JadeMobValues, response: bool) -> [u8; 98] {
     let out: [u8; 98] = [0u8; 98]
     wire.put_u32_le(mut out, 0u64, JM_MAGIC)
-    wire.put_u32_le(mut out, 4u64, 12u32)
+    wire.put_u32_le(mut out, 4u64, 13u32)
     wire.put_u64_le(mut out, 8u64, nonce)
     wire.put_i32_le(mut out, 16u64, key.dim)
     wire.put_u32_le(mut out, 20u64, if response { 1u32 } else { 0u32 })
@@ -56,7 +56,7 @@ priv fn jm_encode(key: JadeMobKey, nonce: u64, value: JadeMobValues, response: b
     out
 }
 priv fn jm_decode(src: [u8], response: bool) -> Option<(JadeMobKey, u64, JadeMobValues)> {
-    if src.len() != 98u64 || wire.get_u32_le(src, 0u64) != JM_MAGIC || wire.get_u32_le(src, 4u64) != 12u32 || wire.get_u32_le(src, 20u64) != (if response { 1u32 } else { 0u32 }) { return .None }
+    if src.len() != 98u64 || wire.get_u32_le(src, 0u64) != JM_MAGIC || wire.get_u32_le(src, 4u64) != 13u32 || wire.get_u32_le(src, 20u64) != (if response { 1u32 } else { 0u32 }) { return .None }
     let nonce: u64 = wire.get_u64_le(src, 8u64)
     let key: JadeMobKey = JadeMobKey { dim: wire.get_i32_le(src, 16u64), hi: wire.get_u64_le(src, 24u64), lo: wire.get_u64_le(src, 32u64), type_hash: wire.get_u64_le(src, 40u64) }
     if nonce == 0u64 || !jm_key_valid(key) { return .None }
@@ -70,7 +70,7 @@ priv fn jm_decode(src: [u8], response: bool) -> Option<(JadeMobKey, u64, JadeMob
     if response && (!jm_valid(value) || !jm_title_valid(key.type_hash, value.facts) || !jm_timer_valid(key.type_hash,value.timer,value.remaining)) { return .None }
     if !response {
         let allowed: JadeMobValues = jm_values_empty()
-        if value.timer == 1u8 && (jm_drop_kind(key.type_hash) != 0u8 || key.type_hash == prim.id_hash_full("minecraft:villager")) { allowed.timer = 1u8 }
+        if value.timer == 1u8 && (jm_drop_kind(key.type_hash) != 0u8 || key.type_hash == prim.id_hash_full("minecraft:villager") || key.type_hash == prim.id_hash_full("minecraft:zombie_villager")) { allowed.timer = 1u8 }
         if value != allowed { return .None }
     }
     .Some((key, nonce, value))
@@ -131,7 +131,12 @@ priv fn jm_client_tick(initial: JadeMobClient, now: u64) -> JadeMobClient needs 
         state.sent_at = now
         state.pending = 0u64
         let request: JadeMobValues = jm_values_empty()
-        if jade_timer_enabled(target.type_hash) { request.timer = 1u8 }
+        if jade_timer_enabled(target.type_hash) {
+            if target.type_hash != prim.id_hash_full("minecraft:zombie_villager") { request.timer = 1u8 }
+            else if marrow.WorldRead.player_vitals(marrow.LOCAL_PLAYER_ID) is .Some(current) {
+                if jm_target(current) == target && marrow.WorldRead.zombie_villager_converting(current.target_entity) == .Some(true) { request.timer = 1u8 }
+            }
+        }
         let header: [u8; 98] = jm_encode(target,nonce,request,false)
         let packet: [u8; 99] = [0u8; 99]
         for i in 0u64..98u64 { packet[i] = header[i] }
@@ -268,13 +273,13 @@ test "mob phase classifies age lock, tadpoles, breeding and in love without leak
     assert jm_lifecycle(prim.id_hash_full("minecraft:villager"), marrow.ED_FLAG_AGEABLE, 100i32) == (3u32, 100u32)
     assert jm_lifecycle(prim.id_hash_full("minecraft:item"), 0u32, 500i32) == (0u32, 0u32)
 }
-test "v12 rejects v11 packets, hidden ticks and invalid phases" {
+test "v13 rejects v12 packets, hidden ticks and invalid phases" {
     let key: JadeMobKey = JadeMobKey { dim: 0i32, hi: 1u64, lo: 2u64, type_hash: 3u64 }
     let v: JadeMobValues = JadeMobValues { effects: je_empty(), timer: 0u8, remaining: 0i32, facts: 0u8, owner: jm_no_owner(), health: 4.0f32, maximum: 8.0f32, absorption: 0.0f32, armor: 0u32, phase: 1u32, ticks: 100u32 }
     let packet: [u8; 98] = jm_encode(key, 1u64, v, true)
     assert jm_decode(packet, true) == .Some((key, 1u64, v))
     assert jm_decode(packet[0u64..64u64], true) is .None
-    packet[4u64] = 11u8
+    packet[4u64] = 12u8
     assert jm_decode(packet, true) is .None
     v.phase = 2u32
     assert !jm_valid(v)
@@ -388,7 +393,7 @@ pub fn jade_access_server_kind(kind: u64) -> bool {
 }
 priv fn jm_title_valid(kind: u64, facts: u8) -> bool {
     facts == 0u8 || (kind == prim.id_hash_full("minecraft:bee") && facts <= 3u8) ||
-    (jm_shears(kind) && facts == 4u8) || (kind == prim.id_hash_full("minecraft:copper_golem") && facts == 8u8)
+    (jm_shears(kind) && facts == 4u8) || (kind == prim.id_hash_full("minecraft:copper_golem") && (facts == 8u8 || facts == 16u8 || facts == 24u8))
 }
 priv fn jm_title_facts(entity: ai.EntityId, kind: u64, flags: u32) -> u8 needs { marrow.WorldRead } {
     if kind == prim.id_hash_full("minecraft:bee") {
@@ -402,7 +407,10 @@ priv fn jm_title_facts(entity: ai.EntityId, kind: u64, flags: u32) -> u8 needs {
         return result
     }
     let ready: bool = (flags & marrow.ED_FLAG_SHEARABLE) != 0u32
-    if ready && kind == prim.id_hash_full("minecraft:copper_golem") { return 8u8 }
+    if kind == prim.id_hash_full("minecraft:copper_golem") {
+        let wax: u8 = if marrow.WorldRead.copper_golem_is_waxed(entity) == .Some(true) { 16u8 } else { 0u8 }
+        return if ready { wax | 8u8 } else { wax }
+    }
     if jm_shears(kind) {
         let young: bool = (flags & marrow.ED_FLAG_BABY) != 0u32 && (kind == prim.id_hash_full("minecraft:sheep") || kind == prim.id_hash_full("minecraft:mooshroom"))
         if !ready || young { return 4u8 }
@@ -457,6 +465,7 @@ pub fn jm_drop_kind(hash: u64) -> u8 {
 }
 priv fn jm_timer_valid(hash: u64, kind: u8, ticks: i32) -> bool {
     if kind == 0u8 { return ticks == 0i32 }
+    if kind == 7u8 { return hash == prim.id_hash_full("minecraft:zombie_villager") && ticks > 0i32 }
     if kind <= 3u8 { return kind == jm_drop_kind(hash) && ticks < 48000i32 && (kind != 3u8 || ticks > 0i32) }
     if hash != prim.id_hash_full("minecraft:villager") { return false }
     if kind == 4u8 { return ticks == 0i32 }
@@ -472,6 +481,12 @@ priv fn jm_restock(data: marrow.VillagerRestock) -> (u8, i32) {
     (if data.restocks_today < 2u32 { 5u8 } else { 6u8 }, (interval - elapsed).to_i32())
 }
 priv fn jm_timer(entity: ai.EntityId, hash: u64, flags: u32) -> (u8, i32) needs { marrow.WorldRead } {
+    if hash == prim.id_hash_full("minecraft:zombie_villager") {
+        if marrow.WorldRead.zombie_villager_conversion_ticks(entity) is .Some(ticks) {
+            if ticks > 0i32 { return (7u8,ticks) }
+        }
+        return (0u8,0i32)
+    }
     if hash == prim.id_hash_full("minecraft:villager") {
         if marrow.WorldRead.villager_restock(entity) is .Some(data) { return jm_restock(data) }
         return (0u8, 0i32)
@@ -514,4 +529,24 @@ test "drop timers preserve zero for eggs, skip babies, and bound sniff memory be
     assert jm_timer_valid(dig,3u8,47999i32) && !jm_timer_valid(dig,3u8,48000i32) && !jm_timer_valid(dig,3u8,0i32)
     assert !jm_timer_valid(egg,2u8,1i32)
     assert jm_timer_valid(prim.id_hash_full("minecraft:armadillo"),2u8,0i32)
+}
+
+test "curing ticks and wax bits are bound to the queried species" {
+    let sim: std.sync.Shared<std.sync.Mutex<marrow.SimState>> = marrow.sim_new()
+    defer { marrow.sim_close(move sim) }
+    let pos: marrow.Vec3d = marrow.Vec3d { x: 2.0f64, y: 64.0f64, z: 0.0f64 }
+    let z: ai.EntityId = marrow.sim_add_entity(sim,"minecraft:zombie_villager",0i32,pos,0.5f32,1.0f32,10.0f32)
+    let g: ai.EntityId = marrow.sim_add_entity(sim,"minecraft:copper_golem",0i32,pos,0.5f32,1.0f32,10.0f32)
+    let zombie: u64 = prim.id_hash_full("minecraft:zombie_villager")
+    let copper: u64 = prim.id_hash_full("minecraft:copper_golem")
+    marrow.sim_set_zombie_villager_conversion(sim,z,true,123i32)
+    marrow.sim_set_copper_golem_state(sim,g,2u8,true)
+    provide { marrow.SimHost(sim) } {
+        let (kind,ticks) = jm_timer(z,zombie,0u32)
+        assert kind == 7u8 && ticks == 123i32 && jm_timer_valid(zombie,kind,ticks)
+        assert !jm_timer_valid(copper,kind,ticks) && !jm_timer_valid(zombie,kind,0i32)
+        let facts: u8 = jm_title_facts(g,copper,0u32)
+        assert (facts & 16u8) != 0u8 && jm_title_valid(copper,facts)
+        assert jm_title_valid(copper,24u8) && !jm_title_valid(copper,20u8) && !jm_title_valid(zombie,facts)
+    }
 }

@@ -1,3 +1,7 @@
+# v0.0.38 settings
+
+Block Properties (plugin.jade.block_properties) defaults off. Waxed State (plugin.minecraft.waxed), Zombie Villager Conversion (plugin.minecraft.zombie_villager) and NPC Description (plugin.jade_access.npc_description) default on. NPC descriptions and posture require accessibility. Trial cooldown follows Mob Spawner and comparator output follows Redstone. All four new switches participate in profiles and configuration editing.
+
 # v0.0.37 settings
 
 `general.itemModNameTooltip` defaults to true and follows the active profile. It is independent of Display Tooltip and the Mod Name overlay provider. The native tooltip hook skips hidden and creative-flagged contexts. Mod Settings stages the change until Save & Quit.

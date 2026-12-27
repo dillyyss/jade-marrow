@@ -1,5 +1,9 @@
 # Jade source audit
 
+## v0.0.38 on Marrow 0.3.15
+
+56 of 63 addon providers have at least partial source coverage. Unchecked boxes still require verification. The seven missing implementations are ItemBER, BlockLootTable, EntityLootTable, CommandBlock, FluidStorage, EnergyStorage and Progress. See PARITY.md for cross-provider work. Earlier version sections describe historical gaps.
+
 v0.0.37 adds partial coverage of JadeClient.appendModName, GuiGraphicsExtractorMixin, ModIdentification and WailaConfigScreen. CreativeModeInventoryScreenMixin remains open. See PARITY.md for remaining owner and formatting cases.
 
 v0.0.36 extends ItemStorageProvider, HopperLockProvider, BrewingStandProvider and JadeClient.builtInOverrides. The 26.4.1 classes confirm slot counts of nine for crafters, one for decorated pots and five for both machines. Patched stacks, full styled components, external accessibility mod detection and in-world comparison remain open. Coverage stays at 51/63 including partials.
@@ -53,7 +57,7 @@ v0.0.34 partially ports JadeClient, WailaTickHandler, Tooltip, HealthElement, Ar
 - [ ] [EntityVariantHelper](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/access/EntityVariantHelper.java)
 - [ ] [EntityVariantProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/access/EntityVariantProvider.java) **Code present.** See PARITY.md for limitations.
 - [ ] [HeldItemProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/access/HeldItemProvider.java) **Code present.**
-- [ ] [NpcDescriptionProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/access/NpcDescriptionProvider.java)
+- [ ] [NpcDescriptionProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/access/NpcDescriptionProvider.java) **Code present.**
 - [ ] [package-info](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/access/package-info.java)
 - [ ] [SignProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/access/SignProvider.java) **Code present.** Client sign text and side selection. Verify formatted text, filtering and edge angles in game.
 
@@ -69,7 +73,7 @@ v0.0.34 partially ports JadeClient, WailaTickHandler, Tooltip, HealthElement, Ar
 ## src/main/java/snownee/jade/addon/debug
 
 - [ ] [BlockLootTableProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/debug/BlockLootTableProvider.java)
-- [ ] [BlockPropertiesProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/debug/BlockPropertiesProvider.java)
+- [ ] [BlockPropertiesProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/debug/BlockPropertiesProvider.java) **Code present.**
 - [ ] [BlockStatesProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/debug/BlockStatesProvider.java) **Code present.**
 - [ ] [DebugPlugin](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/debug/DebugPlugin.java)
 - [ ] [EntityLootTableProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/debug/EntityLootTableProvider.java)
@@ -120,7 +124,7 @@ v0.0.34 partially ports JadeClient, WailaTickHandler, Tooltip, HealthElement, Ar
 - [ ] [LecternProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/vanilla/LecternProvider.java) **Code present.** See PARITY.md for limitations.
 - [ ] [MobBreedingProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/vanilla/MobBreedingProvider.java) **Code present.** See PARITY.md for limitations.
 - [ ] [MobGrowthProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/vanilla/MobGrowthProvider.java) **Code present.** See PARITY.md for limitations.
-- [ ] [MobSpawnerCooldownProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/vanilla/MobSpawnerCooldownProvider.java)
+- [ ] [MobSpawnerCooldownProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/vanilla/MobSpawnerCooldownProvider.java) **Code present.**
 - [ ] [MobSpawnerProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/vanilla/MobSpawnerProvider.java) **Code present.**
 - [ ] [NextEntityDropProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/vanilla/NextEntityDropProvider.java) **Code present.** See PARITY.md for limitations.
 - [ ] [NoteBlockProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/vanilla/NoteBlockProvider.java) **Code present.**
@@ -137,8 +141,8 @@ v0.0.34 partially ports JadeClient, WailaTickHandler, Tooltip, HealthElement, Ar
 - [ ] [VanillaPlugin](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/vanilla/VanillaPlugin.java)
 - [ ] [VillagerProfessionProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/vanilla/VillagerProfessionProvider.java) **Code present.** See PARITY.md for limitations.
 - [ ] [VillagerRestockProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/vanilla/VillagerRestockProvider.java) **Code present.** See PARITY.md for limitations.
-- [ ] [WaxedProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/vanilla/WaxedProvider.java)
-- [ ] [ZombieVillagerProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/vanilla/ZombieVillagerProvider.java)
+- [ ] [WaxedProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/vanilla/WaxedProvider.java) **Code present.**
+- [ ] [ZombieVillagerProvider](https://github.com/Snownee/Jade/blob/c89c81074bc55a41ee8d31644d1f901c320d2f91/src/main/java/snownee/jade/addon/vanilla/ZombieVillagerProvider.java) **Code present.**
 
 ## src/main/java/snownee/jade/api
 

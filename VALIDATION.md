@@ -1,3 +1,14 @@
+# v0.0.38 checks
+
+158 tests passed with Marrow 0.3.15 and Blood 0.0.23. Direct and no-export builds retained eight bindings. Both local layers validated. Windows Prism reached atlas loading and closed normally. A system report Win32 warning appeared during startup. No world entered.
+
+Manual checks against Jade c89c810 on 26.4.1 remain open.
+
+1. With matching peers, compare comparator modes at 0 and 15 power, active versus cooling trial spawners and a zombie villager before, during and after curing. Repeat against a vanilla server and check that private rows disappear.
+2. Enable accessibility. Compare standing and hanging signs before and after waxing, copper golems at each weather stage, named mannequins with empty and custom descriptions, and sitting or sleeping mobs with riders. Check inline and normal icons.
+3. Enable Block Properties on honey, wood and bedrock. Check line order and fire odds. In Adventure compare tools with and without permission to break the target. Check the last mining tick and opacity in Survival.
+4. Rebind Open Config and Show Overlay and check both directions while hidden. Change profiles and verify all four switches persist.
+
 # v0.0.37 checks
 
 151 Blood tests passed. The static catalog verified 176 Jade translation keys. The standalone and registry builds preserve eight keybinds with the new ItemTooltip hook and unchanged capabilities. Both registry layers passed validation. Installed SHA-256 matched `1f5d004a8c05857c5b47e3c15459a85ac156fbb5db6e743e61c9cd15f6757f2a`. Prism reached atlas loading and closed normally.
