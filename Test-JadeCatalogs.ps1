@@ -84,6 +84,18 @@ try {
     Test-JadeKeys 'Paintings' ($works.Name -creplace '\.json$','') (Get-JadeLiterals $catalog)
     Test-JadeKeys 'Unsigned works' $noAuthor (Get-JadeLiterals $exceptions)
     $songs = $zip.Entries | Where-Object FullName -like 'data/minecraft/jukebox_song/*.json'
+    $ench = @($zip.Entries | Where-Object FullName -like 'data/minecraft/enchantment/*.json' | Sort-Object Name)
+    $curses = (Read-JadeJson ($zip.GetEntry('data/minecraft/tags/enchantment/curse.json'))).values
+    for ($i=0; $i -lt $ench.Count; $i++) {
+        $id = $ench[$i].Name.Split('.')[0]
+        $data = Read-JadeJson $ench[$i]
+        $name = $lang."enchantment.minecraft.$id"
+        $curse = ($curses -contains "minecraft:$id").ToString().ToLowerInvariant()
+        $line = 'if index == {0}u32 {{ return ("{1}","{2}",{3}u32,{4}) }}' -f $i,$id,$name,$data.max_level,$curse
+        if (!$source.Contains($line)) { throw "Unexpected enchantment $id at $i" }
+    }
+    if ($ench.Count -ne 43) { throw 'Recheck the protocol enchantment indices' }
+    Write-Output "Enchantment entries verified $($ench.Count)"
     $mapping = foreach ($m in [regex]::Matches($source,'id_hash_full\("minecraft:music_disc_(\w+)"\) \{ return "(\w+)" \}')) {
         $id = $m.Groups[1].Value
         if ($id -cne $m.Groups[2].Value -or !$lang."jukebox_song.minecraft.$id" -or !$zip.GetEntry("assets/minecraft/items/music_disc_$id.json")) { throw "Invalid disc $id" }

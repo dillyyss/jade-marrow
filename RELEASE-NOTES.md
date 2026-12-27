@@ -1,3 +1,7 @@
+# Jade for Marrow v0.0.43 development preview
+
+Adds single vanilla enchantment previews and localized stored enchantment details for selected shelf books. Corrects the short camera ray cutoff. Requires Marrow 0.3.15 and matching v17 endpoints for server features. Vanilla servers retain the local HUD. Mixed component changes and multiple enchantments remain unsupported. In-world comparison is pending.
+
 # Jade for Marrow v0.0.42 development preview
 
 Adds personal Ender Chest previews and a one-time hint using the rebound overlay key. Requires Marrow 0.3.15 and matching private v16 peers for server features. Older and vanilla servers retain the local HUD. 170 automated tests passed. Startup checked. In-world verification remains pending.

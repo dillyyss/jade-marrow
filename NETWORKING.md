@@ -1,3 +1,7 @@
+# Private Marrow transport v17 (v0.0.43)
+
+All channels require v17. Packet sizes and permission checks are unchanged. Stack codes 1 through 0x7fffff mean damage. In 0x800000 through 0xffffff only prefix 0x80 (direct) or 0x81 (stored on enchanted books) followed by a vanilla index byte and valid level byte are accepted. Dye retains the high flag. Both endpoints check the catalog. Servers compare the complete canonical patch and clients reconstruct locally within the existing cache budget.
+
 # Private Marrow transport v16 (v0.0.42)
 
 Catalog counts are 17 and 10. Kind 331 requires a permitted, loaded and aimed Ender Chest within reach. Only the authenticated sender supplies the player identity. The reply goes only to that player and contains 27 slot records with status zero and no custom title. Other v15 bounds remain unchanged.

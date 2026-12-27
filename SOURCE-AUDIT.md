@@ -1,5 +1,9 @@
 # Jade source audit
 
+## v0.0.43
+
+Compared ShelfProvider.Client.appendTooltip and vanilla Enchantment.getFullname with the stored book row. The catalog check verifies 43 sorted registry entries against 26.4.1. Custom registry data, mixed patches, multiple lines and visual equivalence remain open.
+
 ## v0.0.42
 
 Compared ItemStorageProvider.Extension with Mc264PlayerOps.syncEnderChestSlots and JadeClient.onKeyPressed with the client tick hook. Ender Chest reads use the sender. Overlay hint history is independent of narrator history. Coverage remains 56/63 including partials.

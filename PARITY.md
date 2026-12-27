@@ -1,3 +1,7 @@
+# v0.0.43 parity status — private protocol v17
+
+56/63 providers including partials. Inventory and selected shelf stacks accept a single vanilla direct or stored enchantment. Mixed changes and multiple enchantments still fail closed. Camera normalization now follows the vanilla short-vector cutoff. Fade math has tests but still needs live delta timing.
+
 # v0.0.42 parity status — private protocol v16
 
 Added sender-only Ender Chest previews and the localized first-close overlay hint. Vehicle inventories await the pending loot check in Marrow #1222.
