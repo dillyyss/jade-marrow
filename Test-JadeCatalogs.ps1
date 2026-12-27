@@ -3,6 +3,20 @@ param([string]$Jar = "$env:APPDATA\PrismLauncher\libraries\com\mojang\minecraft\
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $source = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'jade_marrow/lib.blood')
+# Every declarative settings row must survive both draft and profile copies.
+$rows = [regex]::Matches($source, 'h \+= cfg_(?:bool|cycle|int_slider|slider)\("([^"]+)", "?([^",]+)')
+if ($rows.Count -lt 80) { throw "Only $($rows.Count) declarative settings found. Review the row matcher." }
+$seen = @{}
+foreach ($row in $rows) {
+    $key = $row.Groups[1].Value
+    $default = $row.Groups[2].Value -replace '(u32|f32)$',''
+    if ($seen.ContainsKey($key)) { throw "Duplicate settings row $key" }
+    $seen[$key] = $true
+    $pair = '"' + $key + '", "' + $default + '"'
+    if (!$source.Contains('cfg_copy(' + $pair + ', commit)')) { throw "Missing or inconsistent draft default for $key" }
+    if (!$source.Contains('profile_copy_setting(src, dst, ' + $pair + ')')) { throw "Missing or inconsistent profile default for $key" }
+}
+Write-Host "Verified draft and profile defaults for $($rows.Count) declarative settings"
 function Read-JadeJson($Entry) {
     $reader = [IO.StreamReader]::new($Entry.Open())
     try { $reader.ReadToEnd() | ConvertFrom-Json } finally { $reader.Dispose() }
