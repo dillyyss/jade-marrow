@@ -567,9 +567,8 @@ priv fn background_theme(theme: str, opacity: f32, x: f32, y: f32, w: f32, h: f3
     let key: u64 = prim.id_hash_full("assets/jade/textures/gui/sprites/${sprite}")
     let alpha: u32 = alpha_byte(opacity)
     let tint: u32 = 0xFFFFFF00u32 | alpha
-    if !nine_patch(key, size, border, x - expand, y - expand, w + 2.0f32 * expand, h + 2.0f32 * expand, tint, scale) {
-        // Explicit degraded rendering only when original texture cannot be resolved.
-        plate(scaled_rect(x, y, w, h, scale), 0x13131300u32 | alpha)
+    if alpha > 0u32 {
+        let _: bool = nine_patch(key, size, border, x - expand, y - expand, w + 2.0f32 * expand, h + 2.0f32 * expand, tint, scale)
     }
     // All three original regular-theme frame sprites are transparent 1x1 pixels.
 }
@@ -968,7 +967,7 @@ priv fn speech_frame() -> (bool, bool) needs { marrow.Save, marrow.Core } {
     let automatic: bool = automatic_speech()
     (speech_ready(automatic), automatic)
 }
-priv fn panel(speech: (bool, bool), body_speech: str, tools: JadeHarvest, v: marrow.PlayerVitals, registry: str, special_registry: str, original_title: str, owner: str, prefix: str, value: str, detail_color: u32, second_prefix: str, second_value: str, second_color: u32, icon: bool, heart_width: f32, heart_height: f32, debug_state: str, hidden_extra: bool, extra_rows: [str; 14]) -> (f32, f32, f32, f32, f32, f32, f32) needs { marrow.Assets, marrow.Ui, marrow.WorldRead, marrow.Save, marrow.Input, marrow.Core } {
+priv fn panel(speech: (bool, bool), body_speech: str, tools: JadeHarvest, v: marrow.PlayerVitals, registry: str, special_registry: str, original_title: str, owner: str, prefix: str, value: str, detail_color: u32, second_prefix: str, second_value: str, second_color: u32, icon: bool, heart_width: f32, heart_height: f32, debug_state: str, hidden_extra: bool, extra_rows: [str; 14]) -> (f32, f32, f32, f32, f32, f32, f32, u8) needs { marrow.Assets, marrow.Ui, marrow.WorldRead, marrow.Save, marrow.Input, marrow.Core } {
     let collapsed: bool = lite_collapsed()
     let inline_icon: bool = icon && inline_mode(profile_get("overlay.iconMode", "top"))
     let root_icon: bool = icon && !inline_icon
@@ -1068,8 +1067,11 @@ priv fn panel(speech: (bool, bool), body_speech: str, tools: JadeHarvest, v: mar
     let next: f32 = ty + line + 2.0f32
     if show_registry { next += line + 2.0f32 }
     if show_special { next += line + 2.0f32 }
-    if vw <= 0.0f32 || vh <= 0.0f32 { return (x, y, width, h, tx, next, scale) }
+    if vw <= 0.0f32 || vh <= 0.0f32 { return (x, y, width, h, tx, next, scale, 0u8) }
     background(x, y, width, h, scale)
+    // BoxElementImpl clips child elements only. The caller finishes any
+    // additional providers before popping this clip and drawing root overlays.
+    marrow.Ui.push_clip(scaled_rect(x,y,width,h,scale))
     // Clear suppression at HUD entry; set only when an actual panel is drawn.
     if profile_get("general.bossBarOverlapMode", "push_down") == "hide_boss_bar" {
         let _: bool = marrow.Ui.set_hud_suppress(marrow.HUD_SUPPRESS_BOSSBAR)
@@ -1160,8 +1162,11 @@ priv fn panel(speech: (bool, bool), body_speech: str, tools: JadeHarvest, v: mar
         if show_owner { msg = speech_line(msg, owner) }
         let _: bool = jade_speak(msg, automatic)
     }
-    if sneaky { details_arrow(x, y, width, h, scale) }
-    (x, y, width, h, tx, content_y, scale)
+    (x, y, width, h, tx, content_y, scale, if sneaky { 2u8 } else { 1u8 })
+}
+priv fn panel_end(x: f32,y: f32,w: f32,h: f32,scale: f32,tail: u8) needs { marrow.Ui, marrow.Core } {
+    if tail != 0u8 { marrow.Ui.pop_clip() }
+    if tail == 2u8 { details_arrow(x,y,w,h,scale) }
 }
 
 // The default root BoxProgress is drawn in the bottom pixel of the panel.
@@ -1519,8 +1524,8 @@ priv fn draw_block(v: marrow.PlayerVitals) needs { marrow.Assets, marrow.Core, m
                 }
                 extra_rows[next_row] = label
                 if ji_variant(shelf.variants[0u64]) is .Some(book_code) {
-                    let ordered: [u32; 3] = ji_book_order(book_code)
-                    for i in 0u64..3u64 {
+                    let ordered: [u32; 4] = ji_book_order(book_code)
+                    for i in 0u64..4u64 {
                         if ordered[i] == 0u32 || next_row >= 7u64 { break }
                         next_row += 1u64
                         extra_rows[next_row] = ji_book_line(ordered[i])
@@ -1577,7 +1582,7 @@ priv fn draw_block(v: marrow.PlayerVitals) needs { marrow.Assets, marrow.Core, m
     if enabled("plugin.jade.block_properties","false") {
         if marrow.WorldRead.block_properties(state) is .Some(data) { extra_rows = property_rows(extra_rows,data) }
     }
-    let (x, y, w, h, tx, ty, scale) = panel(speech, spoken, tools, v, id, fluid_registry, title, owner, prefix, value, detail_color, second_prefix, second_value, second_color, show_icon, brew_w, brew_h, if enabled("plugin.jade.block_states", "false") { raw.clone() } else { "" }, (brew || ih > 0.0f32) && collapsed, extra_rows)
+    let (x, y, w, h, tx, ty, scale, tail) = panel(speech, spoken, tools, v, id, fluid_registry, title, owner, prefix, value, detail_color, second_prefix, second_value, second_color, show_icon, brew_w, brew_h, if enabled("plugin.jade.block_states", "false") { raw.clone() } else { "" }, (brew || ih > 0.0f32) && collapsed, extra_rows)
     if book_name.len() > 0u64 && !collapsed {
         ji_icon(book_hash, 0u32, 1u32, 0u64, tx, ty, scale, true)
         hud_text("jade.lectern.title", book_name, tx + book_line + 2.0f32, ty, 0xFFFFFFFFu32, marrow.GLYPH_FLAG_SHADOW, scale)
@@ -1601,7 +1606,10 @@ priv fn draw_block(v: marrow.PlayerVitals) needs { marrow.Assets, marrow.Core, m
         target_icon("jade.block", stack, x, y, h, scale)
         if sign_wax { wax_badge(x,y,h,scale) }
     }
+    if tail == 0u8 { return }
+    marrow.Ui.pop_clip()
     if enabled("plugin.minecraft.breaking_progress", "true") { breaking_bar(real_state, v, x, y, w, h, scale) }
+    if tail == 2u8 { details_arrow(x,y,w,h,scale) }
 }
 
 // HealthElement / ArmorElement geometry. Health and armor use the same
@@ -1826,7 +1834,8 @@ priv fn dropped_item(v: marrow.PlayerVitals) needs { marrow.Assets, marrow.World
         }
     }
     let collapsed: bool = lite_collapsed() && !lite_keeps(0i32)
-    let (x, y, _, h, tx, ty, scale) = panel(speech, if collapsed { "" } else { spoken }, harvest_empty(), v, "minecraft:item", "", title, owner, "", "", 0xFFFFFFFFu32, "", "", 0xFFFFFFFFu32, show_icons(), if collapsed { 0.0f32 } else { width }, if !collapsed && height > 0.0f32 { height - 2.0f32 } else { 0.0f32 }, "", collapsed && height > 0.0f32, ["", "", "", "", "", "", "", "", "", "", "", "", "", ""])
+    let (x, y, panel_w, h, tx, ty, scale, tail) = panel(speech, if collapsed { "" } else { spoken }, harvest_empty(), v, "minecraft:item", "", title, owner, "", "", 0xFFFFFFFFu32, "", "", 0xFFFFFFFFu32, show_icons(), if collapsed { 0.0f32 } else { width }, if !collapsed && height > 0.0f32 { height - 2.0f32 } else { 0.0f32 }, "", collapsed && height > 0.0f32, ["", "", "", "", "", "", "", "", "", "", "", "", "", ""])
+    defer { panel_end(x,y,panel_w,h,scale,tail) }
     if show_icons() { target_icon("jade.dropped_item", stack_view(stack), x, y, h, scale) }
     if collapsed { return }
     if marrow.decode_tooltip_lines_header(raw) is .Some((count, _)) {
@@ -1898,7 +1907,8 @@ priv fn armor_stand(v: marrow.PlayerVitals, title: str, owner: str, extra_rows: 
         rows += 1u32
     }
     let collapsed: bool = lite_collapsed() && !lite_keeps(0i32)
-    let (x, y, _, h, tx, ty, scale) = panel(speech, if collapsed { "" } else { spoken }, harvest_empty(), v, "minecraft:armor_stand", "", title, owner, "", "", 0xFFFFFFFFu32, "", "", 0xFFFFFFFFu32, show_icons(), if collapsed { 0.0f32 } else { width }, if !collapsed && rows > 0u32 { rows.to_f32() * line - 1.0f32 } else { 0.0f32 }, "", collapsed && rows > 0u32, extra_rows)
+    let (x, y, panel_w, h, tx, ty, scale, tail) = panel(speech, if collapsed { "" } else { spoken }, harvest_empty(), v, "minecraft:armor_stand", "", title, owner, "", "", 0xFFFFFFFFu32, "", "", 0xFFFFFFFFu32, show_icons(), if collapsed { 0.0f32 } else { width }, if !collapsed && rows > 0u32 { rows.to_f32() * line - 1.0f32 } else { 0.0f32 }, "", collapsed && rows > 0u32, extra_rows)
+    defer { panel_end(x,y,panel_w,h,scale,tail) }
     let stand: marrow.ItemView = marrow.item_view_empty()
     stand.id = "minecraft:armor_stand"
     stand.count = 1u32
@@ -2050,13 +2060,14 @@ priv fn draw_vitals(waxed: bool, effects: JadeEffects, stamp: u64, v: marrow.Pla
     if due {
         if hh > 0.0f32 { spoken = speech_line(spoken, format_one(tr("narration.jade.health", "Health: %s"), "${std.f32.ceil(pv.health).to_u64()}")) }
         if ah > 0.0f32 { spoken = speech_line(spoken, format_one(tr("narration.jade.armor", "Armor: %s"), "${pv.armor}")) }
-        if show { spoken = speech_line(spoken, name) }
+        if show { spoken = speech_line(spoken, if id == "minecraft:sulfur_cube" { name.clone() } else { pet_words(body,name) }) }
         if !hide_fx { spoken = "${spoken}${fx_words}" }
     }
     let statue: str = if id == "minecraft:copper_golem" && enabled("plugin.minecraft.waxed","true") && show_icons() {
         statue_id(marrow.WorldRead.copper_golem_weather_state(v.target_entity) ?? 255u8,waxed)
     } else { "" }
-    let (x, y, panel_w, h, tx, ty, scale) = panel(speech, spoken, harvest_empty(), v, id, "", title, owner, "", "", 0xFFFFFFFFu32, "", "", 0xFFFFFFFFu32, statue.len() > 0u64, width, height, "", hidden || hide_fx, extra_rows)
+    let (x, y, panel_w, h, tx, ty, scale, tail) = panel(speech, spoken, harvest_empty(), v, id, "", title, owner, "", "", 0xFFFFFFFFu32, "", "", 0xFFFFFFFFu32, statue.len() > 0u64, width, height, "", hidden || hide_fx, extra_rows)
+    defer { panel_end(x,y,panel_w,h,scale,tail) }
     if statue.len() > 0u64 {
         let item: marrow.ItemView = marrow.item_view_empty()
         item.id = statue
@@ -2209,8 +2220,9 @@ priv fn draw_entity(v: marrow.PlayerVitals) needs { marrow.Assets, marrow.WorldR
         let label: str = dropped_title(display, custom, title, access)
         let icon: bool = show_icons() && !marrow.stack_handle_is_empty(stack)
         let rows: [str; 14] = access_entity_rows(v, false, id)
-        let (x, y, _, h, _, _, scale) = panel(speech_frame(), "", harvest_empty(), v, id, "", label, owner, "", "", 0xFFFFFFFFu32, "", "", 0xFFFFFFFFu32, icon, 0.0f32, 0.0f32, "", false, rows)
+        let (x, y, panel_w, h, _, _, scale, tail) = panel(speech_frame(), "", harvest_empty(), v, id, "", label, owner, "", "", 0xFFFFFFFFu32, "", "", 0xFFFFFFFFu32, icon, 0.0f32, 0.0f32, "", false, rows)
         if icon { target_icon("jade.display", stack_view(stack), x, y, h, scale) }
+        panel_end(x,y,panel_w,h,scale,tail)
         return
     }
     if n > 0i64 && n <= 512i64 {
@@ -2267,12 +2279,14 @@ priv fn draw_entity(v: marrow.PlayerVitals) needs { marrow.Assets, marrow.WorldR
         let show: bool = enabled("plugin.minecraft.painting", "true")
         let special: bool = profile_get("plugin.jade.registry_name", "off") == "on" && enabled("plugin.jade.registry_name.special", "false")
         let (work, artist, variant) = painting_rows(v.target_entity, show, special)
-        let _ = panel(speech_frame(), "", harvest_empty(), v, id, variant, title, owner, "", work, 0xFFC107FFu32, "", artist, 0xAAAAAAFFu32, false, 0.0f32, 0.0f32, "", false, extra_rows)
+        let (px,py,pw,ph,_,_,ps,pt) = panel(speech_frame(), "", harvest_empty(), v, id, variant, title, owner, "", work, 0xFFC107FFu32, "", artist, 0xAAAAAAFFu32, false, 0.0f32, 0.0f32, "", false, extra_rows)
+        panel_end(px,py,pw,ph,ps,pt)
         return
     }
     if frame_type(id) {
         let name: str = if enabled("plugin.minecraft.item_frame", "true") { framed_item_name(v.target_entity) } else { "" }
-        let _ = panel(speech_frame(), "", harvest_empty(), v, id, "", title, owner, "", name, 0xA0A0A0FFu32, "", "", 0xFFFFFFFFu32, false, 0.0f32, 0.0f32, "", false, extra_rows)
+        let (px,py,pw,ph,_,_,ps,pt) = panel(speech_frame(), "", harvest_empty(), v, id, "", title, owner, "", name, 0xA0A0A0FFu32, "", "", 0xFFFFFFFFu32, false, 0.0f32, 0.0f32, "", false, extra_rows)
+        panel_end(px,py,pw,ph,ps,pt)
         return
     }
     if id == "minecraft:armor_stand" && enabled("plugin.minecraft.armor_stand", "true") { armor_stand(v, title, owner, extra_rows)
@@ -2317,7 +2331,8 @@ priv fn draw_entity(v: marrow.PlayerVitals) needs { marrow.Assets, marrow.WorldR
         draw_vitals(false, je_empty(), 0u64, v, marrow.player_vitals_empty(), false, id, title, owner, extra_rows)
         return
     }
-    let _ = panel(speech_frame(), "", harvest_empty(), v, id, "", title, owner, "", "", 0xFFFFFFFFu32, "", "", 0xFFFFFFFFu32, false, 0.0f32, 0.0f32, "", false, extra_rows)
+    let (px,py,pw,ph,_,_,ps,pt) = panel(speech_frame(), "", harvest_empty(), v, id, "", title, owner, "", "", 0xFFFFFFFFu32, "", "", 0xFFFFFFFFu32, false, 0.0f32, 0.0f32, "", false, extra_rows)
+    panel_end(px,py,pw,ph,ps,pt)
 }
 
 
@@ -2621,13 +2636,21 @@ priv fn cfg_local_label(label: str) -> str needs { marrow.Assets } {
 
 // OptionsList.matches requires every whitespace-delimited keyword to occur in a message.
 priv fn cfg_keywords(title: str, extra: str, query: str) -> bool {
-    let bytes: [u8] = query
+    cfg_search_messages(title,extra,"",query)
+}
+priv fn cfg_search_messages(label: str, keywords: str, description: str, query: str) -> bool {
+    if query.len() == 0u64 { return true }
+    let title: str = cfg_fold(jade_plain_label(label))
+    let extra: str = cfg_fold(jade_plain_label(keywords))
+    let desc: str = cfg_fold(jade_plain_label(description))
+    let folded: str = cfg_fold(query)
+    let bytes: [u8] = folded
     let start: u64 = 0u64
     for i in 0u64..(bytes.len()+1u64) {
         if i < bytes.len() && bytes[i] != 32u8 && (bytes[i] < 9u8 || bytes[i] > 13u8) { continue }
         if start < i {
             let word: str = decode(bytes[start..i])
-            if !cfg_matches(title,word) && !cfg_matches(extra,word) { return false }
+            if !cfg_matches(title,word) && !cfg_matches(extra,word) && !cfg_matches(desc,word) { return false }
         }
         start = i + 1u64
     }
@@ -2638,8 +2661,7 @@ priv fn cfg_label_matches(label: str, query: str) -> bool needs { marrow.Assets 
     let key: str = cfg_label_key(label)
     if key.len() == 0u64 { return cfg_keywords(label, "", query) }
     let title: str = tr(key,label)
-    if cfg_keywords(title,"",query) { return true }
-    cfg_keywords(title,tr("${key}_extra_msg",""),query)
+    cfg_search_messages(title,tr("${key}_extra_msg",""),tr("${key}_desc",""),query)
 }
 
 priv fn cfg_row_label(key: str, label: str, x: f32, y: f32, w: f32) needs { marrow.Assets, marrow.Ui, marrow.Input } {
@@ -3956,7 +3978,7 @@ pub fn ji_patch(code: u32) -> [u8; 52] {
 }
 pub fn ji_variant(meta: u32) -> Option<u32> needs { marrow.WorldRead } {
     if meta == 0u32 { return .Some(0u32) }
-    let raw: [u8; 192] = [0u8; 192]
+    let raw: [u8; 224] = [0u8; 224]
     let n: i64 = marrow.WorldRead.component_read(meta,0u64,mut raw)
     if n >= 108i64 && wire.get_u32_le(raw,8u64) == 2u32 { return ji_worn_read(raw,n) }
     if n != 48i64 && n != 52i64 { return ji_enchant_read(raw,n) }
@@ -3982,7 +4004,7 @@ priv fn ender_inventory(sender: u32) -> Option<JadeInventory> needs { marrow.Wor
         if slot.count == 0u32 { continue }
         if (slot.flags & (marrow.CONTAINER_SLOT_FLAG_HAS_LOOT_TABLE | marrow.CONTAINER_SLOT_FLAG_HIDE_TOOLTIP | marrow.CONTAINER_SLOT_FLAG_DEPTH_LIMITED)) != 0u16 { return .None }
         let .Some(code) = ji_variant(slot.meta_id) else { return .None }
-        if !ji_variant_valid(code,slot.item_hash) || !ji_damage_matches(code,slot.damage) { return .None }
+        if (ji_singleton(code) && slot.count != 1u32) || !ji_variant_valid(code,slot.item_hash) || !ji_damage_matches(code,slot.damage) { return .None }
         inv.ids[i] = slot.item_hash
         inv.amounts[i] = slot.count
         inv.variants[i] = code
@@ -4017,7 +4039,7 @@ pub fn ji_read(sender: u32, kind: u32, dim: i32, x: i32, y: i32, z: i32) -> Opti
         if stack.amount < 1i64 || stack.amount > 99i64 || stack.key.bits == 0u64 { return .None }
         let .Some(code) = ji_variant((stack.aux_val & 0xFFFFFFFFu64).to_u32()) else { return .None }
         inv.variants[i] = code
-        if !ji_variant_valid(code,stack.key.bits) { return .None }
+        if (ji_singleton(code) && stack.amount != 1i64) || !ji_variant_valid(code,stack.key.bits) { return .None }
         inv.ids[i] = stack.key.bits
         inv.amounts[i] = stack.amount.to_u32()
     }
@@ -4029,7 +4051,7 @@ pub fn ji_encode(header: [u8; 44], inv: JadeInventory) -> [u8; 820] {
     let end: u64 = ji_body_len(inv.kind)
     for i in 0u64..((end-44u64)/12u64) {
         wire.put_u64_le(mut out, 44u64 + 12u64 * i, inv.ids[i])
-        wire.put_u32_le(mut out, 52u64 + 12u64 * i, inv.amounts[i] | (inv.variants[i] << 7u32))
+        wire.put_u32_le(mut out, 52u64 + 12u64 * i, ji_pack_slot(inv.variants[i],inv.amounts[i]))
     }
     for j in 0u64..128u64 {
         if j < inv.name.len.to_u64() { out[end+j] = inv.name.bytes[j] }
@@ -4056,6 +4078,10 @@ pub fn ji_decode(src: [u8], kind: u32, status: u64) -> Option<JadeInventory> {
         let amount: u32 = packed & 127u32
         if amount == 0u32 && packed != 0u32 { return .None }
         inv.variants[i] = packed >> 7u32
+        if amount >= 102u32 && amount <= 127u32 {
+            inv.variants[i] = 0x80000000u32 | ((amount-102u32) << 25u32) | inv.variants[i]
+            amount = 1u32
+        }
         if !ji_variant_valid(inv.variants[i],id) { return .None }
         if amount > 99u32 || (id == 0u64) != (amount == 0u32) { return .None }
         if amount > 0u32 && (i >= ji_slots(kind).to_u64() || (kind > 8u32 && status != 0u64)) { return .None }
@@ -4545,6 +4571,7 @@ test "sim pet armor reads only BODY and respects mode and custom display names" 
         let (body, name) = pet_row(entity,"show_damageable")
         assert body.key.bits == hash
         assert name == "Scout"
+        assert pet_words(body,name) == "Scout durability: 61"
         let (_, hidden) = pet_row(entity,"off")
         assert hidden == ""
     }
@@ -4554,6 +4581,7 @@ test "sim pet armor reads only BODY and respects mode and custom display names" 
         assert hidden == ""
         let (_, shown) = pet_row(entity,"show_all")
         assert shown == "Scout"
+        assert pet_words(stack,shown) == "Scout"
     }
 }
 
@@ -5219,6 +5247,9 @@ priv fn speech_number(n: i32) -> str needs { marrow.Assets } {
     "${n}"
 }
 priv fn speech_position(pattern: str, a: str, b: str, c: str) -> str {
+    speech_fields(pattern,a,b,c,7u32)
+}
+priv fn speech_fields(pattern: str, a: str, b: str, c: str, required: u32) -> str {
     let bytes: [u8] = pattern
     let out: str = ""
     let start: u64 = 0u64
@@ -5235,7 +5266,7 @@ priv fn speech_position(pattern: str, a: str, b: str, c: str) -> str {
         i += 3u64
         start = i
     }
-    if seen != 7u32 { return "" }
+    if seen != required { return "" }
     let suffix: str = decode(bytes[start..bytes.len()])
     "${out}${suffix}"
 }
@@ -5891,17 +5922,23 @@ priv fn ji_offset(index: u32) -> u32 {
     let offsets: [u32; 43] = [0u32,1u32,6u32,7u32,11u32,15u32,16u32,21u32,24u32,29u32,33u32,35u32,39u32,40u32,43u32,45u32,50u32,51u32,53u32,56u32,59u32,62u32,65u32,68u32,69u32,70u32,74u32,79u32,83u32,87u32,89u32,92u32,95u32,98u32,103u32,104u32,109u32,112u32,115u32,118u32,121u32,124u32,125u32]
     offsets[index.to_u64()]
 }
-priv fn ji_parts(code: u32) -> Option<([u32; 3],u64)> {
-    if ji_enchant_valid(code) { return .Some(([code,0u32,0u32],1u64)) }
+priv fn ji_parts(code: u32) -> Option<([u32; 4],u64)> {
+    if ji_enchant_valid(code) { return .Some(([code,0u32,0u32,0u32],1u64)) }
     let pair: bool = (code & 0xFFFF8000u32) == 0x900000u32
-    if !pair && (code < 0xA00000u32 || code >= 0xE00000u32) { return .None }
-    let stored: bool = if pair { (code & 0x4000u32) != 0u32 } else { code >= 0xC00000u32 }
+    let quad: bool = ji_quad(code)
+    if !quad && !pair && (code < 0xA00000u32 || code >= 0xE00000u32) { return .None }
+    let stored: bool = if quad { (code & 0x1000000u32) != 0u32 } else if pair { (code & 0x4000u32) != 0u32 } else { code >= 0xC00000u32 }
     let base: u32 = if stored { 0x810000u32 } else { 0x800000u32 }
-    let count: u64 = if pair { 2u64 } else { 3u64 }
-    let parts: [u32; 3] = [0u32; 3]
+    let count: u64 = if quad { 4u64 } else if pair { 2u64 } else { 3u64 }
+    let levels: u32 = code
+    if quad {
+        let .Some(expanded) = ji_four_levels(code & 0xFFFFFFu32) else { return .None }
+        levels = expanded
+    }
+    let parts: [u32; 4] = [0u32; 4]
     let index: u32 = 0u32
     for i in 0u64..count {
-        let slot: u32 = (code >> (7u32*i.to_u32())) & 127u32
+        let slot: u32 = (levels >> (7u32*i.to_u32())) & 127u32
         while index < 42u32 && ji_offset(index+1u32) <= slot { index += 1u32 }
         if index >= 43u32 || slot < ji_offset(index) { return .None }
         parts[i] = base | (index << 8u32) | (slot-ji_offset(index)+1u32)
@@ -5910,16 +5947,17 @@ priv fn ji_parts(code: u32) -> Option<([u32; 3],u64)> {
     .Some((parts,count))
 }
 pub fn ji_variant_valid(code: u32, hash: u64) -> bool {
-    if !ji_enchant_code(code) { return code <= 0x1FFFFFFu32 }
+    if ji_extended(code) { return ji_extended_base(code) is .Some(_) }
+    if !ji_quad(code) && !ji_enchant_code(code) { return code <= 0x1FFFFFFu32 }
     if ji_worn(code) { return (code & 16383u32) != 0u32 }
     let .Some((parts,_)) = ji_parts(code) else { return false }
     (parts[0u64] & 0x10000u32) == 0u32 || hash == prim.id_hash_full("minecraft:enchanted_book")
 }
-priv fn ji_pure_patch(code: u32) -> Option<([u8; 192],u64)> {
+priv fn ji_pure_patch(code: u32) -> Option<([u8; 224],u64)> {
     let .Some((parts,count)) = ji_parts(code) else { return .None }
     let key: str = if (parts[0u64] & 0x10000u32) != 0u32 { "minecraft:stored_enchantments" } else { "minecraft:enchantments" }
     let bytes: [u8] = key
-    let buf: [u8; 192] = [0u8; 192]
+    let buf: [u8; 224] = [0u8; 224]
     wire.put_u32_le(mut buf,0u64,0x3150434Du32)
     wire.put_u16_le(mut buf,4u64,1u16)
     wire.put_u32_le(mut buf,8u64,1u32)
@@ -5942,15 +5980,16 @@ priv fn ji_pure_patch(code: u32) -> Option<([u8; 192],u64)> {
     wire.put_u32_le(mut buf,24u64,(pos-start).to_u32())
     .Some((buf,pos))
 }
-priv fn ji_enchant_read(raw: [u8; 192], n: i64) -> Option<u32> {
-    if n < 72i64 || n > 192i64 { return .None }
+priv fn ji_enchant_read(raw: [u8; 224], n: i64) -> Option<u32> {
+    if n < 72i64 || n > 224i64 { return .None }
     let size: u64 = wire.get_u16_le(raw,20u64).to_u64()
     if size != 22u64 && size != 29u64 { return .None }
     let count: u64 = wire.get_u32_le(raw,28u64+size).to_u64()
-    if count < 1u64 || count > 3u64 { return .None }
+    if count < 1u64 || count > 4u64 { return .None }
     let code: u32 = if size == 29u64 { 0x810000u32 } else { 0x800000u32 }
     if count == 2u64 { code = if size == 29u64 { 0x904000u32 } else { 0x900000u32 } }
     if count == 3u64 { code = if size == 29u64 { 0xC00000u32 } else { 0xA00000u32 } }
+    if count == 4u64 { code = if size == 29u64 { 0xB3000000u32 } else { 0xB2000000u32 } }
     let pos: u64 = 32u64+size
     for i in 0u64..count {
         if pos+17u64 > n.to_u64() { return .None }
@@ -5967,6 +6006,11 @@ priv fn ji_enchant_read(raw: [u8; 192], n: i64) -> Option<u32> {
             if !same { continue }
             if level < 1u32 || level > limit { return .None }
             if count == 1u64 { code = code | (index << 8u32) | level }
+            else if count == 4u64 {
+                let slot: u32 = ji_offset(index)+level-1u32
+                let term: u32 = if i == 0u64 { slot } else if i == 3u64 { ji_four_count(slot) } else { ji_choose(slot,i == 2u64) }
+                code += term
+            }
             else { code = code | ((ji_offset(index)+level-1u32) << (7u32*i.to_u32())) }
             found = true
             break
@@ -5978,9 +6022,9 @@ priv fn ji_enchant_read(raw: [u8; 192], n: i64) -> Option<u32> {
     if total != n.to_u64() || raw != expected { return .None }
     .Some(code)
 }
-priv fn ji_book_order(code: u32) -> [u32; 3] {
-    let .Some((parts,count)) = ji_parts(code) else { return [0u32; 3] }
-    if (parts[0u64] & 0x10000u32) == 0u32 { return [0u32; 3] }
+priv fn ji_book_order(code: u32) -> [u32; 4] {
+    let .Some((parts,count)) = ji_parts(code) else { return [0u32; 4] }
+    if (parts[0u64] & 0x10000u32) == 0u32 { return [0u32; 4] }
     for i in 1u64..count {
         let j: u64 = i
         while j > 0u64 && ji_rank((parts[j] >> 8u32) & 255u32) < ji_rank((parts[j-1u64] >> 8u32) & 255u32) {
@@ -6031,9 +6075,9 @@ test "canonical multi enchantments preserve levels and sort curses before normal
         buf[62u64] = 255u8
         assert ji_enchant_read(buf,n.to_i64()) is .None
     }
-    assert ji_book_order(triple) == [0x812901u32,0x812105u32,0x810001u32]
-    assert ji_book_order(pair) == [0x812901u32,0x810001u32,0u32]
-    assert ji_book_order(pair-0x4000u32) == [0u32; 3]
+    assert ji_book_order(triple) == [0x812901u32,0x812105u32,0x810001u32,0u32]
+    assert ji_book_order(pair) == [0x812901u32,0x810001u32,0u32,0u32]
+    assert ji_book_order(pair-0x4000u32) == [0u32; 4]
     assert ji_parts(0x900000u32) is .None && ji_parts(0x900001u32) is .None
     assert ji_parts(0xA00000u32) is .None && ji_parts(0xE00000u32) is .None
     assert !ji_variant_valid(triple,prim.id_hash_full("minecraft:iron_sword"))
@@ -6188,7 +6232,7 @@ priv fn ji_worn(code: u32) -> bool {
 }
 priv fn ji_damage_matches(code: u32, damage: u32) -> bool {
     if damage == 0u32 { return true }
-    if ji_worn(code) { return (code & 16383u32) == damage }
+    if ji_worn(code) || ji_extended(code) { return ji_wear(code) == damage }
     code < 0x800000u32 && code == damage
 }
 priv fn ji_worn_single(code: u32) -> Option<u32> {
@@ -6198,12 +6242,13 @@ priv fn ji_worn_single(code: u32) -> Option<u32> {
     while index < 42u32 && ji_offset(index+1u32) <= slot { index += 1u32 }
     .Some(0x800000u32 | (index << 8u32) | (slot-ji_offset(index)+1u32))
 }
-pub fn ji_enchant_patch(code: u32) -> Option<([u8; 192],u64)> {
-    if !ji_worn(code) { return ji_pure_patch(code) }
-    let .Some(single) = ji_worn_single(code) else { return .None }
+pub fn ji_enchant_patch(code: u32) -> Option<([u8; 224],u64)> {
+    if !ji_worn(code) && !ji_extended(code) { return ji_pure_patch(code) }
+    let source: Option<u32> = if ji_extended(code) { ji_extended_base(code) } else { ji_worn_single(code) }
+    let .Some(single) = source else { return .None }
     let .Some((buf,n)) = ji_pure_patch(single) else { return .None }
-    if n+36u64 > 192u64 { return .None }
-    let damage: [u8; 52] = ji_patch(code & 16383u32)
+    if n+36u64 > 224u64 { return .None }
+    let damage: [u8; 52] = ji_patch(ji_wear(code))
     let at: u64 = n
     if wire.get_u64_le(damage,12u64) < wire.get_u64_le(buf,12u64) {
         at = 12u64
@@ -6214,22 +6259,20 @@ pub fn ji_enchant_patch(code: u32) -> Option<([u8; 192],u64)> {
     wire.put_u32_le(mut buf,8u64,2u32)
     .Some((buf,n+36u64))
 }
-priv fn ji_worn_read(raw: [u8; 192], n: i64) -> Option<u32> {
-    if n < 108i64 || n > 192i64 { return .None }
+priv fn ji_worn_read(raw: [u8; 224], n: i64) -> Option<u32> {
+    if n < 108i64 || n > 224i64 { return .None }
     let end: u64 = n.to_u64()-36u64
     let first: bool = prim.id_hash_full("minecraft:damage") < prim.id_hash_full("minecraft:enchantments")
     let at: u64 = if first { 12u64 } else { end }
     let wear: u32 = wire.get_u32_le(raw,at+32u64)
     if wear == 0u32 || wear > 16383u32 { return .None }
-    let buf: [u8; 192] = [0u8; 192]
+    let buf: [u8; 224] = [0u8; 224]
     for i in 0u64..end {
         if first && i >= 12u64 { buf[i] = raw[i+36u64] } else { buf[i] = raw[i] }
     }
     wire.put_u32_le(mut buf,8u64,1u32)
     let .Some(single) = ji_enchant_read(buf,end.to_i64()) else { return .None }
-    if !ji_enchant_valid(single) || (single & 0x10000u32) != 0u32 { return .None }
-    let slot: u32 = ji_offset((single >> 8u32) & 255u32)+(single & 255u32)-1u32
-    let code: u32 = 0xE00000u32 | (slot << 14u32) | wear
+    let .Some(code) = ji_with_wear(single,wear) else { return .None }
     let .Some((expected,total)) = ji_enchant_patch(code) else { return .None }
     if total != n.to_u64() || expected != raw { return .None }
     .Some(code)
@@ -6250,7 +6293,7 @@ test "mixed damage rejects zero wear, invalid lengths and additional data" {
     let .Some((buf,n)) = ji_enchant_patch(0xFFFFFFu32) else { assert false; return }
     assert ji_worn_read(buf,n.to_i64()) == .Some(0xFFFFFFu32)
     assert ji_worn_read(buf,n.to_i64()-1i64) is .None
-    assert ji_worn_read(buf,193i64) is .None
+    assert ji_worn_read(buf,225i64) is .None
     buf[12u64] = buf[12u64] ^ 1u8
     assert ji_worn_read(buf,n.to_i64()) is .None
 }
@@ -6283,4 +6326,236 @@ test "worn Efficiency tools survive sender inventory, grouping and wire validati
         wire.put_u32_le(mut buf,52u64,(base << 7u32) | 1u32)
         assert ji_decode(buf[0u64..368u64],331u32,0u64) is .None
     }
+}
+
+// v20: a single worn tool can use unused count values 102..126.
+// Two levels fit directly. Three strictly increasing level ordinals use
+// their colexicographic rank C(c,3)+C(b,2)+a among C(128,3) triples.
+pub fn ji_extended(code: u32) -> bool { code >= 0x80000000u32 && code < 0xB2000000u32 }
+priv fn ji_choose(n: u32, three: bool) -> u32 {
+    if n < 2u32 { return 0u32 }
+    if three { n*(n-1u32)*(n-2u32)/6u32 } else { n*(n-1u32)/2u32 }
+}
+priv fn ji_unrank(value: u32, three: bool) -> u32 {
+    let lo: u32 = 0u32
+    let hi: u32 = 128u32
+    while lo+1u32 < hi {
+        let mid: u32 = (lo+hi)/2u32
+        if ji_choose(mid,three) <= value { lo = mid } else { hi = mid }
+    }
+    lo
+}
+priv fn ji_extended_base(code: u32) -> Option<u32> {
+    if !ji_extended(code) { return .None }
+    let pure: u32 = 0u32
+    if code < 0x88000000u32 {
+        if (code & 8191u32) == 0u32 { return .None }
+        pure = 0x900000u32 | ((code >> 13u32) & 16383u32)
+    } else {
+        if (code & 2047u32) == 0u32 { return .None }
+        let rank: u32 = (code-0x88000000u32) >> 11u32
+        if rank >= ji_choose(128u32,true) { return .None }
+        let c: u32 = ji_unrank(rank,true)
+        let rem: u32 = rank-ji_choose(c,true)
+        let b: u32 = ji_unrank(rem,false)
+        let a: u32 = rem-ji_choose(b,false)
+        pure = 0xA00000u32 | (c << 14u32) | (b << 7u32) | a
+    }
+    if ji_parts(pure) is .None { return .None }
+    .Some(pure)
+}
+priv fn ji_wear(code: u32) -> u32 {
+    if !ji_extended(code) { return code & 16383u32 }
+    if code < 0x88000000u32 { code & 8191u32 } else { code & 2047u32 }
+}
+priv fn ji_with_wear(pure: u32, wear: u32) -> Option<u32> {
+    if wear == 0u32 || wear > 16383u32 { return .None }
+    if ji_enchant_valid(pure) && (pure & 0x10000u32) == 0u32 {
+        let slot: u32 = ji_offset((pure >> 8u32) & 255u32)+(pure & 255u32)-1u32
+        return .Some(0xE00000u32 | (slot << 14u32) | wear)
+    }
+    if ji_parts(pure) is .None { return .None }
+    if (pure & 0xFFFFC000u32) == 0x900000u32 && wear <= 8191u32 {
+        return .Some(0x80000000u32 | ((pure & 16383u32) << 13u32) | wear)
+    }
+    if (pure & 0xFFE00000u32) != 0xA00000u32 || wear > 2047u32 { return .None }
+    let rank: u32 = ji_choose((pure >> 14u32) & 127u32,true)+ji_choose((pure >> 7u32) & 127u32,false)+(pure & 127u32)
+    .Some(0x88000000u32+(rank << 11u32)+wear)
+}
+priv fn ji_pack_slot(code: u32, amount: u32) -> u32 {
+    if ji_quad(code) { return if amount == 1u32 { ((code & 0x1FFFFFFu32) << 7u32) | 127u32 } else { 100u32 } }
+    if !ji_extended(code) { return amount | (code << 7u32) }
+    if amount != 1u32 { return 100u32 }
+    ((code & 0x1FFFFFFu32) << 7u32) | (102u32+((code-0x80000000u32) >> 25u32))
+}
+test "compound gear uses distinct canonical level ordinals and bounded wear" {
+    assert ji_choose(128u32,true) == 341376u32
+    for i in 2u32..128u32 {
+        assert ji_unrank(ji_choose(i,true),true) == i
+        assert ji_unrank(ji_choose(i+1u32,true)-1u32,true) == i
+        assert ji_unrank(ji_choose(i,false),false) == i
+    }
+    assert ji_extended_base(0x80000001u32) is .None
+    assert ji_extended_base(0x88000000u32) is .None
+    assert ji_extended_base(0xB1FFFFFFu32) is .None
+    assert ji_with_wear(0x904080u32,1u32) is .None
+}
+test "two and three enchantments on worn tools survive canonical MCP1 and inventory transport" {
+    let pair: u32 = 0x900000u32 | (ji_offset(8u32)+4u32) | (ji_offset(23u32) << 7u32)
+    let triple: u32 = 0xA00000u32 | (pair & 16383u32) | ((ji_offset(40u32)+2u32) << 14u32)
+    for pure in [pair,triple] {
+        let wear: u32 = if pure == pair { 8191u32 } else { 2047u32 }
+        let .Some(code) = ji_with_wear(pure,wear) else { assert false; return }
+        assert ji_with_wear(pure,wear+1u32) is .None
+        assert ji_extended_base(code) == .Some(pure)
+        assert ji_damage_matches(code,wear) && !ji_damage_matches(code,wear-1u32)
+        let .Some((bytes,n)) = ji_enchant_patch(code) else { assert false; return }
+        assert ji_worn_read(bytes,n.to_i64()) == .Some(code)
+        let inv: JadeInventory = ji_empty()
+        inv.kind = 9u32
+        inv.ids[0u64] = prim.id_hash_full("minecraft:netherite_pickaxe")
+        inv.amounts[0u64] = 1u32
+        inv.variants[0u64] = code
+        let src: [u8; 820] = ji_encode([0u8; 44],inv)
+        assert ji_decode(src[0u64..368u64],9u32,0u64) == .Some(inv)
+        assert ji_pack_slot(code,2u32) == 100u32
+    }
+}
+
+priv fn pet_words(body: marrow.StackHandle, name: str) -> str needs { marrow.Assets, marrow.WorldRead } {
+    let meta: u32 = (body.aux_val & 0xFFFFFFFFu64).to_u32()
+    let .Some(details) = marrow.WorldRead.item_details_for(body.key.bits,meta) else { return name.clone() }
+    if !pet_accept("show_damageable",details.max_damage,details.flags) || details.damage > details.max_damage { return name.clone() }
+    let left: u32 = details.max_damage-details.damage
+    let pattern: str = tr("narration.jade.item_durability","{0} durability: {1}")
+    let result: str = speech_fields(pattern,name,"${left}","",3u32)
+    if result.len() == 0u64 { name.clone() } else { result }
+}
+test "localized pet durability supports reordered fields and literal item names" {
+    assert speech_fields("{1} / {0}","Scout {1}","61","",3u32) == "61 / Scout {1}"
+    assert speech_fields("{0} 耐久度：{1}","甲","0","",3u32) == "甲 耐久度：0"
+    assert speech_fields("{0} {2}","Scout","61","",3u32) == ""
+}
+
+// Locale.ENGLISH mappings for the cased alphabets in the bundled option strings.
+priv fn cfg_lower_code(n: u32) -> u32 {
+    if n >= 192u32 && n <= 222u32 && n != 215u32 { return n+32u32 }
+    if n >= 1040u32 && n <= 1071u32 { return n+32u32 }
+    if n >= 1024u32 && n <= 1039u32 { return n+80u32 }
+    if n == 260u32 { return 261u32 }
+    if n == 262u32 { return 263u32 }
+    if n == 280u32 { return 281u32 }
+    if n == 286u32 { return 287u32 }
+    if n == 321u32 { return 322u32 }
+    if n == 323u32 { return 324u32 }
+    if n == 338u32 { return 339u32 }
+    if n == 346u32 { return 347u32 }
+    if n == 350u32 { return 351u32 }
+    if n == 377u32 { return 378u32 }
+    if n == 379u32 { return 380u32 }
+    if n == 937u32 { return 969u32 }
+    if n == 1168u32 { return 1169u32 }
+    n
+}
+priv fn cfg_fold(label: str) -> str {
+    let raw: [u8] = label
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    let i: u64 = 0u64
+    while i < raw.len() {
+        let c: u8 = raw[i]
+        if c >= 194u8 && c <= 223u8 && i+1u64 < raw.len() {
+            let n: u32 = (c.to_u32()-192u32)*64u32+raw[i+1u64].to_u32()-128u32
+            if n == 304u32 {
+                out.push_byte(105u8); out.push_byte(204u8); out.push_byte(135u8)
+            } else {
+                let low: u32 = cfg_lower_code(n)
+                out.push_byte((192u32+low/64u32).to_u8())
+                out.push_byte((128u32+low%64u32).to_u8())
+            }
+            i += 2u64
+        } else if c == 225u8 && i+2u64 < raw.len() && raw[i+1u64] == 186u8 && raw[i+2u64] == 158u8 {
+            out.push_byte(195u8); out.push_byte(159u8)
+            i += 3u64
+        } else {
+            out.push_byte(cfg_ascii_lower(c))
+            i += 1u64
+        }
+    }
+    decode(out.view_of())
+}
+test "option search includes descriptions, stripped formatting and localized case" {
+    assert cfg_search_messages("§aÉcran","liquide","§6Masquer les outils","éCRAN OUTILS liquide")
+    assert cfg_search_messages("Здоровье","","Животные","здоровье животные")
+    assert !cfg_search_messages("Здоровье","","Животные","здоровье блок")
+    assert cfg_fold("ŁÓDŹ İ ẞ Ω 日本語") == "łódź i̇ ß ω 日本語"
+    assert cfg_search_messages("Item Storage","inventory","Lists items","items STORAGE")
+}
+
+pub fn ji_quad(code: u32) -> bool { code >= 0xB2000000u32 && code < 0xB4000000u32 }
+pub fn ji_singleton(code: u32) -> bool { ji_extended(code) || ji_quad(code) }
+priv fn ji_four_count(n: u32) -> u32 {
+    if n < 4u32 { 0u32 } else { ji_choose(n,true)*(n-3u32)/4u32 }
+}
+priv fn ji_four_levels(rank: u32) -> Option<u32> {
+    if rank >= ji_four_count(128u32) { return .None }
+    let d: u32 = 3u32
+    let hi: u32 = 128u32
+    while d+1u32 < hi {
+        let mid: u32 = (d+hi)/2u32
+        if ji_four_count(mid) <= rank { d = mid } else { hi = mid }
+    }
+    let left: u32 = rank-ji_four_count(d)
+    let c: u32 = ji_unrank(left,true)
+    let rem: u32 = left-ji_choose(c,true)
+    let b: u32 = ji_unrank(rem,false)
+    let a: u32 = rem-ji_choose(b,false)
+    .Some((d << 21u32) | (c << 14u32) | (b << 7u32) | a)
+}
+test "four enchantments preserve stored and direct types, slot bounds and tooltip priority" {
+    let rank: u32 = ji_choose(ji_offset(8u32),false)+ji_choose(ji_offset(23u32),true)+ji_four_count(ji_offset(41u32))
+    assert ji_four_count(128u32) == 10668000u32
+    assert ji_four_levels(10668000u32) is .None
+    assert ji_parts(0xB2000000u32) is .None
+    for prefix in [0xB2000000u32,0xB3000000u32] {
+        let code: u32 = prefix+rank
+        let .Some((buf,n)) = ji_enchant_patch(code) else { assert false; return }
+        assert ji_enchant_read(buf,n.to_i64()) == .Some(code)
+        let inv: JadeInventory = ji_empty()
+        inv.kind = 9u32
+        inv.ids[0u64] = prim.id_hash_full("minecraft:enchanted_book")
+        inv.amounts[0u64] = 1u32
+        inv.variants[0u64] = code
+        let packet: [u8; 820] = ji_encode([0u8; 44],inv)
+        assert ji_decode(packet[0u64..368u64],9u32,0u64) == .Some(inv)
+        assert ji_pack_slot(code,2u32) == 100u32
+    }
+    assert ji_book_order(0xB3000000u32+rank) == [0x812901u32,0x810801u32,0x810001u32,0x811701u32]
+    assert !ji_variant_valid(0xB3000000u32+rank,prim.id_hash_full("minecraft:stone"))
+}
+
+test "root panel clips scaled contents and restores the outer HUD clip" {
+    let sim: std.sync.Shared<std.sync.Mutex<marrow.SimState>> = marrow.sim_new()
+    defer { marrow.sim_close(move sim) }
+    std.sync.Shared.with_mutex<marrow.SimState, ()>(sim, |mut st: marrow.SimState| {
+        st.viewport_w = 640i32
+        st.viewport_h = 360i32
+        st.current_clip = marrow.rect(0.0f32,0.0f32,640.0f32,360.0f32)
+    })
+    provide { marrow.SimHost(sim) } {
+        marrow.Save.cfg_set("overlay.overlayScale","1.5")
+        marrow.Save.cfg_set("overlay.animation","false")
+        let rows: [str; 14] = ["", "", "", "", "", "", "", "", "", "", "", "", "", ""]
+        let (x,y,w,h,_,_,scale,tail) = panel((false,false),"",harvest_empty(),marrow.player_vitals_empty(),"minecraft:stone","","Stone","Minecraft","","",0xFFFFFFFFu32,"","",0xFFFFFFFFu32,false,0.0f32,0.0f32,"",false,rows)
+        assert tail == 1u8 && scale == 1.5f32
+        let clip: marrow.Rect = std.sync.Shared.with_mutex<marrow.SimState, marrow.Rect>(sim, |mut st: marrow.SimState| -> marrow.Rect {
+            assert st.clip_stack.len() == 1u64
+            st.current_clip
+        })
+        assert clip.x == x*scale && clip.y == y*scale && clip.w == w*scale && clip.h == h*scale
+        panel_end(x,y,w,h,scale,tail)
+    }
+    std.sync.Shared.with_mutex<marrow.SimState, ()>(sim, |mut st: marrow.SimState| {
+        assert st.clip_stack.len() == 0u64
+        assert st.current_clip.w == 640.0f32 && st.current_clip.h == 360.0f32
+    })
 }

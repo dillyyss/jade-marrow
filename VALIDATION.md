@@ -1,3 +1,9 @@
+# v0.0.47 checks
+
+191 automated tests passed on Marrow 0.3.15 and Blood 0.0.23. Both source layers validated. Nine controls retained. SimHost verified 1.5x panel clip bounds and restoration. The installed build reached atlas creation and the startup process subsequently exited. No world entered by Codex.
+
+Compare a worn Efficiency V, Mending and Unbreaking III pickaxe and a four-enchantment book in normal and detail modes. Verify shelf tooltip order. Switch rapidly between short and long tooltips with animation enabled. Check that the details arrow and breaking bar remain visible and no HUD clipping persists. Compare damaged wolf armor narration and search in a second language. Test local-only fallback against a v19 server.
+
 # v0.0.46 checks
 
 185 automated tests passed on Marrow 0.3.15 and Blood 0.0.23. Verified 200 static translation keys, two source layers and nine native controls. Prism reached atlas creation despite the existing SystemReport Win32 warning and closed normally. No world entered.

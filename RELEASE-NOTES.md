@@ -1,3 +1,7 @@
+# Jade for Marrow v0.0.47 development preview
+
+Adds four-enchantment previews, worn gear with up to three enchantments, pet armor durability narration, localized description search and clipping during tooltip resize. Matching private v20 peers are needed for server-dependent providers. Marrow 0.3.15 remains the minimum. In-world comparison pending.
+
 # Jade for Marrow v0.0.46 development preview
 
 Adds previews for damaged items with one vanilla enchantment. Restores durability indicators, avoids pickup pop on HUD icons, uses Jade's amount placement for target icons and preserves inventory name styling. Requires Marrow 0.3.15 and matching private v19 endpoints for server providers. Older peers retain local HUD information. In-world comparison pending.

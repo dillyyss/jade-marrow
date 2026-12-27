@@ -1,3 +1,13 @@
+# Private Marrow transport v20 (v0.0.47)
+
+All channels require v20. Packet lengths and authorization rules remain unchanged. The low seven bits of a slot word still represent ordinary quantities 0–99. Reject 100 and 101. Tags 102–127 imply a count of one and reconstruct a local variant code as 0x80000000 | ((tag - 102) << 25) | (word >> 7). A shelf response carries that same code directly with quantity one.
+
+- 0x80000000–0x87FFFFFF holds two seven-bit vanilla level ordinals over 13 positive wear bits.
+- 0x88000000–0xB1FFFFFF holds the rank of three ordered level ordinals over 11 positive wear bits, relative to 0x88000000.
+- 0xB2000000 and 0xB3000000 are bases for four direct or stored levels respectively, without wear. Stored entries require enchanted books.
+
+Rank strictly increasing ordinals by summing C(ordinal, position), counting positions from one. Reject out-of-range ranks, two levels of one enchantment, inconsistent damage and noncanonical component bytes. The local MCP1 buffer is bounded at 224 bytes. No raw component bytes cross the network.
+
 # Private Marrow transport v19 (v0.0.46)
 
 All channels require v19. Codes 0xE00000 through 0xFFFFFF encode one direct enchantment in bits 14–20 using the v18 ordinal table, with 1–16383 damage in bits 0–13. Zero wear is invalid in this range. The server checks the entire two-entry MCP1 patch in unsigned key hash order. Clients reconstruct both components locally after response validation. No extra packet bytes or changes to visibility, sender, reach or loot rules.

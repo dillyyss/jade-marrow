@@ -1,3 +1,7 @@
+# v0.0.47 settings
+
+Search matches all whitespace-separated words across localized titles, extra keywords and descriptions. Formatting codes are stripped. Case conversion covers the cased characters in bundled setting strings. Custom languages may need additional mappings. Reset Settings is not exposed. Existing permissions and Minecraft Controls are unchanged.
+
 # v0.0.45 settings
 
 Hover the setting name for its description or the value for choice-specific help. Show Overlay and Show Details follow the current Controls bindings. Shift-click cycles in reverse. Display Mode follows Hold, Toggle, Lite. Boss Bar Overlap follows No Operation, Hide Boss Bar, Hide Tooltip, Push Down Tooltip.

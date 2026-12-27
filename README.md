@@ -8,13 +8,13 @@ Look at a block or mob to see its name, where it comes from and what it is doing
 
 | Minecraft | Marrow used for testing | Development build | License |
 |---|---|---|---|
-| 26.4.1 | 0.3.15 | 0.0.46 | [CC-BY-NC-SA-4.0](LICENSE) |
+| 26.4.1 | 0.3.15 | 0.0.47 | [CC-BY-NC-SA-4.0](LICENSE) |
 
 ## What you can see
 
 Aiming at an occupied front slot on any of the 13 vanilla shelf materials or a chiseled bookshelf can now show the selected item's name and icon. The server checks its own view ray and reads only the matching slot. Holding Show Details switches to the grouped inventory when Item Storage is enabled. Damage-only and dye-only stacks are supported. Stored enchantments follow vanilla tooltip order. Distance and relative coordinates now use the local player pose and eye height. Tooltip labels, highlighted timers, horse stats, block faces and equipment names use the original palette and formatting where available.
 
-Display Fluids supports Any, None and Fallback using client shape clips. The Render permission reads camera position and perspective. Third-person misses and independent entity selection remain open. New inspection features include comparator output, trial spawner cooldown, zombie villager conversion time, waxed signs and copper golems, NPC descriptions, entity posture and optional block properties. Other features include harvest tool icons, item and block display icons, falling block icons, villager professions, optional restock times, campfire cooking times, egg, scute and sniff timers, and visible vanilla mob effects. Requires Marrow 0.3.15. Use matching private protocol v19 builds for server features. Older and vanilla peers retain the local HUD.
+Display Fluids supports Any, None and Fallback using client shape clips. The Render permission reads camera position and perspective. Third-person misses and independent entity selection remain open. New inspection features include comparator output, trial spawner cooldown, zombie villager conversion time, waxed signs and copper golems, NPC descriptions, entity posture and optional block properties. Other features include harvest tool icons, item and block display icons, falling block icons, villager professions, optional restock times, campfire cooking times, egg, scute and sniff timers, and visible vanilla mob effects. Requires Marrow 0.3.15. Use matching private protocol v20 builds for server features. Older and vanilla peers retain the local HUD.
 
 - **Blocks** · Crop maturity, honey, redstone states, note blocks and breaking progress.
 - **Entities** · Player health and armor, item tooltips, armor stand equipment, horse jump height and speed, framed item names, sulfur cube contents, painting titles and artists, and accessibility labels for mob variants and cube sizes. Enable Sign Content to read the side of a sign facing you. Hold Show Details for numbered lines.
@@ -22,7 +22,7 @@ Display Fluids supports Any, None and Fallback using client shape clips. The Ren
 - **Inventory** · Mod Name on Item Tooltip adds the blue italic owner label to ordinary item tooltips.
 - **Customization** · Seven bundled themes, four profiles, scale, position, Lite mode and localized settings.
 
-This is a development preview. Storage previews support plain, enchantment-only (up to three), damage-only, damage plus one direct enchantment, and dye-only stacks in your own Ender Chest, single and double chests (including trapped and copper variants), shulker boxes, shelves, barrels, dispensers, droppers, hoppers, brewing stands, crafters and decorated pots. Furnace previews also support smokers and blast furnaces. A preview is omitted when any stack has unsupported components. [Provider checklist](SOURCE-AUDIT.md) · [Known differences](PARITY.md)
+This is a development preview. Storage previews support plain, enchantment-only (up to four), damage-only, damage plus up to three direct enchantments, and dye-only stacks in your own Ender Chest, single and double chests (including trapped and copper variants), shulker boxes, shelves, barrels, dispensers, droppers, hoppers, brewing stands, crafters and decorated pots. Furnace previews also support smokers and blast furnaces. A preview is omitted when any stack has unsupported components. [Provider checklist](SOURCE-AUDIT.md) · [Known differences](PARITY.md)
 
 ## Controls
 
@@ -45,11 +45,11 @@ The tooltip now follows Jade’s 75 ms box resize, including changes mid-transit
 
 Accessibility titles now cover nectar and anger for bees, powered withers, shearable copper golems and sheared sheep, mooshrooms, snow golems and bogged. Plain vanilla saddles use the mirrored slot and live eligibility tag. Dropped items distinguish custom, stack and type names. Armor stands strip legacy item colors.
 
-Inventory and shelf previews now support up to three vanilla enchantments with no additional component changes. Stored books show the localized enchantment on the selected shelf slot. Damage plus one direct vanilla enchantment is supported. Larger enchantment sets and other mixed patches remain unsupported.
+Inventory and shelf previews now support up to four vanilla enchantments with no additional component changes. Stored books show the localized enchantment on the selected shelf slot. Damaged gear supports one, two or three direct enchantments with wear limits of 16383, 8191 and 2047 respectively. Four enchantments or multiple enchantments with wear require a single item per slot. Larger enchantment sets and other mixed patches remain unsupported.
 
-Matching v19 servers can show the inspecting player's name or a nearby visible player's name as an animal owner. Offline owners and rich text remain unsupported. Supported furnaces and containers show plain custom titles only after access checks. Growth, breeding and brewing timers use the reported level tick rate and fall back to 20 TPS.
+Matching v20 servers can show the inspecting player's name or a nearby visible player's name as an animal owner. Offline owners and rich text remain unsupported. Supported furnaces and containers show plain custom titles only after access checks. Growth, breeding and brewing timers use the reported level tick rate and fall back to 20 TPS.
 
-Install matching protocol v19 builds on both endpoints to enable server providers. Other servers get the local HUD only. Java Jade uses a different protocol. [Networking and privacy](NETWORKING.md)
+Install matching protocol v20 builds on both endpoints to enable server providers. Other servers get the local HUD only. Java Jade uses a different protocol. [Networking and privacy](NETWORKING.md)
 
 ## Build from source
 
@@ -59,7 +59,7 @@ With Marrow 0.3.15, its SDK and Blood 0.0.23 installed on Windows, run the follo
 powershell -ExecutionPolicy Bypass -File .\Build-Jade.ps1
 ```
 
-The script tests, compiles and inspects `build/Jade-Marrow-0.0.46-MC26.4.1.clot`. The current build passed 185 automated tests, including Marrow simulations. In-world and multiplayer comparisons are pending. [Validation](VALIDATION.md) · [Registry and release process](RELEASE-GUIDE.md)
+The script tests, compiles and inspects `build/Jade-Marrow-0.0.47-MC26.4.1.clot`. The current build passed 191 automated tests, including Marrow simulations. In-world and multiplayer comparisons are pending. [Validation](VALIDATION.md) · [Registry and release process](RELEASE-GUIDE.md)
 
 ## Credits and licensing
 

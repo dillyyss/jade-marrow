@@ -1,5 +1,9 @@
 # Jade source audit
 
+## v0.0.47
+
+Compared BoxElementImpl.extractRenderState, OptionsList.Entry.addMessage, OptionValue, PetArmorProvider.Client and ShelfProvider.Client. Clip after the background, restore before progress and the details arrow. Include descriptions in keyword matching. Narrate remaining durability only for damageable pet armor. Check all four shelf lines against the vanilla tooltip order. WailaConfigScreen reset also resets the category's native keys. The stable Input service cannot do that with existing permissions.
+
 ## v0.0.46
 
 Compared DisplayHelper.drawItem, renderGuiItemDecorations, JadeUIInternal.smallItem, EntityAccessorClientHandler and ItemStorageProvider with Mc264HudPhases. HUD items opt out of pickup pop. Damaged stacks retain the native bar while Jade draws the amount separately. Storage names keep style codes after stripping colors. The stable host uses player item rendering instead of fakeItem and groups native decorations together. Verify cooldowns and model differences manually.

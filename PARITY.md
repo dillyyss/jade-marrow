@@ -1,3 +1,7 @@
+# v0.0.47 parity status — private protocol v20
+
+56/63 providers including partials. Worn gear supports two or three enchantments in addition to one. Undamaged single items support four. Pet armor speaks remaining durability. Search includes localized descriptions. HUD content is clipped to the resizing box. No live parity percentage is established. Reset Settings remains absent because resetting native bindings requires a broader permission.
+
 # v0.0.46 parity status — private protocol v19
 
 56/63 providers including partials. Inventories can now carry damage and one vanilla enchantment together. Mixed stacks with more changes still suppress previews. Pickup pop is disabled and damaged models request native item decorations. Native decorations may include cooldowns beyond Jade's item bar. In-world comparison is still pending.
