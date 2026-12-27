@@ -85,6 +85,13 @@ try {
     Test-JadeKeys 'Unsigned works' $noAuthor (Get-JadeLiterals $exceptions)
     $songs = $zip.Entries | Where-Object FullName -like 'data/minecraft/jukebox_song/*.json'
     $ench = @($zip.Entries | Where-Object FullName -like 'data/minecraft/enchantment/*.json' | Sort-Object Name)
+    $order = (Read-JadeJson ($zip.GetEntry('data/minecraft/tags/enchantment/tooltip_order.json'))).values
+    $ranks = foreach ($entry in $ench) {
+        $rank = [array]::IndexOf($order, "minecraft:$($entry.Name.Split('.')[0])")
+        if ($rank -lt 0) { throw "Missing tooltip position for $entry" }
+        "$($rank)u32"
+    }
+    if (!$source.Contains("let ranks: [u32; 43] = [$($ranks -join ',')]")) { throw 'Enchantment tooltip order changed' }
     $curses = (Read-JadeJson ($zip.GetEntry('data/minecraft/tags/enchantment/curse.json'))).values
     for ($i=0; $i -lt $ench.Count; $i++) {
         $id = $ench[$i].Name.Split('.')[0]

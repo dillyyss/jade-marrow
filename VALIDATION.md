@@ -1,3 +1,9 @@
+# v0.0.44 checks
+
+177 tests passed on Marrow 0.3.15 with Blood 0.0.23. Catalog positions match the 26.4.1 tooltip order tag. Both layers passed validation and nine controls survived packaging. Prism reached atlas creation despite the existing SystemReport Win32 warning and closed normally. No world entered.
+
+With matching v18 endpoints, compare a shelf book with Sharpness V, Unbreaking III and Curse of Vanishing against Java Jade. Expect the curse first, then Sharpness V and Unbreaking III. Check Show Details grouping against a second identical book and a different level. Check a four-enchantment stack suppresses the unsupported preview and a v17 peer falls back to local information.
+
 # v0.0.43 checks
 
 175 tests passed with Marrow 0.3.15 and Blood 0.0.23. Both source layers validated and nine controls survived packaging. Prism reached atlas creation and closed normally without entering a world.

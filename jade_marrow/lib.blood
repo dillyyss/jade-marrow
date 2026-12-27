@@ -1506,8 +1506,23 @@ priv fn draw_block(v: marrow.PlayerVitals) needs { marrow.Assets, marrow.Core, m
                 icon_id = item_id
                 shelf_icon = marrow.StackHandle { key: resource.key_from_bits(hash), amount: shelf.amounts[0u64].to_i64(), aux_val: shelf.variants[0u64].to_u64() }
                 show_icon = show_icons()
-                extra_rows[6u64] = label
-                if ji_variant(shelf.variants[0u64]) is .Some(book_code) { extra_rows[7u64] = ji_book_line(book_code) }
+                let next_row: u64 = 0u64
+                for i in 0u64..6u64 {
+                    if extra_rows[i].len() > 0u64 {
+                        extra_rows[next_row] = extra_rows[i].clone()
+                        if next_row != i { extra_rows[i] = "" }
+                        next_row += 1u64
+                    }
+                }
+                extra_rows[next_row] = label
+                if ji_variant(shelf.variants[0u64]) is .Some(book_code) {
+                    let ordered: [u32; 3] = ji_book_order(book_code)
+                    for i in 0u64..3u64 {
+                        if ordered[i] == 0u32 || next_row >= 7u64 { break }
+                        next_row += 1u64
+                        extra_rows[next_row] = ji_book_line(ordered[i])
+                    }
+                }
             }
         }
     }
@@ -3930,7 +3945,7 @@ pub fn ji_patch(code: u32) -> [u8; 52] {
 }
 pub fn ji_variant(meta: u32) -> Option<u32> needs { marrow.WorldRead } {
     if meta == 0u32 { return .Some(0u32) }
-    let raw: [u8; 128] = [0u8; 128]
+    let raw: [u8; 192] = [0u8; 192]
     let n: i64 = marrow.WorldRead.component_read(meta,0u64,mut raw)
     if n != 48i64 && n != 52i64 { return ji_enchant_read(raw,n) }
     let value: u32 = wire.get_u32_le(raw,n.to_u64()-4u64)
@@ -5853,54 +5868,115 @@ priv fn ji_enchant_valid(code: u32) -> bool {
     let level: u32 = code & 255u32
     level > 0u32 && level <= limit
 }
+// Each of the 128 vanilla (enchantment, level) pairs fits in seven bits.
+// Canonical MCP1 entries are lexical, independent of the tooltip order.
+priv fn ji_rank(index: u32) -> u32 {
+    let ranks: [u32; 43] = [34u32,9u32,0u32,22u32,13u32,3u32,12u32,37u32,30u32,25u32,17u32,23u32,18u32,26u32,5u32,10u32,41u32,19u32,27u32,39u32,29u32,6u32,32u32,42u32,16u32,14u32,11u32,24u32,21u32,20u32,31u32,33u32,2u32,7u32,28u32,8u32,35u32,15u32,36u32,38u32,40u32,1u32,4u32]
+    ranks[index.to_u64()]
+}
+priv fn ji_offset(index: u32) -> u32 {
+    let offsets: [u32; 43] = [0u32,1u32,6u32,7u32,11u32,15u32,16u32,21u32,24u32,29u32,33u32,35u32,39u32,40u32,43u32,45u32,50u32,51u32,53u32,56u32,59u32,62u32,65u32,68u32,69u32,70u32,74u32,79u32,83u32,87u32,89u32,92u32,95u32,98u32,103u32,104u32,109u32,112u32,115u32,118u32,121u32,124u32,125u32]
+    offsets[index.to_u64()]
+}
+priv fn ji_parts(code: u32) -> Option<([u32; 3],u64)> {
+    if ji_enchant_valid(code) { return .Some(([code,0u32,0u32],1u64)) }
+    let pair: bool = (code & 0xFFFF8000u32) == 0x900000u32
+    if !pair && (code < 0xA00000u32 || code >= 0xE00000u32) { return .None }
+    let stored: bool = if pair { (code & 0x4000u32) != 0u32 } else { code >= 0xC00000u32 }
+    let base: u32 = if stored { 0x810000u32 } else { 0x800000u32 }
+    let count: u64 = if pair { 2u64 } else { 3u64 }
+    let parts: [u32; 3] = [0u32; 3]
+    let index: u32 = 0u32
+    for i in 0u64..count {
+        let slot: u32 = (code >> (7u32*i.to_u32())) & 127u32
+        while index < 42u32 && ji_offset(index+1u32) <= slot { index += 1u32 }
+        if index >= 43u32 || slot < ji_offset(index) { return .None }
+        parts[i] = base | (index << 8u32) | (slot-ji_offset(index)+1u32)
+        index += 1u32
+    }
+    .Some((parts,count))
+}
 pub fn ji_variant_valid(code: u32, hash: u64) -> bool {
     if !ji_enchant_code(code) { return code <= 0x1FFFFFFu32 }
-    ji_enchant_valid(code) && ((code & 0x10000u32) == 0u32 || hash == prim.id_hash_full("minecraft:enchanted_book"))
+    let .Some((parts,_)) = ji_parts(code) else { return false }
+    (parts[0u64] & 0x10000u32) == 0u32 || hash == prim.id_hash_full("minecraft:enchanted_book")
 }
-pub fn ji_enchant_patch(code: u32) -> Option<([u8; 128],u64)> {
-    if !ji_enchant_valid(code) { return .None }
-    let (path,_,_,_) = ji_enchant_entry((code >> 8u32) & 255u32)
-    let key: str = if (code & 0x10000u32) != 0u32 { "minecraft:stored_enchantments" } else { "minecraft:enchantments" }
+pub fn ji_enchant_patch(code: u32) -> Option<([u8; 192],u64)> {
+    let .Some((parts,count)) = ji_parts(code) else { return .None }
+    let key: str = if (parts[0u64] & 0x10000u32) != 0u32 { "minecraft:stored_enchantments" } else { "minecraft:enchantments" }
     let bytes: [u8] = key
-    let name: str = "minecraft:${path}"
-    let id: [u8] = name
-    let buf: [u8; 128] = [0u8; 128]
+    let buf: [u8; 192] = [0u8; 192]
     wire.put_u32_le(mut buf,0u64,0x3150434Du32)
     wire.put_u16_le(mut buf,4u64,1u16)
     wire.put_u32_le(mut buf,8u64,1u32)
     wire.put_u64_le(mut buf,12u64,prim.id_hash_full(key))
     wire.put_u16_le(mut buf,20u64,bytes.len().to_u16())
-    wire.put_u32_le(mut buf,24u64,11u32+id.len().to_u32())
     for i in 0u64..bytes.len() { buf[28u64+i] = bytes[i] }
-    let pos: u64 = 28u64+bytes.len()
-    buf[pos] = 1u8
-    buf[pos+4u64] = 1u8
-    wire.put_u32_le(mut buf,pos+5u64,code & 255u32)
-    wire.put_u16_le(mut buf,pos+9u64,id.len().to_u16())
-    for i in 0u64..id.len() { buf[pos+11u64+i] = id[i] }
-    .Some((buf,pos+11u64+id.len()))
+    let start: u64 = 28u64+bytes.len()
+    buf[start] = count.to_u8()
+    let pos: u64 = start+4u64
+    for i in 0u64..count {
+        let (path,_,_,_) = ji_enchant_entry((parts[i] >> 8u32) & 255u32)
+        let name: str = "minecraft:${path}"
+        let id: [u8] = name
+        buf[pos] = 1u8
+        wire.put_u32_le(mut buf,pos+1u64,parts[i] & 255u32)
+        wire.put_u16_le(mut buf,pos+5u64,id.len().to_u16())
+        for j in 0u64..id.len() { buf[pos+7u64+j] = id[j] }
+        pos += 7u64+id.len()
+    }
+    wire.put_u32_le(mut buf,24u64,(pos-start).to_u32())
+    .Some((buf,pos))
 }
-priv fn ji_enchant_read(raw: [u8; 128], n: i64) -> Option<u32> {
-    if n < 72i64 || n > 128i64 { return .None }
+priv fn ji_enchant_read(raw: [u8; 192], n: i64) -> Option<u32> {
+    if n < 72i64 || n > 192i64 { return .None }
     let size: u64 = wire.get_u16_le(raw,20u64).to_u64()
     if size != 22u64 && size != 29u64 { return .None }
-    let pos: u64 = 28u64+size
-    let level: u32 = wire.get_u32_le(raw,pos+5u64)
-    if level == 0u32 || level > 255u32 { return .None }
-    for index in 0u32..43u32 {
-        let (path,_,_,_) = ji_enchant_entry(index)
-        let bytes: [u8] = path
-        if pos+21u64+bytes.len() != n.to_u64() { continue }
-        let same: bool = true
-        for i in 0u64..bytes.len() { if raw[pos+21u64+i] != bytes[i] { same = false; break } }
-        if !same { continue }
-        let base: u32 = if size == 29u64 { 0x810000u32 } else { 0x800000u32 }
-        let code: u32 = base | (index << 8u32) | level
-        let .Some((expected,len)) = ji_enchant_patch(code) else { return .None }
-        if len != n.to_u64() || raw != expected { return .None }
-        return .Some(code)
+    let count: u64 = wire.get_u32_le(raw,28u64+size).to_u64()
+    if count < 1u64 || count > 3u64 { return .None }
+    let code: u32 = if size == 29u64 { 0x810000u32 } else { 0x800000u32 }
+    if count == 2u64 { code = if size == 29u64 { 0x904000u32 } else { 0x900000u32 } }
+    if count == 3u64 { code = if size == 29u64 { 0xC00000u32 } else { 0xA00000u32 } }
+    let pos: u64 = 32u64+size
+    for i in 0u64..count {
+        if pos+17u64 > n.to_u64() { return .None }
+        let level: u32 = wire.get_u32_le(raw,pos+1u64)
+        let len: u64 = wire.get_u16_le(raw,pos+5u64).to_u64()
+        if len <= 10u64 || pos+7u64+len > n.to_u64() { return .None }
+        let found: bool = false
+        for index in 0u32..43u32 {
+            let (path,_,limit,_) = ji_enchant_entry(index)
+            let bytes: [u8] = path
+            if bytes.len()+10u64 != len { continue }
+            let same: bool = true
+            for j in 0u64..bytes.len() { if raw[pos+17u64+j] != bytes[j] { same = false; break } }
+            if !same { continue }
+            if level < 1u32 || level > limit { return .None }
+            if count == 1u64 { code = code | (index << 8u32) | level }
+            else { code = code | ((ji_offset(index)+level-1u32) << (7u32*i.to_u32())) }
+            found = true
+            break
+        }
+        if !found { return .None }
+        pos += 7u64+len
     }
-    .None
+    let .Some((expected,total)) = ji_enchant_patch(code) else { return .None }
+    if total != n.to_u64() || raw != expected { return .None }
+    .Some(code)
+}
+priv fn ji_book_order(code: u32) -> [u32; 3] {
+    let .Some((parts,count)) = ji_parts(code) else { return [0u32; 3] }
+    if (parts[0u64] & 0x10000u32) == 0u32 { return [0u32; 3] }
+    for i in 1u64..count {
+        let j: u64 = i
+        while j > 0u64 && ji_rank((parts[j] >> 8u32) & 255u32) < ji_rank((parts[j-1u64] >> 8u32) & 255u32) {
+            let tmp: u32 = parts[j]
+            parts[j] = parts[j-1u64]
+            parts[j-1u64] = tmp
+            j -= 1u64
+        }
+    }
+    parts
 }
 priv fn ji_book_line(code: u32) -> str needs { marrow.Assets } {
     if !ji_enchant_valid(code) || (code & 0x10000u32) == 0u32 { return "" }
@@ -5929,4 +6005,31 @@ test "single enchantment patches require canonical bytes and vanilla levels" {
     assert !ji_variant_valid(0x810001u32,prim.id_hash_full("minecraft:stone"))
     assert ji_variant_valid(0x810001u32,prim.id_hash_full("minecraft:enchanted_book"))
     assert !ji_enchant_valid(0x820001u32) && !ji_enchant_valid(0x802B01u32)
+}
+
+test "canonical multi enchantments preserve levels and sort curses before normal book entries" {
+    let pair: u32 = 0x904000u32 | (ji_offset(41u32) << 7u32)
+    let triple: u32 = 0xC00000u32 | ((ji_offset(33u32)+4u32) << 7u32) | (ji_offset(41u32) << 14u32)
+    for code in [pair,triple,pair-0x4000u32,triple-0x200000u32] {
+        let .Some((buf,n)) = ji_enchant_patch(code) else { assert false; return }
+        assert ji_enchant_read(buf,n.to_i64()) == .Some(code)
+        assert ji_enchant_read(buf,n.to_i64()-1i64) is .None
+        buf[62u64] = 255u8
+        assert ji_enchant_read(buf,n.to_i64()) is .None
+    }
+    assert ji_book_order(triple) == [0x812901u32,0x812105u32,0x810001u32]
+    assert ji_book_order(pair) == [0x812901u32,0x810001u32,0u32]
+    assert ji_book_order(pair-0x4000u32) == [0u32; 3]
+    assert ji_parts(0x900000u32) is .None && ji_parts(0x900001u32) is .None
+    assert ji_parts(0xA00000u32) is .None && ji_parts(0xE00000u32) is .None
+    assert !ji_variant_valid(triple,prim.id_hash_full("minecraft:iron_sword"))
+}
+test "every vanilla level has a distinct seven bit slot" {
+    let next: u32 = 0u32
+    for i in 0u32..43u32 {
+        let (_,_,limit,_) = ji_enchant_entry(i)
+        assert next == ji_offset(i)
+        next += limit
+    }
+    assert next == 128u32
 }

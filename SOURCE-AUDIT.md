@@ -1,5 +1,9 @@
 # Jade source audit
 
+## v0.0.44
+
+ComponentInternBridge orders named enchantments by unsigned registry bytes. ShelfProvider delegates display to the stored-enchantment tooltip, which uses the vanilla tooltip_order tag. The catalog check compares the 43 display positions separately from the wire order. Resource or data packs changing registry order are outside this check.
+
 ## v0.0.43
 
 Compared ShelfProvider.Client.appendTooltip and vanilla Enchantment.getFullname with the stored book row. The catalog check verifies 43 sorted registry entries against 26.4.1. Custom registry data, mixed patches, multiple lines and visual equivalence remain open.

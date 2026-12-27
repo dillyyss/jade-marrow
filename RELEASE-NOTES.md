@@ -1,3 +1,7 @@
+# Jade for Marrow v0.0.44 development preview
+
+Inventory and shelf previews now support up to three vanilla enchantments per stack. Selected books follow vanilla tooltip order. Mixed components and larger enchantment sets remain unsupported. Requires Marrow 0.3.15 and matching private v18 endpoints for server features. Local HUD fallback remains available. In-world comparison pending.
+
 # Jade for Marrow v0.0.43 development preview
 
 Adds single vanilla enchantment previews and localized stored enchantment details for selected shelf books. Corrects the short camera ray cutoff. Requires Marrow 0.3.15 and matching v17 endpoints for server features. Vanilla servers retain the local HUD. Mixed component changes and multiple enchantments remain unsupported. In-world comparison is pending.

@@ -1,3 +1,7 @@
+# v0.0.44 parity status — private protocol v18
+
+56/63 providers including partials. Single-component inventory stacks support up to three vanilla enchantments. Four or more, mixed components and custom registries remain open. Manual comparison remains pending.
+
 # v0.0.43 parity status — private protocol v17
 
 56/63 providers including partials. Inventory and selected shelf stacks accept a single vanilla direct or stored enchantment. Mixed changes and multiple enchantments still fail closed. Camera normalization now follows the vanilla short-vector cutoff. Fade math has tests but still needs live delta timing.

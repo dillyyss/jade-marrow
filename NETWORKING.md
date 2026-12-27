@@ -1,3 +1,7 @@
+# Private Marrow transport v18 (v0.0.44)
+
+All channels require v18. Existing single-component encodings remain. Two entries use 0x900000 or 0x904000 (stored) plus two seven-bit ordinals, least significant first. Three use 0xA00000 or 0xC00000 (stored) plus three ordinals. Each ordinal indexes the 128 vanilla levels in registry name then ascending level order. Require strictly increasing names, exact component bytes, and enchanted books for stored entries. Packet sizes, rate limits and access checks are unchanged.
+
 # Private Marrow transport v17 (v0.0.43)
 
 All channels require v17. Packet sizes and permission checks are unchanged. Stack codes 1 through 0x7fffff mean damage. In 0x800000 through 0xffffff only prefix 0x80 (direct) or 0x81 (stored on enchanted books) followed by a vanilla index byte and valid level byte are accepted. Dye retains the high flag. Both endpoints check the catalog. Servers compare the complete canonical patch and clients reconstruct locally within the existing cache budget.

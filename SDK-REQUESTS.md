@@ -1,3 +1,7 @@
+# Stable SDK checkpoint for v0.0.44
+
+[Marrow #1238](https://github.com/MarrowMC/marrow/pull/1238) closed #1222 for 0.3.16. Published 0.3.15 lacks player_debug_permissions, block_loot_table, entity_loot_table, command_block_preview and entity_has_pending_loot. Gate the first three debug providers on the authenticated server sender and test permission revocation. Keep vehicle contents disabled until pending loot is ruled out. The client permission hint cannot authorize reads.
+
 # Next fluid targeting checkpoint
 
 The 0.3.15 checkpoint passes 174 tests and compiles with nine native bindings. The Minecraft 26.4.1 Vec3.normalize cutoff is the float 1e-5 widened to double, tested at and below the boundary.
