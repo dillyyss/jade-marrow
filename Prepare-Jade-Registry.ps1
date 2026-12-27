@@ -46,7 +46,7 @@ $entry = [ordered]@{
     official=$false; license='CC-BY-NC-SA-4.0'; side='both'; repo="https://github.com/$Repository";
     upstream=[ordered]@{name='Jade'; repo='Snownee/Jade'; url='https://github.com/Snownee/Jade'; license='CC-BY-NC-SA-4.0'};
     cover="https://raw.githubusercontent.com/$Repository/$tag/docs/jade.png"
-    permissions=@('Read nearby world','Multiplayer sync','Save mod data','On-screen UI','Keyboard & mouse input','Read mod assets')
+    permissions=@('Read nearby world','Multiplayer sync','Save mod data','On-screen UI','Keyboard & mouse input','Read mod assets','Graphics & effects')
     needs_pc_access=$false;
     versions=@([ordered]@{version=$version; mc='26.4.1'; released=[DateTime]::UtcNow.ToString('yyyy-MM-dd');
         notes='Requires Marrow 0.3.15. Adds plugin cards, secondary popups and Always Use List Mode. Matching private v20 peers required for server data.';
@@ -64,6 +64,7 @@ if (!$published.versions -or !$published.versions[-1].version) { throw 'Missing 
 if ($published.id -ne $entry.id -or $published.repo -ne $entry.repo -or $published.official -ne $false -or $published.license -ne $entry.license) { throw 'Unexpected registry identity.' }
 if ($published.versions.version -contains $version) { throw 'Version already published.' }
 $published.versions = @($published.versions) + @($entry.versions)
+$published.permissions = @($entry.permissions)
 $entry = $published
 $utf8 = New-Object System.Text.UTF8Encoding($false)
 [IO.File]::WriteAllText((Join-Path $out 'pack-receipt.json'), ($report | ConvertTo-Json -Depth 12), $utf8)
