@@ -3313,6 +3313,15 @@ priv fn fluid_clip(v: marrow.PlayerVitals, dim: i32, origin: marrow.Vec3d, dir: 
     result
 }
 
+// RayTracing.java uses the same camera-to-hit direction for BLOCK and
+// non-null MISS. client_clip normalizes the direction in double precision.
+priv fn camera_hit_ray(origin: marrow.Vec3d, hit: marrow.Vec3d) -> Option<marrow.Vec3d> {
+    let ray: marrow.Vec3d = marrow.Vec3d { x: hit.x-origin.x, y: hit.y-origin.y, z: hit.z-origin.z }
+    let length2: f64 = ray.x*ray.x + ray.y*ray.y + ray.z*ray.z
+    if !std.f64.is_finite(length2) || std.f64.sqrt(length2) < 0.00001f32.to_f64() { return .None }
+    .Some(ray)
+}
+
 priv fn fluid_target(v: marrow.PlayerVitals) -> marrow.PlayerVitals needs { marrow.Gpu, marrow.WorldRead, marrow.Ui, marrow.Save } {
     if v.target_kind == marrow.TARGET_ENTITY || !enabled("general.displayBlocks","true") { return v }
     let mode: str = profile_get("general.fluidMode","any")
@@ -3342,7 +3351,8 @@ priv fn fluid_target(v: marrow.PlayerVitals) -> marrow.PlayerVitals needs { marr
     let reach: f64 = (block + (if d2 > 0.00001f64 { std.f64.sqrt(d2) } else { 0.0f64 })) * (if block == entity { 1.0f64 } else { 1.001f64 })
     if !std.f64.is_finite(reach) || reach <= 0.0f64 { return v }
     if v.target_kind == marrow.TARGET_BLOCK {
-        let ray: marrow.Vec3d = marrow.Vec3d { x: v.target_x-pose.x, y: v.target_y-pose.y, z: v.target_z-pose.z }
+        let hit: marrow.Vec3d = marrow.Vec3d { x: v.target_x, y: v.target_y, z: v.target_z }
+        let .Some(ray) = camera_hit_ray(origin,hit) else { return v }
         return fluid_clip(v,dim,origin,ray,reach.to_f32(),mode,submerged)
     }
     // Miss coordinates are absent in PlayerVitals. Only use the forward ray
@@ -5763,4 +5773,22 @@ test "overlay hint uses the current rebound key once and leaves narrator history
         assert st.local_messages[0u64].text == "Jade is now closed"
         assert st.local_messages[1u64].text == "Press H again to reopen"
     })
+}
+
+test "displaced camera uses the hit endpoint and rejects a degenerate direction" {
+    let camera: marrow.Vec3d = marrow.Vec3d { x: -4.0f64, y: 67.5f64, z: 2.0f64 }
+    let hit: marrow.Vec3d = marrow.Vec3d { x: -1.0f64, y: 65.0f64, z: 6.0f64 }
+    let .Some(ray) = camera_hit_ray(camera,hit) else { assert false; return }
+    assert ray.x == 3.0f64 && ray.y == -2.5f64 && ray.z == 4.0f64
+    assert camera_hit_ray(camera,camera) is .None
+    assert camera_hit_ray(camera,marrow.Vec3d { x: -4.0f64, y: 67.500001f64, z: 2.0f64 }) is .None
+    assert camera_hit_ray(camera,marrow.Vec3d { x: -4.0f64, y: 67.50001f64, z: 2.0f64 }).is_some()
+}
+
+test "camera hit normalization keeps the exact Minecraft float cutoff" {
+    let origin: marrow.Vec3d = marrow.Vec3d { x: 0.0f64, y: 0.0f64, z: 0.0f64 }
+    let edge: marrow.Vec3d = marrow.Vec3d { x: 0.00001f32.to_f64(), y: 0.0f64, z: 0.0f64 }
+    assert camera_hit_ray(origin,edge).is_some()
+    edge.x = edge.x * 0.999999f64
+    assert camera_hit_ray(origin,edge) is .None
 }

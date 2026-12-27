@@ -1589,3 +1589,55 @@ test "Ender Chest server requires an aimed permitted Ender Chest and rejects a t
         assert hive_server_count(1u32,key) is .None
     }
 }
+
+// OverlayRenderer.renderOverlay478757. Supply real-time DeltaTracker ticks,
+// never game ticks. This calculation is independent of the retained UI data.
+@derive(Copy, Eq)
+priv struct JadeFade {
+    pub alpha: f32
+    pub missing_ticks: f32
+    pub retained: bool
+}
+priv fn fade_step(old: JadeFade, root: bool, visible: bool, animate: bool, debug: bool, delay: f32, delta: f32) -> JadeFade {
+    let next: JadeFade = old
+    let show: bool = visible
+    if root { next.retained = true }
+    if !root && next.retained {
+        next.missing_ticks += delta
+        if next.missing_ticks < delay { show = true }
+    } else { next.missing_ticks = 0.0f32 }
+    if animate && next.retained {
+        let speed: f32 = if debug { 0.1f32 } else { 0.6f32 }
+        next.alpha = std.num.clamp(old.alpha + (if show { speed } else { -speed }) * delta,0.0f32,1.0f32)
+    } else { next.alpha = if show { 1.0f32 } else { 0.0f32 } }
+    if next.alpha < 0.1f32 { next.retained = false }
+    next
+}
+
+test "overlay fade preserves subthreshold alpha and uses strict disappearance delay" {
+    let f: JadeFade = JadeFade { alpha: 0.0f32, missing_ticks: 0.0f32, retained: false }
+    f = fade_step(f,true,true,true,false,1.0f32,0.125f32)
+    assert !f.retained && f.alpha > 0.0f32
+    f = fade_step(f,true,true,true,false,1.0f32,0.125f32)
+    assert f.retained && f.alpha == 0.15f32
+    f = fade_step(f,false,false,true,false,1.0f32,0.5f32)
+    assert f.retained && f.missing_ticks == 0.5f32
+    f = fade_step(f,false,false,true,false,1.0f32,0.5f32)
+    assert f.alpha > 0.149f32 && f.alpha < 0.151f32 && f.missing_ticks == 1.0f32
+    f = fade_step(f,false,false,true,false,1.0f32,1.0f32)
+    assert !f.retained && f.alpha == 0.0f32
+}
+
+test "overlay debug speed, immediate mode and reacquisition follow Jade" {
+    let f: JadeFade = JadeFade { alpha: 0.0f32, missing_ticks: 0.0f32, retained: false }
+    f = fade_step(f,true,true,true,true,0.0f32,1.0f32)
+    assert f.alpha == 0.1f32 && f.retained
+    f = fade_step(f,true,true,false,false,0.0f32,0.0f32)
+    assert f.alpha == 1.0f32
+    f = fade_step(f,false,false,true,false,0.0f32,0.5f32)
+    assert f.alpha == 0.7f32 && f.retained
+    f = fade_step(f,true,true,true,false,0.0f32,2.0f32)
+    assert f.missing_ticks == 0.0f32 && f.alpha == 1.0f32
+    f = fade_step(f,false,false,false,false,0.0f32,0.0f32)
+    assert f.alpha == 0.0f32 && !f.retained
+}

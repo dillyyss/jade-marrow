@@ -1,8 +1,13 @@
 # Next fluid targeting checkpoint
 
+The 0.3.15 checkpoint passes 174 tests and compiles with nine native bindings. The Minecraft 26.4.1 Vec3.normalize cutoff is the float 1e-5 widened to double, tested at and below the boundary.
+
+- [#1227](https://github.com/MarrowMC/marrow/pull/1227) merged for 0.3.16. Once shipped, check Ui.delta_tracker against the stable SDK. Move fade_step from its tested calculation into the overlay frame loop, using real-time delta once per frame. Retain a bounded draw snapshot, clear it on world or permission changes, respect immediate suppression and position adjustment, and invalidate the resize rectangle below 0.1 alpha. Mining uses game-time delta and the non-frozen partial tick separately. No runtime fade is enabled yet.
+- [#1229](https://github.com/MarrowMC/marrow/pull/1229) merged for 0.3.16. Verify client_block_render_stack before wiring ItemBERProvider to decorated pots and skulls. Compare two distinct appearances sharing a block state and check stale target rejection.
+
 [Marrow #1225](https://github.com/MarrowMC/marrow/pull/1225) merged for 0.3.16. The published 0.3.15 SDK lacks client_pick_info. Recheck the stable release, registry runtime and Blood pin before upgrading. Leave registry submissions on hold.
 
-- In jade_marrow/lib.blood fluid_target, read WorldRead.client_pick_info once. Use eye_pos for the eye block and camera offset. For camera mode use hit_pos minus camera position for a valid MISS or BLOCK. Keep eligible vanilla entity priority. Distinguish an unavailable snapshot from CLIENT_PICK_NONE. Compare RayTracing.java lines 110–183 before replacing the current miss guard.
+- In jade_marrow/lib.blood fluid_target, read WorldRead.client_pick_info once. Use eye_pos for the eye block and camera offset. Reuse camera_hit_ray(origin, pick.hit_pos) for a valid MISS or BLOCK. The stable block path already uses this tested helper. Keep eligible vanilla entity priority. Distinguish an unavailable snapshot from CLIENT_PICK_NONE. Compare RayTracing.java lines 110–183 before replacing the current miss guard.
 - Exercise sim_set_client_pick_info with displaced third-person MISS, NONE after world change, unavailable snapshot, moving eye, submerged camera and entity hits. Keep loaded-state checks and the two-pass fallback regression. Independent entity selection remains separate work.
 
 # Marrow 0.3.15 update
