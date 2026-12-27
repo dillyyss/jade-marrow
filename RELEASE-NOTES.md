@@ -1,3 +1,7 @@
+# Jade for Marrow v0.0.42 development preview
+
+Adds personal Ender Chest previews and a one-time hint using the rebound overlay key. Requires Marrow 0.3.15 and matching private v16 peers for server features. Older and vanilla servers retain the local HUD. 170 automated tests passed. Startup checked. In-world verification remains pending.
+
 # Jade for Marrow v0.0.41 development preview
 
 Inventory and shelf previews now support stacks with a single damage or dyed color component. Grouping distinguishes different component values. Other patches still suppress the preview. Only typed scalar values cross the wire.

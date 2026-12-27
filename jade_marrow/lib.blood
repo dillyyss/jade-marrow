@@ -3239,8 +3239,11 @@ pub fn jade_controls_tick() -> bool needs { marrow.Core, marrow.Ui, marrow.Save,
         if profile_get("general.displayMode", "toggle") == "toggle" {
             let current: bool = enabled("general.displayTooltip", "true")
             profile_set("general.displayTooltip", if current { "false" } else { "true" })
-            let _: bool = marrow.Save.cfg_flush()
             let effective: bool = enabled("general.displayTooltip", "true")
+            if current && !effective && marrow.Save.cfg_get("history.hintOverlayToggle","true") == "true" && toggle_hint("show_overlay") {
+                marrow.Save.cfg_set("history.hintOverlayToggle","false")
+            }
+            let _: bool = marrow.Save.cfg_flush()
             if enabled("accessibility.narrateKeys", "false") {
                 let _: bool = jade_speak(if effective { tr("narration.jade.key.show_overlay.on", "Overlay shown") } else { tr("narration.jade.key.show_overlay.off", "Overlay hidden") }, false)
             }
@@ -3265,7 +3268,7 @@ pub fn jade_controls_tick() -> bool needs { marrow.Core, marrow.Ui, marrow.Save,
         else {
             let active: bool = !enabled("accessibility.enableTextToSpeech", "false")
             profile_set("accessibility.enableTextToSpeech", if active { "true" } else { "false" })
-            if active && marrow.Save.cfg_get("history.hintNarratorToggle", "true") == "true" && speech_hint() {
+            if active && marrow.Save.cfg_get("history.hintNarratorToggle", "true") == "true" && toggle_hint("narrate") {
                 marrow.Save.cfg_set("history.hintNarratorToggle", "false")
             }
             let _: bool = marrow.Save.cfg_flush()
@@ -3847,6 +3850,7 @@ pub fn ji_kind(id: str, raw: str) -> u32 {
     if id == "minecraft:blast_furnace" { return 8u32 }
     if id == "minecraft:crafter" { return 243u32 }
     if id == "minecraft:decorated_pot" { return 244u32 }
+    if id == "minecraft:ender_chest" { return 331u32 }
     if id == "minecraft:barrel" { return 9u32 }
     if id == "minecraft:dispenser" { return 10u32 }
     if id == "minecraft:dropper" { return 11u32 }
@@ -3861,10 +3865,11 @@ pub fn ji_kind(id: str, raw: str) -> u32 {
     0u32
 }
 pub fn ji_container(kind: u32) -> bool {
-    (kind >= 6u32 && kind <= 13u32) || (kind >= 204u32 && kind <= 248u32) || ji_double(kind)
+    (kind >= 6u32 && kind <= 13u32) || (kind >= 204u32 && kind <= 248u32) || ji_double(kind) || kind == 331u32
 }
 priv fn ji_slots(kind: u32) -> u32 {
     if !ji_container(kind) { return 0u32 }
+    if kind == 331u32 { return 27u32 }
     if ji_double(kind) { return 54u32 }
     if kind == 243u32 { return 9u32 }
     if kind == 244u32 { return 1u32 }
@@ -3877,6 +3882,7 @@ priv fn ji_slots(kind: u32) -> u32 {
 }
 pub fn ji_status_valid(kind: u32, status: u64) -> bool {
     if ji_slots(kind) == 0u32 { return false }
+    if kind == 331u32 { return status == 0u64 }
     if kind > 8u32 { return status <= 2u64 }
     let total: u64 = status >> 32u64
     let spent: u64 = status & 0xFFFFFFFFu64
@@ -3923,7 +3929,30 @@ pub fn ji_variant(meta: u32) -> Option<u32> needs { marrow.WorldRead } {
     .Some(code)
 }
 
+// ItemStorageProvider.Extension obtains the inspecting player's own inventory.
+// The sender is the authenticated receive envelope, never a packet field.
+priv fn ender_inventory(sender: u32) -> Option<JadeInventory> needs { marrow.WorldRead } {
+    if sender == 0u32 { return .None }
+    let slots: [marrow.ContainerSlot; 27] = [marrow.container_slot_empty(); 27]
+    if marrow.WorldRead.player_ender_chest_slots(sender,mut slots) != 27u32 { return .None }
+    let inv: JadeInventory = ji_empty()
+    inv.kind = 331u32
+    for i in 0u64..27u64 {
+        let slot: marrow.ContainerSlot = slots[i]
+        if slot.slot.to_u64() != i || slot.count > 99u32 || (slot.item_hash == 0u64) != (slot.count == 0u32) { return .None }
+        if slot.count == 0u32 { continue }
+        if (slot.flags & (marrow.CONTAINER_SLOT_FLAG_HAS_LOOT_TABLE | marrow.CONTAINER_SLOT_FLAG_HIDE_TOOLTIP | marrow.CONTAINER_SLOT_FLAG_DEPTH_LIMITED)) != 0u16 { return .None }
+        let .Some(code) = ji_variant(slot.meta_id) else { return .None }
+        if slot.damage > 0u32 && slot.damage != code { return .None }
+        inv.ids[i] = slot.item_hash
+        inv.amounts[i] = slot.count
+        inv.variants[i] = code
+    }
+    .Some(inv)
+}
+
 pub fn ji_read(sender: u32, kind: u32, dim: i32, x: i32, y: i32, z: i32) -> Option<JadeInventory> needs { marrow.WorldRead } {
+    if kind == 331u32 { return ender_inventory(sender) }
     let scratch: [u8; 128] = [0u8; 128]
     let .Some(info) = marrow.WorldRead.container_info(dim, x, y, z, sender, mut scratch) else { return .None }
     let .Some(status) = ji_access(kind, info.slot_count, info.flags, info.loot_table_len) else { return .None }
@@ -3974,6 +4003,7 @@ pub fn ji_decode(src: [u8], kind: u32, status: u64) -> Option<JadeInventory> {
     inv.kind = kind
     inv.status = status
     if src.len() > end {
+        if kind == 331u32 { return .None }
         if kind > 8u32 && status != 0u64 { return .None }
         let bytes: [u8] = src[end..src.len()]
         if !jl_valid(bytes) { return .None }
@@ -4123,11 +4153,11 @@ priv fn ji_layout(inv: JadeInventory, x: f32, y: f32, scale: f32, draw: bool) ->
     (width, n.to_f32() * line)
 }
 
-test "inventory kinds exclude incomplete chest states, ender chests and unknown namespaces" {
+test "inventory kinds exclude incomplete chest pairs and unknown namespaces" {
     assert ji_kind("minecraft:chest", "minecraft:chest[type=single,facing=north]") == 12u32
     assert ji_kind("minecraft:chest", "minecraft:chest[type=left]") == 0u32
     assert ji_kind("minecraft:trapped_chest", "minecraft:trapped_chest[type=right]") == 0u32
-    assert ji_kind("minecraft:ender_chest", "") == 0u32
+    assert ji_kind("minecraft:ender_chest", "") == 331u32
     assert ji_kind("other:furnace", "") == 0u32
     assert ji_kind("minecraft:smoker", "") == 7u32
     assert ji_kind("minecraft:blast_furnace", "") == 8u32
@@ -5111,15 +5141,19 @@ test "distance uses the local player eye even without a HUD camera mirror" {
 priv fn speech_line(before: str, row: str) -> str {
     if row.len() == 0u64 { before.clone() } else { "${before}${row}. " }
 }
-priv fn speech_hint() -> bool needs { marrow.Ui, marrow.Assets, marrow.Input } {
+priv fn toggle_hint(action: str) -> bool needs { marrow.Ui, marrow.Assets, marrow.Input } {
     let info: [marrow.KeybindInfo; 1] = [marrow.keybind_info_empty()]
     for i in 0u32..marrow.Input.keybind_count() {
         if marrow.Input.keybinds(i, mut info) == 0u32 { break }
-        if info[0].id_hash != prim.id_hash_full("key.jade.narrate") && info[0].id_hash != prim.id_hash_full("jade:narrate") { continue }
+        if info[0].id_hash != prim.id_hash_full("key.jade.${action}") && info[0].id_hash != prim.id_hash_full("jade:${action}") { continue }
         let buf: [u8; 256] = [0u8; 256]
         let n: u32 = marrow.Input.keybind_text(i, marrow.KEYBIND_TEXT_KEY_LABEL, mut buf)
         if n == 0u32 || n > 256u32 { return false }
         let label: str = decode(buf[0u64..n.to_u64()])
+        if action == "show_overlay" {
+            return marrow.Ui.add_client_message(tr("toast.jade.toggle_hint.1","Jade is now closed"),marrow.CLIENT_MSG_SYSTEM) &&
+                marrow.Ui.add_client_message(format_one(tr("toast.jade.toggle_hint.2","Press %s again to reopen"),label),marrow.CLIENT_MSG_SYSTEM)
+        }
         return marrow.Ui.add_client_message(tr("toast.jade.tts_hint.1", "Jade's narrator is now open"), marrow.CLIENT_MSG_SYSTEM) &&
             marrow.Ui.add_client_message(format_one(tr("toast.jade.tts_hint.2", "Press %s again to disable"), label), marrow.CLIENT_MSG_SYSTEM)
     }
@@ -5655,4 +5689,64 @@ test "typed slot components survive grouping sorting and wire without disclosing
         wire.put_u32_le(mut buf,88u64,128u32)
         assert ji_decode(buf[0u64..368u64],9u32,0u64) is .None
     }
+}
+
+test "Ender Chest inventory uses only the authenticated sender and fails closed for unavailable slots" {
+    let sim: std.sync.Shared<std.sync.Mutex<marrow.SimState>> = marrow.sim_new()
+    defer { marrow.sim_close(move sim) }
+    let slots: [marrow.ContainerSlot; 27] = [marrow.container_slot_empty(); 27]
+    slots[26u64].item_hash = prim.id_hash_full("minecraft:diamond")
+    slots[26u64].count = 3u32
+    let _: u64 = marrow.sim_set_player_ender_chest(sim,1u32,slots)
+    slots[26u64].item_hash = prim.id_hash_full("minecraft:coal")
+    let _: u64 = marrow.sim_set_player_ender_chest(sim,2u32,slots)
+    slots[26u64].flags = marrow.CONTAINER_SLOT_FLAG_HAS_LOOT_TABLE
+    let _: u64 = marrow.sim_set_player_ender_chest(sim,3u32,slots)
+    provide { marrow.SimHost(sim) } {
+        let .Some(a) = ji_read(1u32,331u32,0i32,2i32,65i32,4i32) else { assert false; return }
+        let .Some(b) = ji_read(2u32,331u32,0i32,2i32,65i32,4i32) else { assert false; return }
+        assert a.ids[26u64] == prim.id_hash_full("minecraft:diamond")
+        assert b.ids[26u64] == prim.id_hash_full("minecraft:coal")
+        assert ender_inventory(0u32) is .None && ender_inventory(3u32) is .None && ender_inventory(4u32) is .None
+        let buf: [u8; 820] = ji_encode([0u8; 44],a)
+        assert ji_decode(buf[0u64..368u64],331u32,0u64) == .Some(a)
+        buf[368u64] = 'a'
+        assert ji_decode(buf[0u64..369u64],331u32,0u64) is .None
+        assert !ji_status_valid(331u32,1u64) && !ji_status_valid(331u32,2u64)
+    }
+}
+
+test "overlay hint uses the current rebound key once and leaves narrator history independent" {
+    let sim: std.sync.Shared<std.sync.Mutex<marrow.SimState>> = marrow.sim_new()
+    defer { marrow.sim_close(move sim) }
+    std.sync.Shared.with_mutex<marrow.SimState, ()>(sim, |mut st: marrow.SimState| {
+        let kbs: Vec<marrow.SimKeybindEntry> = Vec.new<marrow.SimKeybindEntry>()
+        let info: marrow.KeybindInfo = marrow.keybind_info_empty()
+        info.id_hash = prim.id_hash_full("key.jade.show_overlay")
+        info.key_code = 72i32
+        kbs.push(marrow.SimKeybindEntry {
+            info: info, def_id_hash: prim.id_hash_full("jade:show_overlay"),
+            name_key: "key.jade.show_overlay", display_name: "Show Overlay",
+            category_key: "key.category.jade.main", category_label: "Jade",
+            key_name: "key.keyboard.h", key_label: "H",
+            default_key_name: "key.keyboard.keypad.1", default_key_label: "Keypad 1"
+        })
+        marrow.sim_set_keybinds(mut st,move kbs)
+        marrow.sim_set_keybind(mut st,prim.id_hash_full("jade:show_overlay"),true)
+    })
+    provide { marrow.SimHost(sim) } {
+        let _: bool = jade_controls_tick()
+        assert !enabled("general.displayTooltip","true")
+        assert marrow.Save.cfg_get("history.hintOverlayToggle","true") == "false"
+        assert marrow.Save.cfg_get("history.hintNarratorToggle","true") == "true"
+        let _: bool = jade_controls_tick()
+        assert enabled("general.displayTooltip","true")
+        let _: bool = jade_controls_tick()
+        assert !enabled("general.displayTooltip","true")
+    }
+    std.sync.Shared.with_mutex<marrow.SimState, ()>(sim, |mut st: marrow.SimState| {
+        assert st.local_messages.len() == 2u64
+        assert st.local_messages[0u64].text == "Jade is now closed"
+        assert st.local_messages[1u64].text == "Press H again to reopen"
+    })
 }

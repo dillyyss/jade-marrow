@@ -1,4 +1,6 @@
-# v0.0.41 parity status — private protocol v15
+# v0.0.42 parity status — private protocol v16
+
+Added sender-only Ender Chest previews and the localized first-close overlay hint. Vehicle inventories await the pending loot check in Marrow #1222.
 
 56/63 addon providers have code, including partial implementations. No gameplay parity percentage is established.
 

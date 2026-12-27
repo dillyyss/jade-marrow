@@ -1,3 +1,7 @@
+# Private Marrow transport v16 (v0.0.42)
+
+Catalog counts are 17 and 10. Kind 331 requires a permitted, loaded and aimed Ender Chest within reach. Only the authenticated sender supplies the player identity. The reply goes only to that player and contains 27 slot records with status zero and no custom title. Other v15 bounds remain unchanged.
+
 # Private Marrow transport v15 (v0.0.41)
 
 Catalog counts stay at 16 and 10. All channels reject v14. Existing permissions, target validation, packet rate and cache expiry remain in effect.

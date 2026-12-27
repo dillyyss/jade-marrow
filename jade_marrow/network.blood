@@ -3,12 +3,12 @@ namespace jade_marrow
 // Marrow transport adaptation of Jade's ClientHandshakePacket, ServerHandshakePacket
 // and ObjectDataCenter connection lifecycle (upstream protocol 9).
 // This is a PRIVATE Marrow wire format, NOT the Java/Fabric packet format.
-// Sixteen block catalog entries and ten entity entries. No arbitrary NBT or component data.
-// v15 deliberately rejects older peers rather than assuming provider compatibility.
+// Seventeen block catalog entries and ten entity entries. No arbitrary NBT or component data.
+// v16 deliberately rejects older peers rather than assuming provider compatibility.
 // Separate direction channels and a peer subscription gate keep vanilla clients
 // and servers on the existing client-only behavior.
 priv const JN_MAGIC: u32 = 0x31484A4Du32 // MJH1, little endian
-priv const JN_WIRE: u32 = 15u32
+priv const JN_WIRE: u32 = 16u32
 priv const JN_UPSTREAM: u32 = 9u32
 priv const JN_HELLO: u32 = 1u32
 priv const JN_ACK: u32 = 2u32
@@ -24,7 +24,7 @@ priv fn jn_encode(kind: u32, nonce: u64) -> [u8; 32] {
     wire.put_u32_le(mut out, 8u64, JN_UPSTREAM)
     wire.put_u32_le(mut out, 12u64, kind)
     wire.put_u64_le(mut out, 16u64, nonce)
-    wire.put_u32_le(mut out, 24u64, 16u32) // Includes paired chest inventories
+    wire.put_u32_le(mut out, 24u64, 17u32) // Includes sender-owned Ender Chest previews
     wire.put_u32_le(mut out, 28u64, 10u32) // Includes next drop, villager restock and effects
     out
 }
@@ -32,7 +32,7 @@ priv fn jn_decode(src: [u8], kind: u32) -> Option<u64> {
     if src.len() != JN_SIZE { return .None }
     if kind != JN_HELLO && kind != JN_ACK { return .None }
     if wire.get_u32_le(src, 0u64) != JN_MAGIC || wire.get_u32_le(src, 4u64) != JN_WIRE || wire.get_u32_le(src, 8u64) != JN_UPSTREAM || wire.get_u32_le(src, 12u64) != kind { return .None }
-    if wire.get_u32_le(src, 24u64) != 16u32 || wire.get_u32_le(src, 28u64) != 10u32 { return .None }
+    if wire.get_u32_le(src, 24u64) != 17u32 || wire.get_u32_le(src, 28u64) != 10u32 { return .None }
     let nonce: u64 = wire.get_u64_le(src, 16u64)
     if nonce == 0u64 { .None } else { .Some(nonce) }
 }
@@ -343,7 +343,7 @@ test "jade handshake exact version and provider catalogs" {
     assert jn_decode(ack, JN_ACK) == .Some(12345u64)
     ack[4u64] = 1u8
     assert jn_decode(ack, JN_ACK) is .None
-    ack[4u64] = 14u8
+    ack[4u64] = 15u8
     assert jn_decode(ack, JN_ACK) is .None
     ack[4u64] = JN_WIRE.to_u8()
     ack[28u64] = 2u8
@@ -411,7 +411,7 @@ test "jade damage track holds previous values for five ticks" {
 // vanilla mayInteract, outline ray to block center, actual block type. This is
 // intentionally narrower than Jade's default reach + 21 block deviation.
 priv const JH_MAGIC: u32 = 0x3342484Au32 // JHB3
-priv const JH_WIRE: u32 = 15u32
+priv const JH_WIRE: u32 = 16u32
 priv const JH_SIZE: u64 = 44u64
 priv const JH_REQUEST: u64 = 0xFFFFFFFFFFFFFFFFu64
 priv const JH_INTERVAL_NS: u64 = 250000000u64
@@ -506,7 +506,7 @@ priv fn hive_decode(src: [u8], request: bool) -> Option<(JadeHiveKey, u64, u64)>
     let nonce: u64 = wire.get_u64_le(src, 8u64)
     let kind: u32 = wire.get_u32_le(src, 32u64)
     let count: u64 = wire.get_u64_le(src, 36u64)
-    if nonce == 0u64 || (kind == 0u32 || kind > 330u32) { return .None }
+    if nonce == 0u64 || (kind == 0u32 || kind > 331u32) { return .None }
     // Validate the typed response before caching it.
     if (request && count != JH_REQUEST) || (!request && !jb_value_valid(kind, count)) { return .None }
     let key: JadeHiveKey = JadeHiveKey { dim: wire.get_i32_le(src, 16u64), x: wire.get_i32_le(src, 20u64), y: wire.get_i32_le(src, 24u64), z: wire.get_i32_le(src, 28u64), kind: kind }
@@ -1183,7 +1183,7 @@ test "shelf reply rejects extensions, invalid stacks, stale slots and prior revi
     assert js_decode(packet,key.kind,hash) is .None
     packet[44u64] = 0u8
     assert js_decode(packet,key.kind,hash) is .None
-    packet[4u64] = 14u8
+    packet[4u64] = 15u8
     assert hive_decode(packet[0u64..44u64],false) is .None
     let state: JadeHiveClient = hive_client_empty()
     state.target = key
@@ -1495,7 +1495,7 @@ test "all double chest identities round trip to the opposite half and reject unk
     assert ji_kind("minecraft:chest","minecraft:chest[facing=north,type=left]") == 251u32
     assert ji_kind("minecraft:trapped_chest","minecraft:trapped_chest[facing=east,type=right]") == 262u32
     assert ji_kind("minecraft:waxed_weathered_copper_chest","minecraft:waxed_weathered_copper_chest[facing=west,type=right]") == 330u32
-    assert !ji_container(331u32) && !ji_container(250u32)
+    assert !ji_container(332u32) && !ji_container(250u32)
 }
 
 test "cross chunk chest pairs need both loaded halves, matched state, permission and reach" {
@@ -1564,4 +1564,28 @@ test "focus shelf accepts only bounded typed component values" {
     assert js_decode(src[0u64..45u64],key.kind,hash) is .None
     wire.put_u32_le(mut src,45u64,0x2000000u32)
     assert js_decode(src,key.kind,hash) is .None
+}
+
+test "Ender Chest server requires an aimed permitted Ender Chest and rejects a type swap" {
+    let sim: std.sync.Shared<std.sync.Mutex<marrow.SimState>> = marrow.sim_new()
+    defer { marrow.sim_close(move sim) }
+    let eye: marrow.Vec3d = marrow.Vec3d { x: 2.5f64, y: 65.5f64, z: 1.5f64 }
+    let player: ai.EntityId = marrow.sim_add_player(sim,1u32,0i32,eye)
+    marrow.sim_set_player_eye_height(sim,1u32,.Some(0.0f32))
+    marrow.sim_set_entity_attr_base(sim,player,prim.id_hash_full("minecraft:block_interaction_range"),4.5f64)
+    marrow.sim_set_chunk_loaded(sim,0i32,0i32,0i32,true)
+    marrow.sim_register_block_state(sim,66u32,"minecraft:ender_chest[facing=north]",true,marrow.BLOCK_KNOWN | marrow.BLOCK_FULL_CUBE,2.0f32,[0.0f32,0.0f32,0.0f32,1.0f32,1.0f32,1.0f32])
+    let key: JadeHiveKey = JadeHiveKey { dim: 0i32, x: 2i32, y: 65i32, z: 4i32, kind: 331u32 }
+    marrow.sim_set_player_may_interact(sim,1u32,0i32,2i32,65i32,4i32,false)
+    provide { marrow.SimHost(sim) } {
+        marrow.WorldWrite.set_block(0i32,2i32,65i32,4i32,66u32)
+        assert hive_server_count(1u32,key) is .None
+    }
+    marrow.sim_set_player_may_interact(sim,1u32,0i32,2i32,65i32,4i32,true)
+    provide { marrow.SimHost(sim) } {
+        assert hive_server_count(1u32,key) == .Some(0u64)
+        assert hive_decode(hive_encode(key,1u64,JH_REQUEST),true) == .Some((key,1u64,JH_REQUEST))
+        marrow.WorldWrite.set_block(0i32,2i32,65i32,4i32,0u32)
+        assert hive_server_count(1u32,key) is .None
+    }
 }

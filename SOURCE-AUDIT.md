@@ -1,5 +1,9 @@
 # Jade source audit
 
+## v0.0.42
+
+Compared ItemStorageProvider.Extension with Mc264PlayerOps.syncEnderChestSlots and JadeClient.onKeyPressed with the client tick hook. Ender Chest reads use the sender. Overlay hint history is independent of narrator history. Coverage remains 56/63 including partials.
+
 ## v0.0.41
 
 ItemCollector.ItemDefinition includes item and component patch. The port now groups by both for plain, damaged and dyed stacks, preserving variants through stable count sorting. Compared 26.4.1 Mc264StackSerializer, ComponentInternBridge, Mc264ItemComponents and SDK SimHost handling. ShelfProvider also uses typed variants for the focused name and icon. Other patches remain open. 56/63 including partials.

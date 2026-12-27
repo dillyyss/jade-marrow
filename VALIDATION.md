@@ -1,3 +1,7 @@
+# v0.0.42 checks
+
+170 tests passed. Both builds retained nine bindings and both source layers validated. Prism reached atlas creation and closed normally. No world entered. Use matching v16 peers for earlier tests. Compare two players viewing the same Ender Chest with different contents. Verify the first overlay close shows the rebound key once.
+
 # v0.0.41 checks
 
 167 automated tests passed on Marrow 0.3.15 and Blood 0.0.23. Catalog checks passed. Direct and no-export builds retained nine native bindings. Both source layers validated locally. Windows startup reached atlas creation and closed normally. A system-report Win32 warning recurred. No world entered.
