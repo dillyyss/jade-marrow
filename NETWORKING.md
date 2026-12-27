@@ -1,3 +1,11 @@
+# Private Marrow transport v14 (v0.0.40)
+
+The handshake expects 16 block catalog entries and 10 entity entries. All channels reject v13 peers. Other servers retain the local HUD.
+
+Paired chest keys 251–330 encode material, facing and side. Both client and server check the reciprocal partner state before using a preview. The server derives the partner from the targeted state and checks the sender's interaction permission, measured reach and loaded chunk for both halves. The original target also requires both outline rays. The server rejects spectators and only accepts a combined 54-slot container. Marrow checks both locks and loot tables. Locked and unopened replies contain only status and zero slots, with no name or loot identifier. Unknown access or component patches suppress the preview.
+
+The existing 44-byte header precedes 54 fixed 12-byte slot records and at most 128 UTF-8 title bytes. Double replies are 692–820 bytes. Other inventory replies stay at 368–496 bytes. All are below the SDK's 1200-byte lossy limit. Existing rate, expiry and nonce rules still apply.
+
 # Private Marrow transport v13 (v0.0.38)
 
 Handshake catalog counts are 15 and 10. Older versions retain client-only operation. The 44-byte block path uses kind 249 for comparator output (0–15) and 250 for positive signed 32-bit trial cooldown ticks while in cooldown state. Both check the server pose ray in addition to the loaded path, reach, interaction and target checks. The comparator center ray aims at half the two-pixel plate height. Entity timer 7 carries positive conversion ticks for zombie villagers only. Copper golems alone accept wax bit 16, optionally combined with shearable bit 8. Existing packet ceilings, nonce, cache and rate limits apply.

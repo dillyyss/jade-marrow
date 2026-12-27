@@ -4,8 +4,7 @@ namespace jade_marrow
 // registration gives the vanilla Controls menu ownership of bindings, saved
 // keys, reset and unbound state. Keep the original language-key namespace:
 // Marrow maps jade:show_overlay to key.jade.show_overlay in Minecraft.
-// Only register actions with an implemented consumer. Fluid targeting,
-// and recipe/uses lookup are not exposed as nonfunctional controls.
+// Recipe and uses lookup still need an integration before registration.
 priv fn jade_key_def(code: u16) -> content.KeybindDef {
     content.KeybindDef {
         id_hash: 0u64,

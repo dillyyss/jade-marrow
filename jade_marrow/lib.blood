@@ -3811,14 +3811,32 @@ test "accessibility powered titles use Jade class restrictions" {
 @derive(Copy, Eq)
 pub struct JadeInventory {
     pub name: JadeLabel
-    pub ids: [u64; 27]
-    pub amounts: [u32; 27]
+    pub ids: [u64; 54]
+    pub amounts: [u32; 54]
     pub status: u64
     pub kind: u32
 }
 pub fn ji_empty() -> JadeInventory {
-    JadeInventory { name: jl_empty(), ids: [0u64; 27], amounts: [0u32; 27], status: 0u64, kind: 0u32 }
+    JadeInventory { name: jl_empty(), ids: [0u64; 54], amounts: [0u32; 54], status: 0u64, kind: 0u32 }
 }
+pub fn ji_double(k: u32) -> bool { k >= 251u32 && k <= 330u32 }
+pub fn ji_body_len(k: u32) -> u64 { if ji_double(k) { 692u64 } else { 368u64 } }
+
+// Each vanilla material has four orientations, each with two opposite halves.
+// A turn, split, or material change therefore invalidates the focused key.
+priv fn chest_kind(single: u32, raw: str) -> u32 {
+    let side: str = state_property(raw,"type")
+    if side == "single" { return single }
+    if side != "left" && side != "right" { return 0u32 }
+    let face: str = state_property(raw,"facing")
+    let faces: [str; 4] = ["north","east","south","west"]
+    let material: u32 = if single <= 13u32 { single-12u32 } else { single-233u32 }
+    for i in 0u64..4u64 {
+        if faces[i] == face { return 251u32 + material*8u32 + i.to_u32()*2u32 + (if side == "right" { 1u32 } else { 0u32 }) }
+    }
+    0u32
+}
+
 pub fn ji_kind(id: str, raw: str) -> u32 {
     if id == "minecraft:campfire" { return 22u32 }
     if id == "minecraft:soul_campfire" { return 23u32 }
@@ -3830,22 +3848,22 @@ pub fn ji_kind(id: str, raw: str) -> u32 {
     if id == "minecraft:barrel" { return 9u32 }
     if id == "minecraft:dispenser" { return 10u32 }
     if id == "minecraft:dropper" { return 11u32 }
-    if id == "minecraft:chest" && state_property(raw, "type") == "single" { return 12u32 }
-    if id == "minecraft:trapped_chest" && state_property(raw, "type") == "single" { return 13u32 }
+    if id == "minecraft:chest" { return chest_kind(12u32,raw) }
+    if id == "minecraft:trapped_chest" { return chest_kind(13u32,raw) }
     let bytes: [u8] = id
     if bytes.len() < 5u64 { return 0u32 }
     let suffix: str = decode(bytes[bytes.len()-5u64..bytes.len()])
     if suffix != "r_box" && suffix != "chest" { return 0u32 }
-    if suffix == "chest" && state_property(raw, "type") != "single" { return 0u32 }
     let boxes: [str; 25] = ["minecraft:shulker_box","minecraft:black_shulker_box","minecraft:blue_shulker_box","minecraft:brown_shulker_box","minecraft:cyan_shulker_box","minecraft:gray_shulker_box","minecraft:green_shulker_box","minecraft:light_blue_shulker_box","minecraft:light_gray_shulker_box","minecraft:lime_shulker_box","minecraft:magenta_shulker_box","minecraft:orange_shulker_box","minecraft:pink_shulker_box","minecraft:purple_shulker_box","minecraft:red_shulker_box","minecraft:white_shulker_box","minecraft:yellow_shulker_box","minecraft:copper_chest","minecraft:exposed_copper_chest","minecraft:oxidized_copper_chest","minecraft:weathered_copper_chest","minecraft:waxed_copper_chest","minecraft:waxed_exposed_copper_chest","minecraft:waxed_oxidized_copper_chest","minecraft:waxed_weathered_copper_chest"]
-    for i in 0u64..25u64 { if id == boxes[i] { return 218u32 + i.to_u32() } }
+    for i in 0u64..25u64 { if id == boxes[i] { if i >= 17u64 { return chest_kind(218u32 + i.to_u32(),raw) }; return 218u32 + i.to_u32() } }
     0u32
 }
 pub fn ji_container(kind: u32) -> bool {
-    (kind >= 6u32 && kind <= 13u32) || (kind >= 204u32 && kind <= 248u32)
+    (kind >= 6u32 && kind <= 13u32) || (kind >= 204u32 && kind <= 248u32) || ji_double(kind)
 }
 priv fn ji_slots(kind: u32) -> u32 {
     if !ji_container(kind) { return 0u32 }
+    if ji_double(kind) { return 54u32 }
     if kind == 243u32 { return 9u32 }
     if kind == 244u32 { return 1u32 }
     if kind >= 245u32 { return 5u32 }
@@ -3863,7 +3881,7 @@ pub fn ji_status_valid(kind: u32, status: u64) -> bool {
     total <= 2147483647u64 && spent <= total
 }
 priv fn ji_access(kind: u32, slots: u32, flags: u32, loot: u32) -> Option<u64> {
-    if slots != ji_slots(kind) || slots == 0u32 || (flags & marrow.CONTAINER_FLAG_IS_DOUBLE) != 0u32 { return .None }
+    if slots != ji_slots(kind) || slots == 0u32 || ((flags & marrow.CONTAINER_FLAG_IS_DOUBLE) != 0u32) != ji_double(kind) { return .None }
     if loot != 0u32 || (flags & marrow.CONTAINER_FLAG_HAS_LOOT_TABLE) != 0u32 {
         if kind <= 8u32 { return .None }
         return .Some(1u64)
@@ -3904,31 +3922,33 @@ pub fn ji_read(sender: u32, kind: u32, dim: i32, x: i32, y: i32, z: i32) -> Opti
     }
     .Some(inv)
 }
-pub fn ji_encode(header: [u8; 44], inv: JadeInventory) -> [u8; 496] {
-    let out: [u8; 496] = [0u8; 496]
+pub fn ji_encode(header: [u8; 44], inv: JadeInventory) -> [u8; 820] {
+    let out: [u8; 820] = [0u8; 820]
     for i in 0u64..44u64 { out[i] = header[i] }
-    for i in 0u64..27u64 {
+    let end: u64 = ji_body_len(inv.kind)
+    for i in 0u64..((end-44u64)/12u64) {
         wire.put_u64_le(mut out, 44u64 + 12u64 * i, inv.ids[i])
         wire.put_u32_le(mut out, 52u64 + 12u64 * i, inv.amounts[i])
     }
     for j in 0u64..128u64 {
-        if j < inv.name.len.to_u64() { out[368u64+j] = inv.name.bytes[j] }
+        if j < inv.name.len.to_u64() { out[end+j] = inv.name.bytes[j] }
     }
     out
 }
 pub fn ji_decode(src: [u8], kind: u32, status: u64) -> Option<JadeInventory> {
-    if src.len() < 368u64 || src.len() > 496u64 || !ji_status_valid(kind, status) { return .None }
+    let end: u64 = ji_body_len(kind)
+    if src.len() < end || src.len() > end+128u64 || !ji_status_valid(kind, status) { return .None }
     let inv: JadeInventory = ji_empty()
     inv.kind = kind
     inv.status = status
-    if src.len() > 368u64 {
+    if src.len() > end {
         if kind > 8u32 && status != 0u64 { return .None }
-        let bytes: [u8] = src[368u64..src.len()]
+        let bytes: [u8] = src[end..src.len()]
         if !jl_valid(bytes) { return .None }
         inv.name.len = bytes.len().to_u32()
         for j in 0u64..bytes.len() { inv.name.bytes[j] = bytes[j] }
     }
-    for i in 0u64..27u64 {
+    for i in 0u64..((end-44u64)/12u64) {
         let id: u64 = wire.get_u64_le(src, 44u64 + 12u64 * i)
         let amount: u32 = wire.get_u32_le(src, 52u64 + 12u64 * i)
         if amount > 99u32 || (id == 0u64) != (amount == 0u32) { return .None }
@@ -3945,7 +3965,7 @@ priv fn ji_group(src: JadeInventory, sort: bool) -> JadeInventory {
     out.kind = src.kind
     out.status = src.status
     let used: u64 = 0u64
-    for i in 0u64..27u64 {
+    for i in 0u64..54u64 {
         if src.ids[i] == 0u64 { continue }
         let j: u64 = 0u64
         while j < used && out.ids[j] != src.ids[i] { j += 1u64 }
@@ -4025,7 +4045,7 @@ priv fn ji_layout(inv: JadeInventory, x: f32, y: f32, scale: f32, draw: bool) ->
     let threshold: u32 = bounded_uint(profile_get("plugin.minecraft.item_storage.show_name_amount", "5"), 5u32, 0u32, 9u32)
     let cols: u32 = bounded_uint(profile_get("plugin.minecraft.item_storage.items_per_line", "9"), 9u32, 3u32, 27u32)
     let size: u32 = 0u32
-    while size < 27u32 && inv.ids[size.to_u64()] != 0u64 { size += 1u32 }
+    while size < 54u32 && inv.ids[size.to_u64()] != 0u64 { size += 1u32 }
     let n: u32 = std.num.min(size, limit)
     if n == 0u32 { return (0.0f32, 0.0f32) }
     if camp_kind(inv.kind) || (threshold > 0u32 && size >= threshold) {
@@ -4064,7 +4084,7 @@ priv fn ji_layout(inv: JadeInventory, x: f32, y: f32, scale: f32, draw: bool) ->
     (width, n.to_f32() * line)
 }
 
-test "inventory kinds exclude double chests, ender chests and unknown namespaces" {
+test "inventory kinds exclude incomplete chest states, ender chests and unknown namespaces" {
     assert ji_kind("minecraft:chest", "minecraft:chest[type=single,facing=north]") == 12u32
     assert ji_kind("minecraft:chest", "minecraft:chest[type=left]") == 0u32
     assert ji_kind("minecraft:trapped_chest", "minecraft:trapped_chest[type=right]") == 0u32
@@ -4104,7 +4124,7 @@ test "inventory codec rejects concealed, malformed and extra slots" {
     inv.kind = 9u32
     inv.ids[26u64] = 17u64; inv.amounts[26u64] = 99u32
     let header: [u8; 44] = [0u8; 44]
-    let buf: [u8; 496] = ji_encode(header, inv)
+    let buf: [u8; 820] = ji_encode(header, inv)
     assert ji_decode(buf[0u64..368u64], 9u32, 0u64) == .Some(inv)
     assert ji_decode(buf[0u64..367u64], 9u32, 0u64) is .None
     assert ji_decode(buf[0u64..368u64], 9u32, 1u64) is .None
@@ -4806,7 +4826,7 @@ test "container names are bounded UTF-8 and never accepted with a restricted sta
     inv.name.bytes[1u64] = 174u8
     inv.name.bytes[2u64] = 177u8
     let header: [u8; 44] = [0u8; 44]
-    let packet: [u8; 496] = ji_encode(header, inv)
+    let packet: [u8; 820] = ji_encode(header, inv)
     assert ji_decode(packet[0u64..371u64], 9u32, 0u64) == .Some(inv)
     assert ji_decode(packet[0u64..370u64], 9u32, 0u64) is .None
     assert ji_decode(packet[0u64..371u64], 9u32, 1u64) is .None
@@ -4910,7 +4930,7 @@ test "campfire compacts four slots without combining duplicates and rejects malf
     provide { marrow.SimHost(sim) } {
         let .Some(inv) = camp_read(22u32,0i32,1i32,64i32,2i32) else { assert false; return }
         assert inv.ids[0u64] == hash && inv.ids[1u64] == hash && inv.amounts[0u64] == 550u32 && inv.amounts[1u64] == 0u32
-        let packet: [u8; 496] = ji_encode([0u8; 44],inv)
+        let packet: [u8; 820] = ji_encode([0u8; 44],inv)
         assert camp_decode(packet[0u64..92u64],22u32) == .Some(inv)
         assert camp_decode(packet[0u64..91u64],22u32) is .None
         assert camp_decode(packet[0u64..93u64],22u32) is .None
@@ -5134,7 +5154,7 @@ priv fn ji_speech(inv: JadeInventory) -> str needs { marrow.WorldRead, marrow.As
     let furnace: bool = inv.kind <= 8u32
     if !furnace && ji_limit() == 0u32 { return "" }
     if !furnace && inv.status != 0u64 { return speech_line("", ji_notice(inv.status)) }
-    let limit: u64 = if furnace { 3u64 } else { std.num.min(27u64, ji_limit().to_u64()) }
+    let limit: u64 = if furnace { 3u64 } else { std.num.min(54u64, ji_limit().to_u64()) }
     let words: str = ""
     for i in 0u64..limit {
         if inv.ids[i] == 0u64 {
@@ -5512,4 +5532,32 @@ test "fluid targeting respects vanilla entity priority, eye fluid, mode, shape h
         marrow.WorldWrite.set_block(0i32,1i32,65i32,3i32,43u32)
         assert fluid_clip(v,0i32,o,d,4.5f32,"any",false) == v
     }
+}
+
+test "paired chest frames validate the final slot, title boundary and grouped counts across halves" {
+    let sim: std.sync.Shared<std.sync.Mutex<marrow.SimState>> = marrow.sim_new()
+    defer { marrow.sim_close(move sim) }
+    let stack: marrow.StackHandle = marrow.StackHandle { key: resource.key_from_bits(prim.id_hash_full("minecraft:stone")), amount: 64i64, aux_val: 0u64 }
+    let open: u32 = marrow.CONTAINER_FLAG_IS_DOUBLE | marrow.CONTAINER_FLAG_CAN_OPEN
+    marrow.sim_set_container(sim,0i32,2i32,65i32,4i32,54u32,open,"")
+    marrow.sim_set_container_name(sim,0i32,2i32,65i32,4i32,.Some("Tools"))
+    marrow.sim_set_container_slot(sim,0i32,2i32,65i32,4i32,0u16,stack,"Stone",64i64,true,true)
+    marrow.sim_set_container_slot(sim,0i32,2i32,65i32,4i32,53u16,stack,"Stone",64i64,true,true)
+    provide { marrow.SimHost(sim) } {
+        let .Some(inv) = ji_read(1u32,251u32,0i32,2i32,65i32,4i32) else { assert false; return }
+        assert inv.amounts[53u64] == 64u32 && inv.name.len == 5u32
+        let buf: [u8; 820] = ji_encode([0u8; 44],inv)
+        assert ji_decode(buf[0u64..697u64],251u32,0u64) == .Some(inv)
+        assert ji_decode(buf[0u64..697u64],12u32,0u64) is .None
+        assert ji_decode(buf[0u64..691u64],251u32,0u64) is .None
+        assert ji_decode(buf[0u64..697u64],251u32,2u64) is .None
+        let grouped: JadeInventory = ji_group(inv,true)
+        assert grouped.amounts[0u64] == 128u32 && grouped.ids[1u64] == 0u64
+        wire.put_u32_le(mut buf,688u64,100u32)
+        assert ji_decode(buf[0u64..697u64],251u32,0u64) is .None
+    }
+    assert ji_access(251u32,54u32,open | marrow.CONTAINER_FLAG_LOCKED,0u32) == .Some(2u64)
+    assert ji_access(251u32,54u32,open,3u32) == .Some(1u64)
+    assert ji_access(251u32,54u32,marrow.CONTAINER_FLAG_CAN_OPEN,0u32) is .None
+    assert ji_access(251u32,27u32,open,0u32) is .None
 }

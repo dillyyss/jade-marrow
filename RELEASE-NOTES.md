@@ -1,3 +1,9 @@
+# Jade for Marrow v0.0.40 development preview
+
+Adds paired chest inventory previews for normal, trapped and copper chests, including grouping across all 54 slots. The server checks both halves before returning data. Inventories with patched stacks remain unsupported.
+
+Use Marrow 0.3.15 and matching private v14 peers. Older peers retain the local HUD. 163 tests passed and nine native controls survived both build paths. Windows startup checked. In-world comparisons remain pending.
+
 # Jade for Marrow v0.0.39 development preview
 
 Adds Display Fluids settings and the native Toggle Fluid control on Numpad 2. The Render capability reads camera pose and perspective. Water and lava use the SDK still texture and tint. Private v13 is unchanged. Requires Marrow 0.3.15.

@@ -1,3 +1,12 @@
+# v0.0.40 checks
+
+163 automated tests passed. Direct and no-export builds retained nine native bindings and both local source layers validated. Windows startup reached atlas creation and closed normally after the recurring system report warning. No world entered.
+
+Manual checks with matching v14 peers
+1. Put identical plain stacks in the first and last slots of a double chest. Inspect either half and compare grouped totals with Java Jade. Repeat for trapped and copper chests, each orientation and a custom title.
+2. Fill 54 distinct slots. Compare the default nine entries with Show Details and verify the last slot, sorting, narration and layout.
+3. In a private test world, verify neither contents nor title appear when a partner is locked, unopened, inaccessible or unloaded. Split the pair while focused and check the old preview disappears. Check local HUD fallback with older peers.
+
 # v0.0.39 checks
 
 160 tests passed. Direct and no-export builds have nine identical bindings. Two local layers validated. Windows Prism startup reached atlas loading and closed normally. The system report Win32 warning recurred. No world entered.
